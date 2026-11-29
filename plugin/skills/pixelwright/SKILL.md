@@ -36,6 +36,11 @@ A person's reply after your fix means "try again": read the whole thread first.
 `pw issues <asset> raise --by ai --kind critique --message "..." --box x,y,w,h`, then
 propose a fix for each one you can solve.
 
+## Make a new scene
+
+When the person asks for a new background, prop or character rather than a fix, pick
+the route in [local scene recipes](../../../docs/guide/local-scene-recipes.md) first.
+
 ## Limits
 
 - At most 3 fix attempts per issue; after that, reply and explain.
