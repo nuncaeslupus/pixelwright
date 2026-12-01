@@ -9,10 +9,13 @@ from typing import Any
 import numpy as np
 
 from pixelwright import flow
+from pixelwright.asset import list_assets
 from pixelwright.cli.flow_commands import ASSET, _asset, _project, check_v2, init_v2, status_v2
 from pixelwright.cli.registry import Outcome, Param, PwError, command
 from pixelwright.core import look
 from pixelwright.core.image import RGBImage
+from pixelwright.core.layered import palette_of
+from pixelwright.core.light import vignette
 from pixelwright.core.ramps import PRESETS, ramp, ramp_palette
 from pixelwright.core.snap import snap
 from pixelwright.io.palette_io import read_palette, write_palette
@@ -61,6 +64,10 @@ def cmd_status(root: Path, a: dict[str, Any]) -> Outcome:
           "families taken from --asset/--images", default=16),
     Param("per_image", "int", help="discover: each image brings this many colours of its "
           "own instead (a scene set: no scene loses its lights to a bigger one)"),
+    Param("max_colors", "int", help="discover --per-image: merge the closest colours down to "
+          "this many when the set is larger"),
+    Param("approved", "bool", help="discover: the finished assets (their final version) "
+          "instead of --asset/--images; with --per-image, the game palette"),
     Param("keys", "list", help="ramps: key colours as name=rrggbb (added to the preset)"),
     Param("preset", help="ramps: starting key colours (default: adventure, or none with "
           "--asset/--images)", choices=("adventure", "none")),
@@ -101,12 +108,17 @@ def cmd_palette(root: Path, a: dict[str, Any]) -> Outcome:
         name = a["name"] or "ramps"
     else:
         images, names = _images(root, a)
+        if a["approved"]:
+            for asset in list_assets(project):
+                if asset.meta().state == "finished" and (final := asset.meta().final):
+                    images.append(_rgb_file(asset.version_path(final)))
+                    names.append(asset.name)
         if not images:
-            raise PwError("invalid", "palette discover needs --asset or --images")
+            raise PwError("invalid", "palette discover needs --asset, --images or --approved")
         if a["per_image"] is not None and a["per_image"] < 1:
             raise PwError("invalid", "--per-image wants 1 or more colours per image")
         if a["per_image"]:
-            palette = flow.palette_per_image(images, a["per_image"])
+            palette = flow.palette_per_image(images, a["per_image"], a["max_colors"])
         else:
             palette = flow.palette_from(images, a["colors"])
         name = a["name"] or names[0]
@@ -194,6 +206,29 @@ def cmd_recolor(root: Path, a: dict[str, Any]) -> Outcome:
     changed = int(np.any(out != image, axis=-1).sum())
     return Outcome(outputs=[str(dest)], data={"changed": changed},
                    text=f"{dest}: {changed} pixels repainted")  # fmt: skip
+
+
+@command(
+    "vignette",
+    "darken an image towards its edges, every pixel mapped back to the image's own colours",
+    Param("image", help="PNG file", required=True, positional=True),
+    Param("strength", "float", help="0..1: lightness lost at the corners", default=0.15),
+    Param("out", help="output PNG (default: <image>-vignette.png)"),
+    needs_workspace=False,
+)  # fmt: skip
+def cmd_vignette(root: Path, a: dict[str, Any]) -> Outcome:
+    path = Path(a["image"])
+    image = _rgb_file(path).rgba
+    try:
+        out = vignette(image, a["strength"])
+    except ValueError as exc:
+        raise PwError("invalid", str(exc)) from exc
+    dest = Path(a["out"]) if a["out"] else path.with_name(f"{path.stem}-vignette.png")
+    write_png(dest, RGBImage(out))
+    new = len(palette_of(out)) - len(palette_of(image))
+    changed = int(np.any(out != image, axis=-1).sum())
+    return Outcome(outputs=[str(dest)], data={"changed": changed, "new_colors": max(new, 0)},
+                   text=f"{dest}: {changed} pixels darkened")  # fmt: skip
 
 
 def _hex(value: str) -> tuple[int, int, int]:

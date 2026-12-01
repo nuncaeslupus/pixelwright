@@ -82,6 +82,7 @@ works is a union of each scene's own colours:
 
 ```bash
 pw palette discover --asset scenes/crypt scenes/cottage --per-image 58 --name game --swatch
+pw palette discover --approved --per-image 58 --max-colors 128 --name game  # every finished asset; merge the closest down to 128
 ```
 
 Each scene brings its own 58 colours, plus 4 for its brightest 0.3 % (flame cores, glints)
@@ -116,6 +117,9 @@ would flicker as fire. A light changes each pixel to the
 scene colour of the same hue nearest to its new lightness: warm walls stay warm, the dark
 void beside them stays dark, and the flame pixels keep their colours. Asking for a vignette
 in the prompt does not work: Chroma draws a cut-out diorama on black, or a tiny scene.
+To darken an image you already have, `pw vignette <png> --strength 0.15` does the same
+and maps every pixel back to the image's own colours. `pw normalize` warns when a seed is a
+small scene floating on a flat background: reject it and make another.
 
 Animation, from cheapest to hardest (always in the game palette):
 

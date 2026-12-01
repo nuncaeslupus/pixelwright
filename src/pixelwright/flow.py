@@ -255,11 +255,40 @@ def _own_colors(image: RGBImage) -> list[Color]:
     return [Color(int(r), int(g), int(b)) for r, g, b in rgb[np.argsort(rgb.sum(axis=1))]]
 
 
+FLOAT_RING = 0.06  # share of the size taken as the border ring
+FLOAT_FLAT = 0.95  # share of the ring within FLOAT_DE of its median colour: a flat backdrop
+FLOAT_DE = 0.03
+
+
+def floating_scene(image: RGBImage) -> bool:
+    """True for a painting that is a small scene floating on a flat background (some seeds
+    draw one): the border ring is one flat colour and the picture hugs the middle, leaving
+    a wide margin of that colour on every side."""
+    rgba = image.rgba
+    h, w = rgba.shape[:2]
+    t = max(1, round(min(h, w) * FLOAT_RING))
+    lab = srgb8_to_oklab(rgba[..., :3])
+    ring = np.zeros((h, w), bool)
+    ring[:t], ring[-t:], ring[:, :t], ring[:, -t:] = True, True, True, True
+    back = np.median(lab[ring], axis=0)
+    near = np.linalg.norm(lab - back, axis=-1) < FLOAT_DE
+    if near[ring].mean() < FLOAT_FLAT:
+        return False
+    rows, cols = np.where(~near)
+    if len(rows) == 0:
+        return True
+    # the backdrop's margin on every side: the painted part sits well inside the frame
+    margin = min(rows.min() / h, (h - 1 - rows.max()) / h, cols.min() / w, (w - 1 - cols.max()) / w)
+    return bool(margin > FLOAT_RING)
+
+
 def normalize(asset: Asset, source: Path | None = None) -> NormalizeResult:
     """Input → next version: pixel grid (or reduce to the canvas), palette, stray pixels."""
     prep = prepare(asset, source)
     native, warnings = prep.image, list(prep.warnings)
     imp = importance_map(native)
+    if prep.reduced and floating_scene(native):
+        warnings.append("a small scene floats on a flat background: reject this seed, make another")
     settings = asset.settings()
     palette = None if settings.colors else asset_palette(asset)
     palette_name = settings.palette
@@ -480,10 +509,30 @@ DARKS_SHARE, DARKS_N = 0.01, 2  # ... and its darkest, for true blacks
 SAME = 0.012  # OKLab distance below which two colours of the set are one
 
 
-def palette_per_image(images: list[RGBImage], per_image: int) -> Palette:
+def merge_closest(colors: list[Color], limit: int) -> list[Color]:
+    """`colors` cut to at most `limit` by merging the two nearest (OKLab) again and again,
+    the merged colour being the first of the pair (an earlier colour is a scene's own)."""
+    if limit < 1:
+        raise ValueError("limit must be >= 1")
+    out = list(colors)
+    lab = srgb8_to_oklab(np.array([[c.r, c.g, c.b] for c in out], np.uint8)) if out else None
+    while lab is not None and len(out) > limit:
+        d = np.linalg.norm(lab[:, None] - lab[None], axis=-1)
+        np.fill_diagonal(d, np.inf)
+        i, j = np.unravel_index(np.argmin(d), d.shape)
+        drop = max(i, j)
+        out.pop(drop)
+        lab = np.delete(lab, drop, axis=0)
+    return out
+
+
+def palette_per_image(
+    images: list[RGBImage], per_image: int, max_colors: int | None = None
+) -> Palette:
     """One palette for a set of scenes where each image brings its own `per_image` colours,
     plus colours for its brightest 0.3 % (flame cores, glints) and darkest 1 % (blacks);
-    near-equal colours merge. A palette fitted to all images at once gives the largest areas
+    near-equal colours merge, and the closest merge further down to `max_colors` when the
+    set is still too large. A palette fitted to all images at once gives the largest areas
     (grass) most colours and leaves a small scene's lights without theirs."""
     picked: list[Color] = []
     for image in images:
@@ -502,6 +551,8 @@ def palette_per_image(images: list[RGBImage], per_image: int) -> Palette:
         if all(np.linalg.norm(v - k) >= SAME for k in kept):
             out.append(Color(c.r, c.g, c.b))
             kept.append(v)
+    if max_colors is not None:
+        out = merge_closest(out, max_colors)
     return Palette(out)
 
 
