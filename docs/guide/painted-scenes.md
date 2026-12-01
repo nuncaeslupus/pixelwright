@@ -127,7 +127,7 @@ Animation, from cheapest to hardest (always in the game palette):
 3. **Characters**: a reference character, then keyframes per action (walk: contact, down,
    passing, up) from a pose guide (ControlNet OpenPose locally, or Retro Diffusion's
    animation styles), all at the same size, foot pivot and palette. The long road; see
-   task #208.
+   [local scene recipes](local-scene-recipes.md#animation).
 
 ## What did not work
 
