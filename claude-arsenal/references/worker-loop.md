@@ -71,8 +71,8 @@ dispatches that many workers at once. Run when the queue has open tasks:
      `ARSENAL_MAX_ITERATIONS` rounds (the always-available cap). **Stop the
      loop**, write `handover.md`, and report the reason (remaining % + reset
      time, or the round cap). Do not dispatch.
-3. Fetch the `arsenal:task` issues over the channel from step 1 of the
-   session-start protocol (`AGENTS.md`), save them, and ask for the batch:
+3. Fetch the `arsenal:task` issues over the channel `bin/session_start.sh`
+   reported (re-run it, or `--board` after writing the files), and ask for the batch:
 
    ```bash
    python3 claude-arsenal/scripts/task_select.py \
@@ -278,6 +278,22 @@ Where the harness mandates one designated branch, `--branch <name>` (or
 `ARSENAL_PR_BRANCH`) commits and pushes there instead of cutting a new one; with
 no PR backend it prints the PR body, `Closes #<issue>` included, for the caller's
 own GitHub tools.
+
+**No branch per worker.** When the harness gives every worker one checkout and one
+designated branch, `git add -A` would commit the others' edits. Pass the task's
+files explicitly (`open_task_pr.sh <task> <title> --file <path> [--file <path> ...]`
+stages only those), or integrate through a throwaway `git worktree` on the branch
+into which you copy only the task's files and run the helper there. Edits to
+files several tasks share are not made in place: leave them in `tmp/` and let the
+main session integrate them serially, one task at a time.
+One designated branch carries one PR, so concurrent per-task PRs cannot share it:
+run the workers' commits through it one task at a time, or give each its own
+worktree and branch. `--file` on a shared checkout refuses to switch branches, so
+check the designated branch out first.
+The host gate still runs over the whole working tree, unselected edits included.
+When those edits differ from the commit, no receipt is written and the merge gate
+runs again on the commit itself, so a gate that passed only because of them is
+never reused.
 
 **The PR body must carry `Closes #<issue>`.** That is the entire completion
 mechanism: GitHub closes the issue when the PR merges into the default branch, so

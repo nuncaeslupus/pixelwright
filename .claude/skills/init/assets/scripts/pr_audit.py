@@ -51,7 +51,13 @@ import argparse
 import json
 import re
 import sys
-import tomllib
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python < 3.11: say so instead of a bare traceback
+    sys.exit(
+        f"{sys.argv[0]}: needs Python >= 3.11, found {sys.version.split()[0]}; use a newer python3"
+    )
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -489,6 +495,18 @@ def review_state(
     github = _github_review_state(pr, head)
     marker = marker_state(pr, head, identity)
     if marker is None or github[0] in {"unresolved", "changes-requested"}:
+        if (
+            marker is None
+            and github[0] == "absent"
+            and identity == "distinct-session"
+            and implementer_sessions(pr) == set()
+        ):
+            # A one-account fleet's reviewer can only clear via a marker, and
+            # distinct-session needs a trailer to compare it against.
+            return "absent", (
+                f"{github[1]}; a same-login marker cannot clear this head under "
+                "distinct-session: no Claude-Session trailer on the PR's commits"
+            )
         return github
     if marker[0] == "blocked":
         return marker

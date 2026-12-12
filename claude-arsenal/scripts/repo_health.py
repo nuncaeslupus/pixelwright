@@ -43,7 +43,13 @@ import os
 import re
 import shutil
 import sys
-import tomllib
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python < 3.11: say so instead of a bare traceback
+    sys.exit(
+        f"{sys.argv[0]}: needs Python >= 3.11, found {sys.version.split()[0]}; use a newer python3"
+    )
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -96,7 +102,7 @@ def _metadata_missing(project: dict[str, Any], slug: str) -> list[str]:
 def _pypi(name: str) -> dict[str, Any] | None:
     """The package's PyPI metadata, {} when it is not published, None when unknown."""
     try:
-        with urllib.request.urlopen(f"{PYPI_JSON}/{name}/json", timeout=10) as resp:
+        with urllib.request.urlopen(f"{PYPI_JSON}/{name}/json", timeout=10) as resp:  # noqa: S310  # PYPI_JSON is an https:// constant
             info = json.load(resp).get("info", {})
             return info if isinstance(info, dict) else None
     except urllib.error.HTTPError as exc:

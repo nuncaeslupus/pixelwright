@@ -161,6 +161,8 @@ counts is `[review] reviewer-identity`:
 | `distinct-login` | never counts — the marker must come from another login |
 | `distinct-session` (default) | counts when its `session=` is none of the `Claude-Session:` trailers on the PR's commits; no session, a match, or no trailer to compare against is `unresolvable`, never clear, and the reason says the head was cleared via distinct-session |
 
+Every commit must carry a `Claude-Session: <id>` trailer (`open_task_pr.sh` writes it from `ARSENAL_SESSION`, else `CLAUDE_CODE_REMOTE_SESSION_ID`/`CLAUDE_CODE_SESSION_ID`); a PR whose commits have none can never clear on a same-login marker under `distinct-session` (an approval or another login's marker still can), and the audit's `review: absent` says so. Add it by hand to commits made outside the helper.
+
 Known gap: a subagent reports its parent's session id, so a reviewer spawned as a
 subagent of the implementing session is refused. Run the reviewer as its own
 session (claim the head with `claim_review.sh`).
@@ -257,5 +259,5 @@ records `queue-automation = false` rather than reinstalling it.
 
 Without the workflow the merge path still works, but stale claims and unhandled
 task files must be fixed by hand (§ Ending a session is reporting, not repair).
-In a repo that has it, problems reported at session-start steps 3–4 signal that
+In a repo that has it, problems the session-start script reports from the board and handle checks signal that
 something is wrong, not the normal cost of starting.

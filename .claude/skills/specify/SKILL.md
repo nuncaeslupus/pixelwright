@@ -12,6 +12,8 @@ CANARY: specify-loaded-2026-06-01-7f9501625b833979
 
 Owns sections 1–4 of `status/specification.md`: problem statement, affected systems, options, recommendation. Creates the file if it does not exist; appends/updates these sections if it does. Per-task scratch goes in `tmp/` (not committed); never in `status/`.
 
+**Workspace-aware path.** When `arsenal/project/<WORKSPACE>/` exists, the spec is `arsenal/project/<WORKSPACE>/spec.md` instead of `status/specification.md`, the same switch `design` makes, so the spec never splits across two files. Every `status/specification.md` below means whichever file applies.
+
 ## Steps
 
 ### Step 1: Understand the problem
@@ -58,7 +60,12 @@ Output: an **impact assessment** with severity (Low / Medium / High) per dimensi
 
 ### Step 4: Propose options
 
-Present 2-3 viable approaches. For each:
+Present 2-3 viable approaches. Before listing them, check the cheapest shape: could
+configuration, plain code, one API call or an existing tool solve it? When an option uses
+an LLM or agent, script the deterministic steps and keep model judgment for the steps
+that need it; say which are which.
+
+For each:
 
 - **Description**: what the approach does in plain language
 - **Scope**: which services and files are touched
@@ -86,7 +93,7 @@ Output: a clear **recommendation with action item**.
 
 ## Abbreviation
 
-**Abbreviated specify** = Steps 1 + 2 (one paragraph each), where the host repo's `CLAUDE.md` allows it.
+**Abbreviated specify** = Steps 1 + 2 (one paragraph each), when the user asks for the short form.
 
 ## Write and check the file
 
@@ -106,7 +113,7 @@ Then self-review the spec before the reader is generated, and fix what fails:
 - **Scope fits one plan** — independent subsystems become separate specs.
 - **Nothing dropped** — every decision and constraint from the source conversation, the decisions log included, is still in the spec; diff a rewrite against the conversation, not the previous draft.
 
-Draw any picture as a fenced `drawspec` block: `claude-arsenal:core:init § references/diagrams.md`.
+Draw any picture as a fenced diagram spec rather than hand-drawn SVG or ASCII art; load `claude-arsenal/references/diagrams.md` before the first one.
 
 ## Annotatable reader — before the spec is merged or built on
 
@@ -115,12 +122,12 @@ reply, so their notes attach to the section they are about. Proceeding without
 annotations needs the reviewer to say so.
 
 ```bash
-create_reader.py   # in claude-arsenal/scripts/; run via `uv run --with markdown python3`
+uv run --with markdown python3 claude-arsenal/scripts/create_reader.py
 ```
 
 It finds the spec (`arsenal/project/*/spec.md` or `status/specification.md`), writes
 `<repo>-spec-v<N>-<date>-reader.html` and `…-annotated.md` beside it, and prints both paths; commit
-them. Load `claude-arsenal:core:init § references/annotatable-reader.md` when a
+them. Load `claude-arsenal/references/annotatable-reader.md` when a
 returned notes export arrives, when recording approval, or when another document
 needs a reader.
 
