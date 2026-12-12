@@ -41,7 +41,7 @@ It splits `changed` into `direct` (declared in `pyproject.toml`) and transitive,
 with counts, plus `added` and `removed` — read this rather than the raw
 `git diff uv.lock`, which is mostly hash noise. Read the transitive bumps: they
 can pass locally on a cached wheel and fail a clean install, so re-resolve in a
-clean environment before trusting green.
+clean environment (`uv sync --reinstall`) before trusting green.
 
 ## Step 3 — Audit for CVEs
 
@@ -60,8 +60,9 @@ version as a risk.
 make test        # or: uv run pytest
 ```
 
-Green: report the upgrade with the direct/transitive breakdown and any CVE
-findings. Red: classify each failure as a behaviour change in a direct dep (read
+Green: `rm uv.lock.bak` (a `git add -A` would commit a second lockfile), then
+report the upgrade with the direct/transitive breakdown and any CVE findings.
+Red: classify each failure as a behaviour change in a direct dep (read
 its changelog), a transitive bump exposing a latent bug, or a real
 incompatibility. Pin the minimum necessary in `pyproject.toml`, re-lock and
 re-run; fix the code or the pin rather than the test.

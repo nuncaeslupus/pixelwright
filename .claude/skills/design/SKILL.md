@@ -14,7 +14,8 @@ Owns sections 5–6 of `status/specification.md` (contracts, risks) and creates 
 
 **Before Step 1 — the spec must be approved.** The `specify` skill's validator
 answers it: `validate_spec.py --input status/specification.md --require-approved`
-(in that skill's `scripts/`).
+(in that skill's `scripts/`). In a workspace, point `--input` at
+`arsenal/project/<WORKSPACE>/spec.md` (see Workspace-aware paths below).
 
 Anything but exit 0 means stop and hand the spec back for approval, because a plan
 written before approval is built on a draft.
@@ -62,8 +63,7 @@ For each risk:
 - **What could go wrong**: specific failure scenario
 - **Likelihood**: Low / Medium / High
 - **Impact**: Low / Medium / High
-- **Mitigation**: what to do to prevent or handle it
-- **Rollback plan**: how to undo if it goes wrong
+- **Mitigation**: what to do to prevent or handle it, including how to undo it if it goes wrong (the rollback plan, in the Mitigation cell)
 
 Pay special attention to:
 - Backwards compatibility (API consumers, data formats)
@@ -84,7 +84,7 @@ python3 "${CLAUDE_SKILL_DIR}/scripts/validate_plan.py" --input status/plan.md
 
 The graph is generated, never hand-drawn; rerun `sync_plan_graph.py --apply` after any change to **Depends**. The validator checks shape — the required sections and task-table columns, Gate included — and that every Depends edge is in the graph (a path counts: the graph leaves out edges a longer path implies, and past drawspec's one-flow budget it is split into a phase overview plus one graph per phase). A graph that is not a drawspec fence (an older plan's ASCII art) only warns, with the `--apply` fix. `gate-check`'s `run_gate.py --strict` audits the gate values.
 
-Draw any picture as a fenced `drawspec` block: `claude-arsenal:core:init § references/diagrams.md`.
+Draw any picture as a fenced diagram spec rather than hand-drawn SVG or ASCII art; load `claude-arsenal/references/diagrams.md` before the first one.
 
 ### Step 6: Publish the annotatable plan
 
@@ -94,21 +94,21 @@ explicitly, since auto-discovery finds only specs, and send `--output-dir` with 
 (`arsenal/project/<WORKSPACE>/` for a workspace plan):
 
 ```bash
-create_reader.py --input status/plan.md --output-dir status   # in claude-arsenal/scripts/; uv run --with markdown
+uv run --with markdown python3 claude-arsenal/scripts/create_reader.py --input status/plan.md --output-dir status
 ```
 
 It writes `<repo>-plan-v<N>-<date>-reader.html` and `…-annotated.md` and prints both paths. The plan
 keeps the spec's review record (`**Revision**`, `**Status**`, `**Revision log**`);
 seeding tasks or starting `execution` waits for
 `validate_plan.py --input <plan> --require-approved`. Load
-`claude-arsenal:core:init § references/annotatable-reader.md` when a returned notes
+`claude-arsenal/references/annotatable-reader.md` when a returned notes
 export arrives or when recording approval.
 
 ---
 
 ## Abbreviation
 
-**Abbreviated design** = Step 1 (one paragraph) + Step 3 (task list only), where the host repo's `CLAUDE.md` allows it.
+**Abbreviated design** = Step 1 (one paragraph) + Step 3 (task list only), when the user asks for the short form.
 
 ## Workspace-aware paths
 

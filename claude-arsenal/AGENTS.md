@@ -1,6 +1,6 @@
 # Claude Arsenal
 
-<!-- claude-arsenal v5.27.1 — imported via @claude-arsenal/AGENTS.md -->
+<!-- claude-arsenal v5.50.1 — imported via @claude-arsenal/AGENTS.md -->
 
 This file is in context on every turn, so it holds only what a session needs before it
 knows what kind of session it is. The rest lives in `claude-arsenal/references/`: plain
@@ -13,6 +13,9 @@ them. `claude-arsenal/` is the vendored bundle and never moves.
 
 ## How to work
 
+- **Helmwork is the method.** The person decides; the AI builds, verifies, and brings what
+  is doubtful with evidence; every correction leaves a test, check or rule.
+  → `claude-arsenal/references/helmwork.md`
 - **Finish the task.** On an unattended run, carry the work through to its end; put status
   notes alongside the next tool call rather than ending the turn on them. Stop only when
   blocked or before a risky or irreversible action. When the request is a question or a
@@ -33,48 +36,23 @@ them. `claude-arsenal/` is the vendored bundle and never moves.
 
 At the start of every session (fresh start, context compaction, or cold restart):
 
-0. **Refresh the bundle.**
-   a. If `claude-arsenal/bin/check_update.sh` exists, run it with `--check-only` (without
-      it the script merges and commits) and surface what it reports. An
-      `UNTAGGED UPSTREAM RELEASE` is fixed upstream (`make tag`), not here. On a
-      non-subtree install the report is `INERT` — the expected answer: say so once per
-      session and open no work on it.
-   b. Run `python3 .claude/skills/init/scripts/init.py --repo-path . --silent` and report
-      anything it refreshes, and each `NEW SETTING` line once (`config-acknowledged` in
-      `arsenal/config.toml` silences them). On `SETUP INTERVIEW PENDING`, ask the init skill's
-      setup interview with AskUserQuestion before picking up work. If it says the installed
-      bundle is newer, report that and update the plugin; never pass `--allow-downgrade`. Skip (b) if (a) reported
-      `VENDORED SKILL BEHIND BUNDLE`. Skip (a) and (b) when the script is absent.
-   c. Read the capability map: `python3 .claude/skills/init/scripts/init.py --list-sections`.
-      When a task is squarely covered by a section this repo did not install, say so once,
-      then do what was asked. → `claude-arsenal/references/capability-map.md`
-
-1. **Establish the GitHub channel** — `bash claude-arsenal/bin/github_channel.sh --detect`
-   prints `gh`, `rest`, or `none`. `none` means: perform every GitHub step below with your
-   own GitHub tools. Skipping those steps is the one wrong answer.
-
-2. **Fetch the task issues** — issues labelled `arsenal:task`, open and closed (a closed
-   issue is what marks a dependency satisfied), saved as JSON (e.g.
-   `/tmp/arsenal-issues.json`). Request `number,title,state,labels,assignees` and not
-   `body`: the `arsenal-id:<id>` label pairs an issue to its task. Also save open issues
-   carrying neither `arsenal:task` nor `arsenal:queue` (`number,title`) for `--open-issues`.
-
-3. **Read the board** — `git fetch --quiet origin`, then
-   `python3 claude-arsenal/scripts/query_status.py --issues /tmp/arsenal-issues.json \
-   --open-issues /tmp/arsenal-unfiled.json`. Report everything it flags. If the fetch
-   fails, say so and treat the counts as unverified.
-
-4. **Create missing handles** —
-   `python3 claude-arsenal/scripts/handle_sync.py --issues /tmp/arsenal-issues.json`;
-   create each printed issue with every label the row lists and a visible
-   `` `arsenal-task: <id>` `` body line. Resolve an `ambiguous` row before creating anything.
-   → `claude-arsenal/references/queue-seeding.md`
-
-4b. **Import issues filed between sessions** — fetch open issues with the import label
-   (default `arsenal:queue`, set by `import-label`), **including `body`**, then
-   `python3 claude-arsenal/scripts/issue_import.py --issues /tmp/arsenal-import.json --apply`.
-   Apply every change each row prints and commit the new task files.
-   → `claude-arsenal/references/queue-seeding.md`
+0. **Run the script** — `bash claude-arsenal/bin/session_start.sh`. It refreshes the bundle
+   (`check_update.sh --check-only`, `init.py --silent`), prints the capability map, detects the
+   GitHub channel, fetches the task issues itself on `gh` (no `body`: the `arsenal-id:<id>`
+   label pairs issue to task), and prints the board from `query_status.py`. Report everything
+   it flags. Exit 1 means a fetch or step failed: say so and treat the counts as unverified.
+   - `UNTAGGED UPSTREAM RELEASE` is fixed upstream (`make tag`), not here. `INERT` on a
+     non-subtree install is the expected answer: say so once and open no work on it.
+   - Each `NEW SETTING` line: report once (`config-acknowledged` in `arsenal/config.toml`
+     silences them). `SETUP INTERVIEW PENDING`: ask the init skill's setup interview with
+     AskUserQuestion before picking up work. If the installed bundle is newer, report it and
+     update the plugin; never pass `--allow-downgrade`.
+   - A section this repo did not install that squarely covers the task: say so once, then do
+     what was asked. → `claude-arsenal/references/capability-map.md`
+   - Every `ACTION:` line is yours, because it needs your own GitHub tools: on `rest`/`none`
+     write the issue files it names, then run it again with `--board`; create the handle
+     issues it prints; apply the filed-issue import changes and commit the new task files.
+     → `claude-arsenal/references/queue-seeding.md`
 
 5. **Read handover** — read `arsenal/session/handover.md` if it has real content; it is a
    snapshot, so re-read the board before resuming anything it names. Also
@@ -92,8 +70,9 @@ At the start of every session (fresh start, context compaction, or cold restart)
    once. → `claude-arsenal/references/worker-loop.md` § Credit guards
 
 7. **Before ending a session with open work** — audit every claimed task and open PR (CI,
-   reviews, mergeability), print the table, then write `arsenal/session/handover.md`.
-   `/session-end` does this in full. → `claude-arsenal/references/github-automation.md`
+   reviews, mergeability), print the table, then write `arsenal/session/handover.md`
+   (`/session-end`, where installed, writes it only if `handoff` is `yes`).
+   → `claude-arsenal/references/github-automation.md`
 
 ---
 
@@ -150,11 +129,11 @@ the user a question the host already answered.
 
 ## Specs and plans
 
-Idea work goes through `explore-idea`, spec work through `specify`, plan work through
-`design`; another plugin's brainstorming or planning skill does not replace them, and no
-plan is written before the annotated spec is approved. Hand every spec or plan to the user
-as the HTML from `create_reader.py`. A diagram is a ```drawspec fence, not hand-drawn SVG
-or ASCII art → `claude-arsenal/references/diagrams.md`.
+With the `workflow` skills installed, idea work goes through `explore-idea`, spec work
+through `specify`, plan work through `design`, not another plugin's brainstorming or
+planning skill. No plan precedes the approved annotated spec. Hand every spec or plan to
+the user as the HTML from `create_reader.py`. Draw a diagram as a fenced spec where the host
+renders one, never hand-drawn SVG or ASCII art → `claude-arsenal/references/diagrams.md`.
 
 ---
 
@@ -171,9 +150,11 @@ or ASCII art → `claude-arsenal/references/diagrams.md`.
 | `references/quota-governance.md` | The loop stopped before dispatch |
 | `references/pre-pr-review.md` | About to open a PR |
 | `references/lean-code.md` | Implementing a task, or reviewing a diff for code it did not need |
+| `references/secure-development.md` | Code touches untrusted input, auth, subprocess, files, network or secrets |
 | `references/digest.md` | A PR opened or got a new head; ending a session; digest decisions came back |
 | `references/performance-tuning.md` | The loop feels slow, or an `ARSENAL_*` knob is needed |
 | `references/state-layout.md` | Looking up where a file lives, what a task state means, or the task-file format |
 | `references/repo-housekeeping.md` | Choosing a license, or publishing a package |
 | `references/annotatable-reader.md` | Handing over a spec or plan |
 | `references/capability-map.md` | A task looks like something a skill would do |
+| `references/helmwork.md` | Planning a milestone, building a tool, or after the person corrects something |
