@@ -14,6 +14,7 @@ from pixelwright.core.abstract import kuwahara, remove_small_clusters, small_clu
 from pixelwright.core.image import IndexedImage, RGBImage
 from pixelwright.core.palette import Color, Palette
 from pixelwright.core.quantize import quantize_fixed
+from pixelwright.flow import reduce_to_canvas
 from pixelwright.io.png import write_png
 
 
@@ -59,6 +60,8 @@ def test_painting_regions_are_flat(tmp_path: Path, capsys: pytest.CaptureFixture
     assert main(["init", *art]) == 0
     assert main(["add", "scenes/hill", "--from", str(tmp_path / "paint.png"), *art]) == 0
     capsys.readouterr()
+    asset_toml = tmp_path / "art" / "assets" / "scenes" / "hill" / "asset.toml"
+    asset_toml.write_text(asset_toml.read_text() + 'reduce = "flat"\n')
     assert main(["normalize", "scenes/hill", *art]) == 0
     env = json.loads(capsys.readouterr().out)
     assert env["data"]["reduced"]
@@ -70,3 +73,28 @@ def test_painting_regions_are_flat(tmp_path: Path, capsys: pytest.CaptureFixture
     assert small_cluster_share(indexed) <= 0.02
     window = rgba[85:92, 190:200, :3].astype(int)  # 340-370 x 760-800 at a quarter
     assert (window[..., 0] > 200).any() and (window[..., 1] > 140).any()
+
+
+def test_crisp_reduction_puts_an_edge_on_one_side() -> None:
+    """A dark beam on a light wall, its edges off the 4 px cells: area averaging would
+    paint in-between colours along both edges; the crisp median keeps only the two."""
+    rgb = np.full((720, 1280, 3), 220, np.uint8)
+    rgb[:, 401:611] = 40  # 1 px into a cell on the left, 3 px on the right
+    image = RGBImage(np.dstack([rgb, np.full((720, 1280), 255, np.uint8)]))
+    crisp = reduce_to_canvas(image, (320, 180))
+    assert (crisp.width, crisp.height) == (320, 180)
+    assert {int(v) for v in np.unique(crisp.rgba[..., 0])} == {40, 220}
+    area = reduce_to_canvas(image, (320, 180), mode="flat")
+    assert len(np.unique(area.rgba[..., 0])) > 2
+
+
+def test_reduce_setting_is_checked(tmp_path: Path) -> None:
+    from pixelwright.project import ProjectError, load_project, resolve_settings
+
+    art = tmp_path / "art"
+    assert main(["init", str(art)]) == 0
+    folder = art / "assets" / "scenes"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "category.toml").write_text('reduce = "blurry"\n')
+    with pytest.raises(ProjectError, match="reduce must be one of crisp, flat"):
+        resolve_settings(load_project(art), folder)

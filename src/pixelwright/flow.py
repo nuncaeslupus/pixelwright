@@ -35,6 +35,7 @@ from pixelwright.rules import raise_check_issues
 
 DISCOVERED_COLORS = 16  # plus up to MAX_ACCENTS kept for small important colours
 PAINTING_COLORS = 128  # a reduced painting: VGA-like richness; 24 flattened stones and grass
+CRISP_SAMPLES = 4  # a crisp reduction takes the median of 4x4 samples per pixel
 SPECK = 4  # in a reduced painting, same-colour groups this small are texture, not shape
 RICH = 24  # with more palette colours than this, a grid-snapped input's detail is meant
 FAITHFUL_DE = 0.02  # ... so clean undoes a change that moves a pixel this much further
@@ -78,23 +79,33 @@ def _pil(image: IndexedImage | RGBImage) -> PILImage.Image:
     return PILImage.fromarray(np.ascontiguousarray(image.to_rgba()), mode="RGBA")
 
 
-def reduce_to_canvas(
-    image: RGBImage, canvas: tuple[int, int], *, simplify: bool = False
-) -> RGBImage:
+def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "crisp") -> RGBImage:
     """Scale an image without a usable pixel grid (a painting, a photo) down to fit the
-    canvas, keeping its aspect ratio; each new pixel is the area average of the old ones.
-    `simplify` first flattens brush texture while keeping edges (`core.abstract.kuwahara`)."""
+    canvas, keeping its aspect ratio.
+
+    `crisp` (default): each new pixel is the per-channel median of its cell, sampled at
+    4x the canvas, so an edge falls on one side or the other instead of blending into an
+    in-between colour. `flat`: brush texture is flattened first while edges are kept
+    (`core.abstract.kuwahara`), then each pixel is the cell's area average."""
     factor = min(canvas[0] / image.width, canvas[1] / image.height)
-    if simplify and factor < 0.5:
+    size = (max(1, round(image.width * factor)), max(1, round(image.height * factor)))
+    if mode == "flat" and factor < 0.5:
         rgba = image.rgba.astype(np.float64)
         flat = kuwahara(rgba[..., :3], max(1, round(0.5 / factor)))
         rgba[..., :3] = flat
         image = RGBImage(np.clip(np.rint(rgba), 0, 255).astype(np.uint8))
-    size = (max(1, round(image.width * factor)), max(1, round(image.height * factor)))
-    small = PILImage.fromarray(np.ascontiguousarray(image.rgba), "RGBA").resize(
-        size, PILImage.Resampling.BOX
-    )
-    return RGBImage(np.asarray(small, dtype=np.uint8).copy())
+    pil = PILImage.fromarray(np.ascontiguousarray(image.rgba), "RGBA")
+    k = min(CRISP_SAMPLES, int(1 / factor)) if mode == "crisp" else 1
+    if k < 2:
+        small = pil.resize(size, PILImage.Resampling.BOX)
+        return RGBImage(np.asarray(small, dtype=np.uint8).copy())
+    w, h = size
+    fine = np.asarray(pil.resize((w * k, h * k), PILImage.Resampling.BOX), dtype=np.uint8)
+    cells = fine.reshape(h, k, w, k, 4).transpose(0, 2, 1, 3, 4).reshape(h, w, k * k, 4)
+    out = np.empty((h, w, 4), np.uint8)
+    out[..., :3] = np.median(cells[..., :3], axis=2)
+    out[..., 3] = np.rint(cells[..., 3].mean(axis=2))
+    return RGBImage(out)
 
 
 @dataclass
@@ -154,7 +165,7 @@ def prepare(asset: Asset, source: Path | None = None) -> Prepared:
     exact = k > 1 and (source_rgb.width, source_rgb.height) == (cw * k, ch * k)
     missed = exact and (native.width, native.height) != (cw, ch)
     if too_big or too_small or missed:
-        small = reduce_to_canvas(source_rgb, (cw, ch), simplify=True)
+        small = reduce_to_canvas(source_rgb, (cw, ch), mode=asset.settings().reduce)
         return Prepared(small, 1, True, [
             f"no pixel grid near the canvas (snapped {native.width}x{native.height}); "
             f"reduced {source_rgb.width}x{source_rgb.height} to {small.width}x{small.height}"
@@ -316,7 +327,7 @@ def normalize(asset: Asset, source: Path | None = None) -> NormalizeResult:
     cleaned, _ = clean(indexed, ~protect)
     if not prep.reduced and len(palette) > RICH:
         cleaned = _faithful(cleaned, indexed, native)
-    if prep.reduced:  # a painting: fold leftover texture specks into their shapes
+    if prep.reduced and settings.reduce == "flat":  # fold leftover texture specks
         cleaned, _ = remove_small_clusters(cleaned, SPECK, protect=protect)
     version = asset.add_version(_pil(cleaned))
     if asset.meta().state == "processing":
