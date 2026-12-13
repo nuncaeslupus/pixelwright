@@ -22,6 +22,7 @@ PALETTES_DIR = Path("style") / "palettes"
 DEFAULT_CANVAS: dict[str, int] = {"width": 320, "height": 180}
 DEFAULT_PALETTE = "main"
 RULE_LEVELS = ("error", "warn", "off")
+REDUCE_MODES = ("crisp", "flat")
 KNOWN_TABLES = ("project", "canvas", "palettes", "rules")
 AGENTS_TEMPLATE = Path(__file__).parent / "templates" / "AGENTS.md"
 
@@ -39,6 +40,7 @@ class Settings:
     kind: str | None = None
     checks: dict[str, str] = field(default_factory=dict)
     colors: int | None = None  # build a palette of this many colours from the input
+    reduce: str = "crisp"  # a painting without a pixel grid: "crisp" or "flat" (see flow)
 
     @property
     def palette(self) -> str:
@@ -204,6 +206,7 @@ def resolve_settings(project: Project, folder: Path) -> Settings:
     checks = dict(project.rules)
     kind: str | None = None
     colors: int | None = None
+    reduce = "crisp"
 
     current = project.assets_dir.resolve()
     for part in ("", *rel.parts):
@@ -231,4 +234,10 @@ def resolve_settings(project: Project, folder: Path) -> Settings:
                 if isinstance(raw, bool) or not isinstance(raw, int) or not 2 <= raw <= 256:
                     raise ProjectError(f"{file}: colors must be a whole number from 2 to 256")
                 colors = raw
-    return Settings(palettes=palettes, canvas=canvas, kind=kind, checks=checks, colors=colors)
+            if "reduce" in layer:
+                reduce = _str(layer["reduce"], file, "reduce")
+                if reduce not in REDUCE_MODES:
+                    raise ProjectError(f"{file}: reduce must be one of {', '.join(REDUCE_MODES)}")
+    return Settings(
+        palettes=palettes, canvas=canvas, kind=kind, checks=checks, colors=colors, reduce=reduce
+    )

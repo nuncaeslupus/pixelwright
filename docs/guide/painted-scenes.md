@@ -16,6 +16,7 @@ noise, no outline on every stone, and no big flat blocks of one colour. Measurem
 | Seeds | 3 per scene, pick one | ~95 s each; some seeds draw a small scene floating on a flat background |
 | LoRA | none | pixel-art LoRAs flatten or darken Chroma |
 | Colours | painted inputs keep 128 colours (the default since this guide) | fewer melt stone edges, grass and sky into flat blocks |
+| Reduction | `reduce = "crisp"` (the default); `"flat"` only for brushy, textured paintings | flat smears clean, outlined art into blotches |
 | Palette | one game palette from the approved scenes (below) | every scene shares the same colours |
 | Post | vignette and flickering lights in `pw scene` | both after generation, never in the prompt |
 
