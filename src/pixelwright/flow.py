@@ -36,6 +36,10 @@ from pixelwright.rules import raise_check_issues
 DISCOVERED_COLORS = 16  # plus up to MAX_ACCENTS kept for small important colours
 PAINTING_COLORS = 128  # a reduced painting: VGA-like richness; 24 flattened stones and grass
 CRISP_SAMPLES = 4  # a crisp reduction takes the median of 4x4 samples per pixel
+INK_DARK = 70  # luma (0-255) under which a sample may be an ink line
+INK_CONTRAST = 25  # ... and at least this much darker than its cell's median
+INK_SHARE = 0.25  # a cell whose samples are this much ink takes the ink colour
+LUMA = np.array([0.299, 0.587, 0.114])
 SPECK = 4  # in a reduced painting, same-colour groups this small are texture, not shape
 RICH = 24  # with more palette colours than this, a grid-snapped input's detail is meant
 FAITHFUL_DE = 0.02  # ... so clean undoes a change that moves a pixel this much further
@@ -85,7 +89,8 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
 
     `crisp` (default): each new pixel is the per-channel median of its cell, sampled at
     4x the canvas, so an edge falls on one side or the other instead of blending into an
-    in-between colour. `flat`: brush texture is flattened first while edges are kept
+    in-between colour; a cell with enough dark ink line takes the ink's colour, so thin
+    outlines survive. `flat`: brush texture is flattened first while edges are kept
     (`core.abstract.kuwahara`), then each pixel is the cell's area average."""
     factor = min(canvas[0] / image.width, canvas[1] / image.height)
     size = (max(1, round(image.width * factor)), max(1, round(image.height * factor)))
@@ -102,8 +107,17 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
     w, h = size
     fine = np.asarray(pil.resize((w * k, h * k), PILImage.Resampling.BOX), dtype=np.uint8)
     cells = fine.reshape(h, k, w, k, 4).transpose(0, 2, 1, 3, 4).reshape(h, w, k * k, 4)
+    rgb = cells[..., :3].astype(np.float64)
+    med = np.median(rgb, axis=2)
+    # thin ink lines cover only part of a cell, so the median drops them and objects
+    # lose their edges: a cell with enough ink takes the ink's colour instead
+    luma = rgb @ LUMA
+    ink = (luma < INK_DARK) & (luma < (med @ LUMA)[..., None] - INK_CONTRAST)
+    count = ink.sum(axis=2)
+    ink_rgb = (rgb * ink[..., None]).sum(axis=2) / np.maximum(count, 1)[..., None]
     out = np.empty((h, w, 4), np.uint8)
-    out[..., :3] = np.median(cells[..., :3], axis=2)
+    keep = (count >= INK_SHARE * k * k)[..., None]
+    out[..., :3] = np.rint(np.where(keep, ink_rgb, med))
     out[..., 3] = np.rint(cells[..., 3].mean(axis=2))
     return RGBImage(out)
 
