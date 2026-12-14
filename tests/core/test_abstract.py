@@ -182,3 +182,13 @@ def test_textured_diagonal_edge_steps_evenly() -> None:
     edge = [int((out[:, c] > 140).sum()) for c in range(30, 90)]  # light pixels per column
     runs = np.diff(np.flatnonzero(np.diff(edge)))
     assert (runs != 3).sum() <= 2, runs  # 4x4 sampling breaks the pattern 3 times as often
+
+
+def test_mid_grey_mortar_joint_is_kept() -> None:
+    """A 2 px mid-grey joint (luma ~90) between light stones is not black ink, but it
+    stands out strongly: the reduction keeps it as a darker line."""
+    rgb = np.full((720, 1280, 3), 170, np.uint8)
+    rgb[:, 641:643] = 90
+    image = RGBImage(np.dstack([rgb, np.full((720, 1280), 255, np.uint8)]))
+    out = reduce_to_canvas(image, (320, 180)).rgba[..., 0].astype(int)
+    assert (out[:, 160] < 150).all() and (out[:, 159] == 170).all()

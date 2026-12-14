@@ -38,7 +38,10 @@ PAINTING_COLORS = 128  # a reduced painting: VGA-like richness; 24 flattened sto
 CRISP_SAMPLES = 8  # up to 8x8 samples per pixel: finer edge shares, even steps on diagonals
 INK_DARK = 70  # luma (0-255) under which a sample may be an ink line
 INK_CONTRAST = 25  # ... and at least this much darker than the brightest cell around
+INK_GREY = 110  # luma under which a strongly contrasting line is ink too
+INK_STRONG = 60  # ... when it is at least this much darker than the brightest cell around
 INK_SHARE = 0.25  # a cell whose samples are this much ink is an outline pixel
+INK_RAMP = 4  # an ink share of 1/INK_RAMP of the cell already gets the full outline
 INK_STRENGTH = 0.85  # how far an ink pixel moves from its cell's colour toward the outline
 SELOUT_LIGHT = 0.5  # an outline's OKLab lightness, as a share of the fill beside it
 SELOUT_CHROMA = 1.2  # ... and its chroma, a little richer so it does not turn grey
@@ -122,12 +125,16 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
     luma = rgb @ LUMA
     # ink is dark against the lighter side of the line: the brightest cell around, not
     # the cell's own median, which a thick line covering most of the cell drags down
-    ink = (luma < INK_DARK) & (luma < _brightest_around(med @ LUMA)[..., None] - INK_CONTRAST)
+    around = _brightest_around(med @ LUMA)[..., None]
+    # a dark line, or a mid-grey one (a mortar joint) that stands out strongly
+    ink = ((luma < INK_DARK) & (luma < around - INK_CONTRAST)) | (
+        (luma < INK_GREY) & (luma < around - INK_STRONG)
+    )
     count = ink.sum(axis=2)
     ink_rgb = (rgb * ink[..., None]).sum(axis=2) / np.maximum(count, 1)[..., None]
     lines, _ = _even_ink(count >= INK_SHARE * k * k, ink_rgb)
     fill = _majority_fill(rgb, ~ink, med)
-    weight = np.where(lines, np.clip(count / (k * k) * 2, 0.5, 1) * INK_STRENGTH, 0)
+    weight = np.where(lines, np.clip(count / (k * k) * INK_RAMP, 0.5, 1) * INK_STRENGTH, 0)
     outline = _selout(fill, lines)
     out = np.empty((h, w, 4), np.uint8)
     out[..., :3] = np.clip(np.rint(fill + (outline - fill) * weight[..., None]), 0, 255)
