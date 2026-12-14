@@ -39,6 +39,7 @@ CRISP_SAMPLES = 4  # a crisp reduction takes the median of 4x4 samples per pixel
 INK_DARK = 70  # luma (0-255) under which a sample may be an ink line
 INK_CONTRAST = 25  # ... and at least this much darker than its cell's median
 INK_SHARE = 0.25  # a cell whose samples are this much ink takes the ink colour
+INK_STRENGTH = 0.6  # how far an ink pixel moves from its cell's colour toward the ink
 LUMA = np.array([0.299, 0.587, 0.114])
 SPECK = 4  # in a reduced painting, same-colour groups this small are texture, not shape
 RICH = 24  # with more palette colours than this, a grid-snapped input's detail is meant
@@ -89,8 +90,9 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
 
     `crisp` (default): each new pixel is the per-channel median of its cell, sampled at
     4x the canvas, so an edge falls on one side or the other instead of blending into an
-    in-between colour; a cell with enough dark ink line takes the ink's colour, so thin
-    outlines survive. `flat`: brush texture is flattened first while edges are kept
+    in-between colour. A cell crossed by enough dark ink line is shaded toward the ink,
+    so thin outlines survive without turning black, and straight ones step evenly.
+    `flat`: brush texture is flattened first while edges are kept
     (`core.abstract.kuwahara`), then each pixel is the cell's area average."""
     factor = min(canvas[0] / image.width, canvas[1] / image.height)
     size = (max(1, round(image.width * factor)), max(1, round(image.height * factor)))
@@ -115,11 +117,33 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
     ink = (luma < INK_DARK) & (luma < (med @ LUMA)[..., None] - INK_CONTRAST)
     count = ink.sum(axis=2)
     ink_rgb = (rgb * ink[..., None]).sum(axis=2) / np.maximum(count, 1)[..., None]
+    lines, ink_rgb = _even_ink(count >= INK_SHARE * k * k, ink_rgb)
+    # the ink shades the pixel rather than replacing it: dark, not black, edges
+    weight = np.where(lines, np.clip(count / (k * k) * 2, 0.5, 1) * INK_STRENGTH, 0)
     out = np.empty((h, w, 4), np.uint8)
-    keep = (count >= INK_SHARE * k * k)[..., None]
-    out[..., :3] = np.rint(np.where(keep, ink_rgb, med))
+    out[..., :3] = np.clip(np.rint(med + (ink_rgb - med) * weight[..., None]), 0, 255)
     out[..., 3] = np.rint(cells[..., 3].mean(axis=2))
     return RGBImage(out)
+
+
+def _even_ink(
+    lines: npt.NDArray[np.bool_], ink_rgb: npt.NDArray[np.float64]
+) -> tuple[npt.NDArray[np.bool_], npt.NDArray[np.float64]]:
+    """Redraw near-straight ink lines with even pixel steps (a railing at 30 degrees
+    steps 2,2,2 rather than 1,3,2); a pixel a line gains takes its ink neighbours' colour."""
+    two = Palette([Color(255, 255, 255), Color(0, 0, 0)])
+    even, _ = regularise_lines(IndexedImage(lines.astype(np.uint16), two))
+    new = even.indices == 1
+    added = new & ~lines
+    if added.any():
+        h, w = lines.shape
+        pad_rgb = np.pad(np.where(lines[..., None], ink_rgb, 0), ((1, 1), (1, 1), (0, 0)))
+        pad_n = np.pad(lines, 1).astype(np.float64)
+        near = [(dy, dx) for dy in range(3) for dx in range(3)]
+        total = sum(pad_rgb[dy : dy + h, dx : dx + w] for dy, dx in near)
+        n = sum(pad_n[dy : dy + h, dx : dx + w] for dy, dx in near)
+        ink_rgb = np.where(added[..., None], total / np.maximum(n, 1)[..., None], ink_rgb)
+    return new, ink_rgb
 
 
 @dataclass
