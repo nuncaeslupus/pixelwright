@@ -14,7 +14,7 @@ from pixelwright.core.abstract import kuwahara, remove_small_clusters, small_clu
 from pixelwright.core.image import IndexedImage, RGBImage
 from pixelwright.core.palette import Color, Palette
 from pixelwright.core.quantize import quantize_fixed
-from pixelwright.flow import reduce_to_canvas
+from pixelwright.flow import _even_ink, reduce_to_canvas
 from pixelwright.io.png import write_png
 
 
@@ -102,11 +102,25 @@ def test_reduce_setting_is_checked(tmp_path: Path) -> None:
 
 def test_crisp_reduction_keeps_thin_ink_lines() -> None:
     """A 1 px ink line (a quarter of a 4 px cell) on a light wall: the median alone
-    would drop it; the crisp reduction keeps it as a dark pixel line."""
+    would drop it; the crisp reduction keeps it as a dark (not black) pixel line."""
     rgb = np.full((720, 1280, 3), 200, np.uint8)
     rgb[401, :] = 120  # a mid-tone line is texture, not ink: it is dropped
     rgb[:, 641] = 20  # inside the cells of column 160
     image = RGBImage(np.dstack([rgb, np.full((720, 1280), 255, np.uint8)]))
     out = reduce_to_canvas(image, (320, 180)).rgba[..., 0]
-    assert (out[:, 160] == 20).all() and (out[:, 159] == 200).all()
+    assert (out[:, 160] < 160).all() and (out[:, 160] > 20).all()  # dark, not black
+    assert (out[:, 159] == 200).all()
     assert (out[100, :150] == 200).all()
+
+
+def test_ink_lines_step_evenly() -> None:
+    """A shallow ink line stepping 2,2,1,3,2,2 is redrawn with even runs; a pixel it
+    gains takes the colour of the ink beside it."""
+    lines = np.zeros((8, 16), bool)
+    for x, y in enumerate([0, 0, 1, 1, 2, 3, 3, 3, 4, 4, 5, 5]):
+        lines[y, x + 2] = True
+    ink = np.where(lines[..., None], 30.0, 0.0) * np.ones(3)
+    even, rgb = _even_ink(lines, ink)
+    runs = [int(even[y].sum()) for y in range(6)]
+    assert max(runs) - min(runs) <= 1 and even.sum() == lines.sum()
+    assert (rgb[even] == 30).all()
