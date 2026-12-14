@@ -169,3 +169,16 @@ def test_outline_of_a_dark_fill_is_not_vivid() -> None:
     lines[1, 1] = True
     lab = srgb8_to_oklab(_selout(fill, lines)[1, 1].astype(np.uint8))
     assert np.hypot(lab[1], lab[2]) <= 0.065
+
+
+def test_textured_diagonal_edge_steps_evenly() -> None:
+    """A painted beam edge at a 1:3 slope, with brush texture, at 8x the canvas: the
+    reduced edge steps 3,3,3 (sampling 8x8 per pixel), rarely 2,4."""
+    rng = np.random.default_rng(5)
+    y, x = np.mgrid[0:1440, 0:2560]
+    rgb = np.where((y * 3 < x + 900)[..., None], 210.0, 70.0) + rng.normal(0, 25, (1440, 2560, 1))
+    rgba = np.dstack([np.clip(rgb.repeat(3, 2), 0, 255), np.full((1440, 2560), 255)])
+    out = reduce_to_canvas(RGBImage(rgba.astype(np.uint8)), (320, 180)).rgba[..., 0]
+    edge = [int((out[:, c] > 140).sum()) for c in range(30, 90)]  # light pixels per column
+    runs = np.diff(np.flatnonzero(np.diff(edge)))
+    assert (runs != 3).sum() <= 2, runs  # 4x4 sampling breaks the pattern 3 times as often

@@ -35,7 +35,7 @@ from pixelwright.rules import raise_check_issues
 
 DISCOVERED_COLORS = 16  # plus up to MAX_ACCENTS kept for small important colours
 PAINTING_COLORS = 128  # a reduced painting: VGA-like richness; 24 flattened stones and grass
-CRISP_SAMPLES = 4  # a crisp reduction takes the median of 4x4 samples per pixel
+CRISP_SAMPLES = 8  # up to 8x8 samples per pixel: finer edge shares, even steps on diagonals
 INK_DARK = 70  # luma (0-255) under which a sample may be an ink line
 INK_CONTRAST = 25  # ... and at least this much darker than the brightest cell around
 INK_SHARE = 0.25  # a cell whose samples are this much ink is an outline pixel
@@ -94,7 +94,7 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
     canvas, keeping its aspect ratio.
 
     `crisp` (default): each new pixel is the per-channel median of its cell, sampled at
-    4x the canvas, so an edge falls on one side or the other instead of blending into an
+    up to 8x the canvas, so an edge falls on one side or the other instead of blending into an
     in-between colour; a cell split between two colours takes the larger side. A cell
     crossed by enough dark ink line is shaded toward a darker tone of the fill beside it
     (a selective outline, not black), and straight lines step evenly.
