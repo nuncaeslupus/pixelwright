@@ -14,7 +14,7 @@ from pixelwright.core.abstract import kuwahara, remove_small_clusters, small_clu
 from pixelwright.core.image import IndexedImage, RGBImage
 from pixelwright.core.palette import Color, Palette
 from pixelwright.core.quantize import quantize_fixed
-from pixelwright.flow import _even_ink, reduce_to_canvas
+from pixelwright.flow import _even_ink, _selout, reduce_to_canvas
 from pixelwright.io.png import write_png
 
 
@@ -158,3 +158,37 @@ def test_crisp_normalize_keeps_outlines_whole(
     luma = np.asarray(PILImage.open(version).convert("L")).astype(int)
     top = luma[50, 102:218]
     assert (top < luma[40, 102:218] - 40).all(), top  # every pixel of the edge is dark
+
+
+def test_outline_of_a_dark_fill_is_not_vivid() -> None:
+    """Fire-lit iron is a dark, reddish fill: its outline stays a dark, muted tone."""
+    from pixelwright.core.color import srgb8_to_oklab
+
+    fill = np.full((3, 3, 3), (70.0, 20.0, 10.0))
+    lines = np.zeros((3, 3), bool)
+    lines[1, 1] = True
+    lab = srgb8_to_oklab(_selout(fill, lines)[1, 1].astype(np.uint8))
+    assert np.hypot(lab[1], lab[2]) <= 0.065
+
+
+def test_textured_diagonal_edge_steps_evenly() -> None:
+    """A painted beam edge at a 1:3 slope, with brush texture, at 8x the canvas: the
+    reduced edge steps 3,3,3 (sampling 8x8 per pixel), rarely 2,4."""
+    rng = np.random.default_rng(5)
+    y, x = np.mgrid[0:1440, 0:2560]
+    rgb = np.where((y * 3 < x + 900)[..., None], 210.0, 70.0) + rng.normal(0, 25, (1440, 2560, 1))
+    rgba = np.dstack([np.clip(rgb.repeat(3, 2), 0, 255), np.full((1440, 2560), 255)])
+    out = reduce_to_canvas(RGBImage(rgba.astype(np.uint8)), (320, 180)).rgba[..., 0]
+    edge = [int((out[:, c] > 140).sum()) for c in range(30, 90)]  # light pixels per column
+    runs = np.diff(np.flatnonzero(np.diff(edge)))
+    assert (runs != 3).sum() <= 2, runs  # 4x4 sampling breaks the pattern 3 times as often
+
+
+def test_mid_grey_mortar_joint_is_kept() -> None:
+    """A 2 px mid-grey joint (luma ~90) between light stones is not black ink, but it
+    stands out strongly: the reduction keeps it as a darker line."""
+    rgb = np.full((720, 1280, 3), 170, np.uint8)
+    rgb[:, 641:643] = 90
+    image = RGBImage(np.dstack([rgb, np.full((720, 1280), 255, np.uint8)]))
+    out = reduce_to_canvas(image, (320, 180)).rgba[..., 0].astype(int)
+    assert (out[:, 160] < 150).all() and (out[:, 159] == 170).all()

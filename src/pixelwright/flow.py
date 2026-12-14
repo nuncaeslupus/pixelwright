@@ -35,13 +35,17 @@ from pixelwright.rules import raise_check_issues
 
 DISCOVERED_COLORS = 16  # plus up to MAX_ACCENTS kept for small important colours
 PAINTING_COLORS = 128  # a reduced painting: VGA-like richness; 24 flattened stones and grass
-CRISP_SAMPLES = 4  # a crisp reduction takes the median of 4x4 samples per pixel
+CRISP_SAMPLES = 8  # up to 8x8 samples per pixel: finer edge shares, even steps on diagonals
 INK_DARK = 70  # luma (0-255) under which a sample may be an ink line
 INK_CONTRAST = 25  # ... and at least this much darker than the brightest cell around
+INK_GREY = 110  # luma under which a strongly contrasting line is ink too
+INK_STRONG = 60  # ... when it is at least this much darker than the brightest cell around
 INK_SHARE = 0.25  # a cell whose samples are this much ink is an outline pixel
+INK_RAMP = 4  # an ink share of 1/INK_RAMP of the cell already gets the full outline
 INK_STRENGTH = 0.85  # how far an ink pixel moves from its cell's colour toward the outline
 SELOUT_LIGHT = 0.5  # an outline's OKLab lightness, as a share of the fill beside it
 SELOUT_CHROMA = 1.2  # ... and its chroma, a little richer so it does not turn grey
+SELOUT_MAX_CHROMA = 0.06  # ... but never more vivid than this (OKLab chroma)
 EDGE_SPLIT = 0.08  # OKLab distance between a cell's two colours that makes it an edge
 EDGE_ROUNDS = 4  # 2-means rounds that split an edge cell
 LUMA = np.array([0.299, 0.587, 0.114])
@@ -93,7 +97,7 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
     canvas, keeping its aspect ratio.
 
     `crisp` (default): each new pixel is the per-channel median of its cell, sampled at
-    4x the canvas, so an edge falls on one side or the other instead of blending into an
+    up to 8x the canvas, so an edge falls on one side or the other instead of blending into an
     in-between colour; a cell split between two colours takes the larger side. A cell
     crossed by enough dark ink line is shaded toward a darker tone of the fill beside it
     (a selective outline, not black), and straight lines step evenly.
@@ -121,12 +125,16 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
     luma = rgb @ LUMA
     # ink is dark against the lighter side of the line: the brightest cell around, not
     # the cell's own median, which a thick line covering most of the cell drags down
-    ink = (luma < INK_DARK) & (luma < _brightest_around(med @ LUMA)[..., None] - INK_CONTRAST)
+    around = _brightest_around(med @ LUMA)[..., None]
+    # a dark line, or a mid-grey one (a mortar joint) that stands out strongly
+    ink = ((luma < INK_DARK) & (luma < around - INK_CONTRAST)) | (
+        (luma < INK_GREY) & (luma < around - INK_STRONG)
+    )
     count = ink.sum(axis=2)
     ink_rgb = (rgb * ink[..., None]).sum(axis=2) / np.maximum(count, 1)[..., None]
     lines, _ = _even_ink(count >= INK_SHARE * k * k, ink_rgb)
     fill = _majority_fill(rgb, ~ink, med)
-    weight = np.where(lines, np.clip(count / (k * k) * 2, 0.5, 1) * INK_STRENGTH, 0)
+    weight = np.where(lines, np.clip(count / (k * k) * INK_RAMP, 0.5, 1) * INK_STRENGTH, 0)
     outline = _selout(fill, lines)
     out = np.empty((h, w, 4), np.uint8)
     out[..., :3] = np.clip(np.rint(fill + (outline - fill) * weight[..., None]), 0, 255)
@@ -178,6 +186,9 @@ def _selout(fill: npt.NDArray[np.float64], lines: npt.NDArray[np.bool_]) -> npt.
             best = np.where((near[..., 0] < best[..., 0])[..., None], near, best)
     best = np.where(np.isinf(best[..., :1]), lab, best)
     dark = best * np.array([SELOUT_LIGHT, SELOUT_CHROMA, SELOUT_CHROMA])
+    # a dark fill's hue is unstable (fire-lit iron reads red): cap how vivid an outline gets
+    chroma = np.hypot(dark[..., 1], dark[..., 2])
+    dark[..., 1:] *= np.minimum(1, SELOUT_MAX_CHROMA / np.maximum(chroma, 1e-9))[..., None]
     return oklab_to_srgb8(dark.reshape(-1, 3)).reshape(h, w, 3).astype(np.float64)
 
 
