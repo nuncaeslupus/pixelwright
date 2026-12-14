@@ -1,0 +1,42 @@
+{
+  "tavern-n1": {
+    "banding": 26.0,
+    "crispness": 13.44,
+    "jaggy_segments": 64,
+    "l_corner_pixels": 1510,
+    "line-runs": 401.0,
+    "orphans": 4719.0
+  },
+  "tavern-t1": {
+    "banding": 18.0,
+    "crispness": 16.68,
+    "jaggy_segments": 101,
+    "l_corner_pixels": 2494,
+    "line-runs": 637.0,
+    "orphans": 7210.0
+  },
+  "tavern-t2": {
+    "banding": 21.0,
+    "crispness": 16.69,
+    "jaggy_segments": 105,
+    "l_corner_pixels": 2422,
+    "line-runs": 620.0,
+    "orphans": 6373.0
+  },
+  "tavern-t3": {
+    "banding": 21.0,
+    "crispness": 15.9,
+    "jaggy_segments": 102,
+    "l_corner_pixels": 2283,
+    "line-runs": 577.0,
+    "orphans": 5803.0
+  },
+  "tavern-t4": {
+    "banding": 14.0,
+    "crispness": 17.04,
+    "jaggy_segments": 102,
+    "l_corner_pixels": 2406,
+    "line-runs": 617.0,
+    "orphans": 6773.0
+  }
+}
