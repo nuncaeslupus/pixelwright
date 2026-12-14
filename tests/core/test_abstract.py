@@ -98,3 +98,15 @@ def test_reduce_setting_is_checked(tmp_path: Path) -> None:
     (folder / "category.toml").write_text('reduce = "blurry"\n')
     with pytest.raises(ProjectError, match="reduce must be one of crisp, flat"):
         resolve_settings(load_project(art), folder)
+
+
+def test_crisp_reduction_keeps_thin_ink_lines() -> None:
+    """A 1 px ink line (a quarter of a 4 px cell) on a light wall: the median alone
+    would drop it; the crisp reduction keeps it as a dark pixel line."""
+    rgb = np.full((720, 1280, 3), 200, np.uint8)
+    rgb[401, :] = 120  # a mid-tone line is texture, not ink: it is dropped
+    rgb[:, 641] = 20  # inside the cells of column 160
+    image = RGBImage(np.dstack([rgb, np.full((720, 1280), 255, np.uint8)]))
+    out = reduce_to_canvas(image, (320, 180)).rgba[..., 0]
+    assert (out[:, 160] == 20).all() and (out[:, 159] == 200).all()
+    assert (out[100, :150] == 200).all()
