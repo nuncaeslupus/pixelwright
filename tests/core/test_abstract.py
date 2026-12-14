@@ -83,7 +83,8 @@ def test_crisp_reduction_puts_an_edge_on_one_side() -> None:
     image = RGBImage(np.dstack([rgb, np.full((720, 1280), 255, np.uint8)]))
     crisp = reduce_to_canvas(image, (320, 180))
     assert (crisp.width, crisp.height) == (320, 180)
-    assert {int(v) for v in np.unique(crisp.rgba[..., 0])} == {40, 220}
+    red = crisp.rgba[..., 0].astype(int)
+    assert ((abs(red - 40) <= 5) | (red == 220)).all()  # no in-between colour
     area = reduce_to_canvas(image, (320, 180), mode="flat")
     assert len(np.unique(area.rgba[..., 0])) > 2
 
@@ -124,3 +125,36 @@ def test_ink_lines_step_evenly() -> None:
     runs = [int(even[y].sum()) for y in range(6)]
     assert max(runs) - min(runs) <= 1 and even.sum() == lines.sum()
     assert (rgb[even] == 30).all()
+
+
+def test_outline_is_a_dark_tone_of_the_object() -> None:
+    """Black ink around a brown beam becomes a darker brown (selective outline), not black."""
+    rgb = np.full((720, 1280, 3), (225, 215, 190), np.uint8)  # plaster
+    rgb[:, 600:720] = (140, 90, 50)  # brown beam
+    rgb[:, 597:600] = 10  # black ink along its left side
+    image = RGBImage(np.dstack([rgb, np.full((720, 1280), 255, np.uint8)]))
+    out = reduce_to_canvas(image, (320, 180)).rgba[90, 149, :3].astype(int)
+    assert out.sum() > 60, out  # not black
+    assert out[0] > out[1] > out[2] and out.sum() < 140 + 90 + 50, out  # darker, still brown
+
+
+def test_crisp_normalize_keeps_outlines_whole(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Through normalize, a 1 px ink outline around a box stays an unbroken line."""
+    rng = np.random.default_rng(3)
+    ramp = np.linspace(150, 230, 1280)[None, :, None]  # a lit wall, not a flat backdrop
+    rgb = np.clip(ramp + rng.normal(0, 6, (720, 1280, 3)), 0, 255).astype(np.uint8)
+    rgb[200:520, 400:880] = np.clip(rng.normal((120, 80, 50), 6, (320, 480, 3)), 0, 255)
+    rgb[200:202, 400:880] = rgb[518:520, 400:880] = 15
+    rgb[200:520, 400:402] = rgb[200:520, 878:880] = 15
+    write_png(tmp_path / "box.png", RGBImage(np.dstack([rgb, np.full((720, 1280), 255, np.uint8)])))
+    art = ["--workspace", str(tmp_path / "art"), "--json"]
+    assert main(["init", *art]) == 0
+    assert main(["add", "scenes/box", "--from", str(tmp_path / "box.png"), *art]) == 0
+    assert main(["normalize", "scenes/box", *art]) == 0
+    capsys.readouterr()
+    version = tmp_path / "art" / "assets" / "scenes" / "box" / "versions" / "v001.png"
+    luma = np.asarray(PILImage.open(version).convert("L")).astype(int)
+    top = luma[50, 102:218]
+    assert (top < luma[40, 102:218] - 40).all(), top  # every pixel of the edge is dark

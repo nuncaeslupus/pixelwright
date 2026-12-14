@@ -18,7 +18,7 @@ from pixelwright.asset import Asset, AssetError
 from pixelwright.core.abstract import kuwahara, remove_small_clusters
 from pixelwright.core.checks import CheckResult, check_banding, check_line_runs, check_orphans
 from pixelwright.core.clean import clean
-from pixelwright.core.color import srgb8_to_oklab
+from pixelwright.core.color import oklab_to_srgb8, srgb8_to_oklab
 from pixelwright.core.image import IndexedImage, RGBImage
 from pixelwright.core.importance import ColorGroup, analyze_colors, importance_map
 from pixelwright.core.lines import regularise_lines
@@ -37,9 +37,13 @@ DISCOVERED_COLORS = 16  # plus up to MAX_ACCENTS kept for small important colour
 PAINTING_COLORS = 128  # a reduced painting: VGA-like richness; 24 flattened stones and grass
 CRISP_SAMPLES = 4  # a crisp reduction takes the median of 4x4 samples per pixel
 INK_DARK = 70  # luma (0-255) under which a sample may be an ink line
-INK_CONTRAST = 25  # ... and at least this much darker than its cell's median
-INK_SHARE = 0.25  # a cell whose samples are this much ink takes the ink colour
-INK_STRENGTH = 0.6  # how far an ink pixel moves from its cell's colour toward the ink
+INK_CONTRAST = 25  # ... and at least this much darker than the brightest cell around
+INK_SHARE = 0.25  # a cell whose samples are this much ink is an outline pixel
+INK_STRENGTH = 0.85  # how far an ink pixel moves from its cell's colour toward the outline
+SELOUT_LIGHT = 0.5  # an outline's OKLab lightness, as a share of the fill beside it
+SELOUT_CHROMA = 1.2  # ... and its chroma, a little richer so it does not turn grey
+EDGE_SPLIT = 0.08  # OKLab distance between a cell's two colours that makes it an edge
+EDGE_ROUNDS = 4  # 2-means rounds that split an edge cell
 LUMA = np.array([0.299, 0.587, 0.114])
 SPECK = 4  # in a reduced painting, same-colour groups this small are texture, not shape
 RICH = 24  # with more palette colours than this, a grid-snapped input's detail is meant
@@ -90,8 +94,9 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
 
     `crisp` (default): each new pixel is the per-channel median of its cell, sampled at
     4x the canvas, so an edge falls on one side or the other instead of blending into an
-    in-between colour. A cell crossed by enough dark ink line is shaded toward the ink,
-    so thin outlines survive without turning black, and straight ones step evenly.
+    in-between colour; a cell split between two colours takes the larger side. A cell
+    crossed by enough dark ink line is shaded toward a darker tone of the fill beside it
+    (a selective outline, not black), and straight lines step evenly.
     `flat`: brush texture is flattened first while edges are kept
     (`core.abstract.kuwahara`), then each pixel is the cell's area average."""
     factor = min(canvas[0] / image.width, canvas[1] / image.height)
@@ -112,18 +117,68 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
     rgb = cells[..., :3].astype(np.float64)
     med = np.median(rgb, axis=2)
     # thin ink lines cover only part of a cell, so the median drops them and objects
-    # lose their edges: a cell with enough ink takes the ink's colour instead
+    # lose their edges: a cell with enough ink is shaded toward an outline colour
     luma = rgb @ LUMA
-    ink = (luma < INK_DARK) & (luma < (med @ LUMA)[..., None] - INK_CONTRAST)
+    # ink is dark against the lighter side of the line: the brightest cell around, not
+    # the cell's own median, which a thick line covering most of the cell drags down
+    ink = (luma < INK_DARK) & (luma < _brightest_around(med @ LUMA)[..., None] - INK_CONTRAST)
     count = ink.sum(axis=2)
     ink_rgb = (rgb * ink[..., None]).sum(axis=2) / np.maximum(count, 1)[..., None]
-    lines, ink_rgb = _even_ink(count >= INK_SHARE * k * k, ink_rgb)
-    # the ink shades the pixel rather than replacing it: dark, not black, edges
+    lines, _ = _even_ink(count >= INK_SHARE * k * k, ink_rgb)
+    fill = _majority_fill(rgb, ~ink, med)
     weight = np.where(lines, np.clip(count / (k * k) * 2, 0.5, 1) * INK_STRENGTH, 0)
+    outline = _selout(fill, lines)
     out = np.empty((h, w, 4), np.uint8)
-    out[..., :3] = np.clip(np.rint(med + (ink_rgb - med) * weight[..., None]), 0, 255)
+    out[..., :3] = np.clip(np.rint(fill + (outline - fill) * weight[..., None]), 0, 255)
     out[..., 3] = np.rint(cells[..., 3].mean(axis=2))
     return RGBImage(out)
+
+
+def _brightest_around(values: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    """The largest value in each pixel's 3x3 neighbourhood."""
+    h, w = values.shape
+    pad = np.pad(values, 1, mode="edge")
+    shifted = [pad[dy : dy + h, dx : dx + w] for dy in range(3) for dx in range(3)]
+    return np.asarray(np.max(shifted, axis=0), dtype=np.float64)
+
+
+def _majority_fill(
+    rgb: npt.NDArray[np.float64], rest: npt.NDArray[np.bool_], med: npt.NDArray[np.float64]
+) -> npt.NDArray[np.float64]:
+    """Each cell's colour without its ink samples. A cell split between two colours (a
+    beam's edge on a wall) takes the side that covers more of it, never their mix: mixes
+    along an edge read as long smears (R-PIX-8). A uniform cell keeps its median."""
+    lab = srgb8_to_oklab(np.clip(np.rint(rgb), 0, 255).astype(np.uint8))
+    light = lab[..., 0]
+    pick = np.take_along_axis
+    c1 = pick(lab, np.where(rest, light, 9).argmin(-1)[..., None, None], 2)[:, :, 0]
+    c2 = pick(lab, np.where(rest, light, -9).argmax(-1)[..., None, None], 2)[:, :, 0]
+    a = rest
+    for _ in range(EDGE_ROUNDS):  # 2-means in OKLab on the cell's non-ink samples
+        a = (((lab - c1[:, :, None]) ** 2).sum(-1) <= ((lab - c2[:, :, None]) ** 2).sum(-1)) & rest
+        b = rest & ~a
+        c1 = (lab * a[..., None]).sum(2) / np.maximum(a.sum(-1), 1)[..., None]
+        c2 = (lab * b[..., None]).sum(2) / np.maximum(b.sum(-1), 1)[..., None]
+    side = np.where((a.sum(-1) >= (rest & ~a).sum(-1))[..., None], a, rest & ~a)
+    side_rgb = (rgb * side[..., None]).sum(2) / np.maximum(side.sum(-1), 1)[..., None]
+    split = (np.sqrt(((c1 - c2) ** 2).sum(-1)) > EDGE_SPLIT) & rest.any(-1)
+    return np.where(split[..., None], side_rgb, med)
+
+
+def _selout(fill: npt.NDArray[np.float64], lines: npt.NDArray[np.bool_]) -> npt.NDArray[np.float64]:
+    """Outline colour per pixel: the darkest fill around it, darker still and a little
+    richer, same hue (a selective outline, R-PIX-9), instead of the painting's black ink."""
+    h, w = lines.shape
+    lab = srgb8_to_oklab(np.clip(np.rint(fill), 0, 255).astype(np.uint8))
+    pad = np.pad(np.where(lines[..., None], np.inf, lab), ((1, 1), (1, 1), (0, 0)), mode="edge")
+    best = np.full((h, w, 3), np.inf)
+    for dy in range(3):
+        for dx in range(3):
+            near = pad[dy : dy + h, dx : dx + w]
+            best = np.where((near[..., 0] < best[..., 0])[..., None], near, best)
+    best = np.where(np.isinf(best[..., :1]), lab, best)
+    dark = best * np.array([SELOUT_LIGHT, SELOUT_CHROMA, SELOUT_CHROMA])
+    return oklab_to_srgb8(dark.reshape(-1, 3)).reshape(h, w, 3).astype(np.float64)
 
 
 def _even_ink(
@@ -363,7 +418,9 @@ def normalize(asset: Asset, source: Path | None = None) -> NormalizeResult:
     # a lone pixel that stands out strongly (a star, a glint) is meant, not noise
     indexed, protect = _glow(indexed, native, imp, palette)
     cleaned, _ = clean(indexed, ~protect)
-    if not prep.reduced and len(palette) > RICH:
+    # a crisp reduction is meant pixel by pixel too: clean only near-equal flecks, or it
+    # breaks the 1 px outlines into dashes and melts small objects into blotches
+    if (not prep.reduced or settings.reduce == "crisp") and len(palette) > RICH:
         cleaned = _faithful(cleaned, indexed, native)
     if prep.reduced and settings.reduce == "flat":  # fold leftover texture specks
         cleaned, _ = remove_small_clusters(cleaned, SPECK, protect=protect)
