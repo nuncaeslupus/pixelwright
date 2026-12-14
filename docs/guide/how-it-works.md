@@ -18,9 +18,11 @@ cleaned, each showing its next step.
    the fix: the same lines redrawn with even steps, for you to accept or reject. The app runs both as soon as an image arrives. An image with no pixel
    grid near the canvas size (a painting, a photo) is first reduced to the canvas. By
    default the reduction is crisp: each pixel takes the median of its cell, so an edge
-   lands on one side instead of blending into an in-between colour, and a cell crossed
-   by enough dark ink line is shaded toward the ink, so thin outlines survive as dark
-   (not black) edges, and straight ones (a railing) step evenly. `reduce = "flat"` in a `category.toml` or `asset.toml` suits brushy
+   lands on one side instead of blending into an in-between colour, and a cell split
+   between two colours (a beam's edge on a wall) takes the larger side, never their mix.
+   A cell crossed by enough dark ink line is shaded toward a darker tone of the object
+   beside it (a selective outline, not black), straight lines (a railing) step evenly,
+   and cleaning removes only near-equal flecks, so 1 px outlines stay whole. `reduce = "flat"` in a `category.toml` or `asset.toml` suits brushy
    paintings instead: brush texture is flattened while edges are kept, and specks of
    1-4 pixels left after the palette are folded into the shapes around them. A sprite painted on one flat colour
    (image models cannot paint transparency, so ask for a magenta background) has that
