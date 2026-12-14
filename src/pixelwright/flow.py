@@ -42,6 +42,7 @@ INK_SHARE = 0.25  # a cell whose samples are this much ink is an outline pixel
 INK_STRENGTH = 0.85  # how far an ink pixel moves from its cell's colour toward the outline
 SELOUT_LIGHT = 0.5  # an outline's OKLab lightness, as a share of the fill beside it
 SELOUT_CHROMA = 1.2  # ... and its chroma, a little richer so it does not turn grey
+SELOUT_MAX_CHROMA = 0.06  # ... but never more vivid than this (OKLab chroma)
 EDGE_SPLIT = 0.08  # OKLab distance between a cell's two colours that makes it an edge
 EDGE_ROUNDS = 4  # 2-means rounds that split an edge cell
 LUMA = np.array([0.299, 0.587, 0.114])
@@ -178,6 +179,9 @@ def _selout(fill: npt.NDArray[np.float64], lines: npt.NDArray[np.bool_]) -> npt.
             best = np.where((near[..., 0] < best[..., 0])[..., None], near, best)
     best = np.where(np.isinf(best[..., :1]), lab, best)
     dark = best * np.array([SELOUT_LIGHT, SELOUT_CHROMA, SELOUT_CHROMA])
+    # a dark fill's hue is unstable (fire-lit iron reads red): cap how vivid an outline gets
+    chroma = np.hypot(dark[..., 1], dark[..., 2])
+    dark[..., 1:] *= np.minimum(1, SELOUT_MAX_CHROMA / np.maximum(chroma, 1e-9))[..., None]
     return oklab_to_srgb8(dark.reshape(-1, 3)).reshape(h, w, 3).astype(np.float64)
 
 

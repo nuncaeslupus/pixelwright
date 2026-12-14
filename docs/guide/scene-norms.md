@@ -2,7 +2,8 @@
 
 Rules learned from test scenes (a candle-lit crypt and a real city square) made to improve
 pixelwright. They grow with every review round. The how-to is in [scenes](scenes.md) and
-[painted scenes](painted-scenes.md); this page says what a good scene needs.
+[painted scenes](painted-scenes.md); this page says what a good scene needs. How a
+converted scene is judged: [conversion criteria](conversion-criteria.md).
 
 ## Method
 

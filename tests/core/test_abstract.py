@@ -14,7 +14,7 @@ from pixelwright.core.abstract import kuwahara, remove_small_clusters, small_clu
 from pixelwright.core.image import IndexedImage, RGBImage
 from pixelwright.core.palette import Color, Palette
 from pixelwright.core.quantize import quantize_fixed
-from pixelwright.flow import _even_ink, reduce_to_canvas
+from pixelwright.flow import _even_ink, _selout, reduce_to_canvas
 from pixelwright.io.png import write_png
 
 
@@ -158,3 +158,14 @@ def test_crisp_normalize_keeps_outlines_whole(
     luma = np.asarray(PILImage.open(version).convert("L")).astype(int)
     top = luma[50, 102:218]
     assert (top < luma[40, 102:218] - 40).all(), top  # every pixel of the edge is dark
+
+
+def test_outline_of_a_dark_fill_is_not_vivid() -> None:
+    """Fire-lit iron is a dark, reddish fill: its outline stays a dark, muted tone."""
+    from pixelwright.core.color import srgb8_to_oklab
+
+    fill = np.full((3, 3, 3), (70.0, 20.0, 10.0))
+    lines = np.zeros((3, 3), bool)
+    lines[1, 1] = True
+    lab = srgb8_to_oklab(_selout(fill, lines)[1, 1].astype(np.uint8))
+    assert np.hypot(lab[1], lab[2]) <= 0.065
