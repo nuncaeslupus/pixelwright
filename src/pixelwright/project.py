@@ -23,6 +23,7 @@ DEFAULT_CANVAS: dict[str, int] = {"width": 320, "height": 180}
 DEFAULT_PALETTE = "main"
 RULE_LEVELS = ("error", "warn", "off")
 REDUCE_MODES = ("crisp", "flat")
+DEFAULT_INK = 0.85
 KNOWN_TABLES = ("project", "canvas", "palettes", "rules")
 AGENTS_TEMPLATE = Path(__file__).parent / "templates" / "AGENTS.md"
 
@@ -41,7 +42,7 @@ class Settings:
     checks: dict[str, str] = field(default_factory=dict)
     colors: int | None = None  # build a palette of this many colours from the input
     reduce: str = "crisp"  # a painting without a pixel grid: "crisp" or "flat" (see flow)
-    ink: bool = True  # "crisp" shades dark lines into 1 px outlines; false leaves them as painted
+    ink: float = DEFAULT_INK  # how strongly "crisp" darkens outlines: 0 (off) to 1
 
     @property
     def palette(self) -> str:
@@ -208,7 +209,7 @@ def resolve_settings(project: Project, folder: Path) -> Settings:
     kind: str | None = None
     colors: int | None = None
     reduce = "crisp"
-    ink = True
+    ink = DEFAULT_INK
 
     current = project.assets_dir.resolve()
     for part in ("", *rel.parts):
@@ -241,9 +242,10 @@ def resolve_settings(project: Project, folder: Path) -> Settings:
                 if reduce not in REDUCE_MODES:
                     raise ProjectError(f"{file}: reduce must be one of {', '.join(REDUCE_MODES)}")
             if "ink" in layer:
-                if not isinstance(layer["ink"], bool):
-                    raise ProjectError(f"{file}: ink must be true or false")
-                ink = layer["ink"]
+                raw = layer["ink"]
+                if isinstance(raw, bool) or not isinstance(raw, int | float) or not 0 <= raw <= 1:
+                    raise ProjectError(f"{file}: ink must be a number from 0 to 1")
+                ink = float(raw)
     return Settings(
         palettes=palettes,
         canvas=canvas,

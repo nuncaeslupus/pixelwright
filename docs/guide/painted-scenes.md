@@ -17,7 +17,7 @@ noise, no outline on every stone, and no big flat blocks of one colour. Measurem
 | LoRA | none | pixel-art LoRAs flatten or darken Chroma |
 | Colours | painted inputs keep 128 colours (the default since this guide) | fewer melt stone edges, grass and sky into flat blocks |
 | Reduction | `reduce = "crisp"` (the default); `"flat"` only for brushy, textured paintings | flat smears clean, outlined art into blotches |
-| Ink lines | `ink = false` when the painting already has outlines, or is a dark 3D render | the outline pass thickens them, and turns wood grain into black strokes |
+| Ink lines | `ink = 0.85` by default; lower it (0 is off) when the painting already has outlines, or is a dark 3D render | the outline pass thickens them, and turns wood grain into black strokes |
 | Palette | one game palette from the approved scenes (below) | every scene shares the same colours |
 | Post | vignette and flickering lights in `pw scene` | both after generation, never in the prompt |
 

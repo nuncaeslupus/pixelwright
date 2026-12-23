@@ -112,17 +112,17 @@ def test_ink_setting_is_read_and_checked(tmp_path: Path) -> None:
     assert main(["init", str(art)]) == 0
     folder = art / "assets" / "scenes"
     folder.mkdir(parents=True, exist_ok=True)
-    assert resolve_settings(load_project(art), folder).ink is True
-    (folder / "category.toml").write_text("ink = false\n")
-    assert resolve_settings(load_project(art), folder).ink is False
-    (folder / "category.toml").write_text('ink = "no"\n')
-    with pytest.raises(ProjectError, match="ink must be true or false"):
-        resolve_settings(load_project(art), folder)
+    assert resolve_settings(load_project(art), folder).ink == 0.85
+    (folder / "category.toml").write_text("ink = 0.4\n")
+    assert resolve_settings(load_project(art), folder).ink == 0.4
+    for bad in ("1.5", "true", "nan", '"no"'):
+        (folder / "category.toml").write_text(f"ink = {bad}\n")
+        with pytest.raises(ProjectError, match="ink must be a number from 0 to 1"):
+            resolve_settings(load_project(art), folder)
 
 
-@pytest.mark.parametrize("ink", [True, False])
 def test_normalize_obeys_the_ink_setting(
-    ink: bool, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     rgb = np.full((720, 1280, 3), 200, np.uint8)
     rgb[:, 640:] = (90, 140, 200)
@@ -132,12 +132,14 @@ def test_normalize_obeys_the_ink_setting(
     assert main(["init", *art]) == 0
     assert main(["add", "scenes/wall", "--from", str(tmp_path / "wall.png"), *art]) == 0
     folder = tmp_path / "art" / "assets" / "scenes" / "wall"
-    with (folder / "asset.toml").open("a") as fh:
-        fh.write(f"ink = {str(ink).lower()}\n")
-    prep = flow.prepare(open_asset(load_project(tmp_path / "art"), folder))
-    assert prep.reduced
-    line = prep.image.rgba[90, 80, 0]
-    assert line < 150 if ink else line == 200
+    toml = (folder / "asset.toml").read_text()
+    line = []
+    for ink in ("", "ink = 0.4\n", "ink = 0\n"):
+        (folder / "asset.toml").write_text(toml + ink)
+        prep = flow.prepare(open_asset(load_project(tmp_path / "art"), folder))
+        assert prep.reduced
+        line.append(int(prep.image.rgba[90, 80, 0]))
+    assert line[0] < line[1] - 20 < line[2] - 40 and line[2] == 200
 
 
 @pytest.mark.parametrize(("confidence", "reduced"), [(0.0, True), (1.0, False)])
