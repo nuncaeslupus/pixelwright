@@ -56,6 +56,7 @@ PROTECT = 0.8  # pixels at least this important are never cleaned away
 GLOW = 0.5  # ... nor their neighbours this important: the arms of a twinkle, not JPEG noise
 OVERSIZE = 1.25  # a snapped image this much larger than the canvas has no real pixel grid
 UNDERSIZE = 0.5  # ... or this much smaller, while the image itself is larger than the canvas
+SURE = 0.1  # a whole-pixel grid found with less confidence than this is a guess
 NEAR = 0.15  # a grid this close to the canvas size is the canvas grid
 OWN_COLORS = 256  # pixel art on its grid with at most this many colours keeps them exactly
 # with more palette colours than RICH, dithering and texture are the style: the checks
@@ -92,7 +93,9 @@ def _pil(image: IndexedImage | RGBImage) -> PILImage.Image:
     return PILImage.fromarray(np.ascontiguousarray(image.to_rgba()), mode="RGBA")
 
 
-def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "crisp") -> RGBImage:
+def reduce_to_canvas(
+    image: RGBImage, canvas: tuple[int, int], *, mode: str = "crisp", ink_lines: bool = True
+) -> RGBImage:
     """Scale an image without a usable pixel grid (a painting, a photo) down to fit the
     canvas, keeping its aspect ratio.
 
@@ -100,7 +103,8 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
     up to 8x the canvas, so an edge falls on one side or the other instead of blending into an
     in-between colour; a cell split between two colours takes the larger side. A cell
     crossed by enough dark ink line is shaded toward a darker tone of the fill beside it
-    (a selective outline, not black), and straight lines step evenly.
+    (a selective outline, not black), and straight lines step evenly;
+    `ink_lines=False` skips that, for dark or already outlined scenes where it is too heavy.
     `flat`: brush texture is flattened first while edges are kept
     (`core.abstract.kuwahara`), then each pixel is the cell's area average."""
     factor = min(canvas[0] / image.width, canvas[1] / image.height)
@@ -132,7 +136,10 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
     )
     count = ink.sum(axis=2)
     ink_rgb = (rgb * ink[..., None]).sum(axis=2) / np.maximum(count, 1)[..., None]
-    lines, _ = _even_ink(count >= INK_SHARE * k * k, ink_rgb)
+    if not ink_lines:
+        lines = np.zeros((h, w), bool)
+    else:
+        lines, _ = _even_ink(count >= INK_SHARE * k * k, ink_rgb)
     fill = _majority_fill(rgb, ~ink, med)
     weight = np.where(lines, np.clip(count / (k * k) * INK_RAMP, 0.5, 1) * INK_STRENGTH, 0)
     outline = _selout(fill, lines)
@@ -268,8 +275,17 @@ def prepare(asset: Asset, source: Path | None = None) -> Prepared:
     # the canvas is a false one (5 px gives 256x144), so reduce by that multiple instead
     exact = k > 1 and (source_rgb.width, source_rgb.height) == (cw * k, ch * k)
     missed = exact and (native.width, native.height) != (cw, ch)
-    if too_big or too_small or missed:
-        small = reduce_to_canvas(source_rgb, (cw, ch), mode=asset.settings().reduce)
+    # a painting has no grid, but the detector still returns its best guess (169x94 for a
+    # 320x180 scene); real pixel art of another size is found with full confidence
+    guessed = (
+        larger
+        and snapped.period == (0.0, 0.0)
+        and snapped.confidence < SURE
+        and (native.width, native.height) != (cw, ch)
+    )
+    if too_big or too_small or missed or guessed:
+        settings = asset.settings()
+        small = reduce_to_canvas(source_rgb, (cw, ch), mode=settings.reduce, ink_lines=settings.ink)
         return Prepared(small, 1, True, [
             f"no pixel grid near the canvas (snapped {native.width}x{native.height}); "
             f"reduced {source_rgb.width}x{source_rgb.height} to {small.width}x{small.height}"

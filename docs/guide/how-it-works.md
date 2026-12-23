@@ -22,7 +22,8 @@ cleaned, each showing its next step.
    between two colours (a beam's edge on a wall) takes the larger side, never their mix.
    A cell crossed by enough dark ink line is shaded toward a darker tone of the object
    beside it (a selective outline, not black), straight lines (a railing) step evenly,
-   and cleaning removes only near-equal flecks, so 1 px outlines stay whole. `reduce = "flat"` in a `category.toml` or `asset.toml` suits brushy
+   and cleaning removes only near-equal flecks, so 1 px outlines stay whole. `ink = false` in a `category.toml` or `asset.toml` turns that shading
+   off, for dark scenes or art that already has its own outlines. `reduce = "flat"` suits brushy
    paintings instead: brush texture is flattened while edges are kept, and specks of
    1-4 pixels left after the palette are folded into the shapes around them. A sprite painted on one flat colour
    (image models cannot paint transparency, so ask for a magenta background) has that

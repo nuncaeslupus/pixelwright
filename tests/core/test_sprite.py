@@ -37,6 +37,15 @@ def test_scenes_have_no_flat_background() -> None:
     assert background(RGBImage.from_array(_sprite())) is not None
 
 
+def test_a_dark_scene_is_not_a_flat_background() -> None:
+    """A night room: every border pixel is some dark brown, near the others but not one
+    colour. Keying it made the shadows transparent."""
+    rng = np.random.default_rng(1)
+    tone = rng.integers(30, 80, (45, 80, 1)) * np.array([1.0, 0.8, 0.75])
+    room = tone.repeat(16, axis=0).repeat(16, axis=1)
+    assert background(RGBImage.from_array(room.astype(np.uint8))) is None
+
+
 def test_sprite_background_keyed_and_figure_framed(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

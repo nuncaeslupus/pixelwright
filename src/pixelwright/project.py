@@ -41,6 +41,7 @@ class Settings:
     checks: dict[str, str] = field(default_factory=dict)
     colors: int | None = None  # build a palette of this many colours from the input
     reduce: str = "crisp"  # a painting without a pixel grid: "crisp" or "flat" (see flow)
+    ink: bool = True  # "crisp" shades dark lines into 1 px outlines; false leaves them as painted
 
     @property
     def palette(self) -> str:
@@ -207,6 +208,7 @@ def resolve_settings(project: Project, folder: Path) -> Settings:
     kind: str | None = None
     colors: int | None = None
     reduce = "crisp"
+    ink = True
 
     current = project.assets_dir.resolve()
     for part in ("", *rel.parts):
@@ -238,6 +240,16 @@ def resolve_settings(project: Project, folder: Path) -> Settings:
                 reduce = _str(layer["reduce"], file, "reduce")
                 if reduce not in REDUCE_MODES:
                     raise ProjectError(f"{file}: reduce must be one of {', '.join(REDUCE_MODES)}")
+            if "ink" in layer:
+                if not isinstance(layer["ink"], bool):
+                    raise ProjectError(f"{file}: ink must be true or false")
+                ink = layer["ink"]
     return Settings(
-        palettes=palettes, canvas=canvas, kind=kind, checks=checks, colors=colors, reduce=reduce
+        palettes=palettes,
+        canvas=canvas,
+        kind=kind,
+        checks=checks,
+        colors=colors,
+        reduce=reduce,
+        ink=ink,
     )
