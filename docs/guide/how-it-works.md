@@ -23,7 +23,7 @@ cleaned, each showing its next step.
    A cell crossed by enough dark ink line is shaded toward a darker tone of the object
    beside it (a selective outline, not black), straight lines (a railing) step evenly,
    and cleaning removes only near-equal flecks, so 1 px outlines stay whole. `ink` (0 to 1, default 0.85) in a `category.toml` or `asset.toml` sets how dark
-   those outlines are; lower it, or use 0 for none, for dark scenes or art that already has its own outlines. `reduce = "flat"` suits brushy
+   those outlines are; lower it, or use 0 to leave lines as painted (crisp reduction only), for dark scenes or art that already has its own outlines. `reduce = "flat"` suits brushy
    paintings instead: brush texture is flattened while edges are kept, and specks of
    1-4 pixels left after the palette are folded into the shapes around them. A sprite painted on one flat colour
    (image models cannot paint transparency, so ask for a magenta background) has that

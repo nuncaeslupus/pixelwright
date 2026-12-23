@@ -46,6 +46,12 @@ def test_a_dark_scene_is_not_a_flat_background() -> None:
     assert background(RGBImage.from_array(room.astype(np.uint8))) is None
 
 
+def test_a_shaded_key_colour_is_still_a_background() -> None:
+    shade = np.linspace(-20, 20, 1024)[:, None, None]
+    rgb = np.clip(_sprite().astype(float) + shade, 0, 255).astype(np.uint8)
+    assert background(RGBImage.from_array(rgb)) is not None
+
+
 def test_sprite_background_keyed_and_figure_framed(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -104,7 +104,7 @@ def reduce_to_canvas(
     in-between colour; a cell split between two colours takes the larger side. A cell
     crossed by enough dark ink line is shaded toward a darker tone of the fill beside it
     (a selective outline, not black), and straight lines step evenly.
-    `ink` (0-1) is how far such a pixel moves toward the outline: 0 leaves lines out.
+    `ink` (0-1) is how far such a pixel moves toward the outline: 0 is the plain median.
     `flat`: brush texture is flattened first while edges are kept
     (`core.abstract.kuwahara`), then each pixel is the cell's area average."""
     factor = min(canvas[0] / image.width, canvas[1] / image.height)
@@ -137,7 +137,10 @@ def reduce_to_canvas(
     count = is_ink.sum(axis=2)
     ink_rgb = (rgb * is_ink[..., None]).sum(axis=2) / np.maximum(count, 1)[..., None]
     lines, _ = _even_ink(count >= INK_SHARE * k * k, ink_rgb)
+    # the fill is the cell without its ink, so a lower strength must also give that ink
+    # back: at 0 every cell is its plain median, and outlines stay as they were painted
     fill = _majority_fill(rgb, ~is_ink, med)
+    fill = med + (fill - med) * min(1.0, ink / INK_STRENGTH)
     weight = np.where(lines, np.clip(count / (k * k) * INK_RAMP, 0.5, 1) * ink, 0)
     outline = _selout(fill, lines)
     out = np.empty((h, w, 4), np.uint8)

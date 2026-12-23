@@ -21,7 +21,8 @@ from pixelwright.core.image import RGBImage
 
 BAND = 4  # border band (px) where the background colour is measured
 COVER = 0.95  # share of that band the background must cover
-FLAT_DE = 0.02  # median OKLab spread of that band above this: a dark scene, not one colour
+FLAT_DE = 0.02  # median OKLab spread of a dull band above this: a dark scene, not one colour
+VIVID = 0.1  # OKLab chroma of a key colour (magenta, green): may be noisy or shaded
 KEY_DE = 0.12  # OKLab distance keyed from the edge (noise, soft anti-aliased fringe)
 HOLE_DE = 0.06  # tighter, for enclosed gaps (between an arm and the body)
 MIN_KEYED = 0.2  # a keyed area smaller than this share of the image is no background
@@ -50,9 +51,10 @@ def background(image: RGBImage) -> tuple[int, int, int] | None:
     centre = np.median(band, axis=0)
     spread = np.linalg.norm(band - centre, axis=1)
     near = spread <= KEY_DE
-    # KEY_DE is wide enough for all the dark browns around a night scene, so the typical
-    # pixel must also be the background colour itself
-    if near.mean() < COVER or np.median(spread) > FLAT_DE:
+    # KEY_DE is wide enough for all the dark browns around a night scene, so around a
+    # dull colour the typical pixel must also be that colour itself
+    vivid = np.hypot(centre[1], centre[2]) >= VIVID
+    if near.mean() < COVER or (not vivid and np.median(spread) > FLAT_DE):
         return None
     rgb = _band(rgba[..., :3].astype(np.float64))
     r, g, b = np.median(rgb[near], axis=0).round().astype(int)

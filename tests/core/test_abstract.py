@@ -142,6 +142,17 @@ def test_normalize_obeys_the_ink_setting(
     assert line[0] < line[1] - 20 < line[2] - 40 and line[2] == 200
 
 
+def test_low_ink_keeps_an_outline_that_fills_its_cell() -> None:
+    """A 3 px dark line in a 4 px cell is already an outline: no strength may erase it."""
+    rgb = np.full((720, 1280, 3), 200, np.uint8)
+    rgb[:, 320:323] = 20
+    image = RGBImage.from_array(rgb)
+    plain = reduce_to_canvas(image, (320, 180), ink=0).rgba[90, 80, 0]
+    assert plain == 20
+    for ink in (0.1, 0.4, 0.85):
+        assert reduce_to_canvas(image, (320, 180), ink=ink).rgba[90, 80, 0] < 130
+
+
 @pytest.mark.parametrize(("confidence", "reduced"), [(0.0, True), (1.0, False)])
 def test_a_guessed_grid_is_not_the_scene_size(
     confidence: float, reduced: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
