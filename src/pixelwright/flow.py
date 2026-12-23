@@ -30,7 +30,7 @@ from pixelwright.core.sprite import background, frame, key_background, outline_r
 from pixelwright.io.palette_io import read_palette
 from pixelwright.io.png import read_png
 from pixelwright.issues import Issue, IssueLog
-from pixelwright.project import Project
+from pixelwright.project import DEFAULT_INK, Project
 from pixelwright.rules import raise_check_issues
 
 DISCOVERED_COLORS = 16  # plus up to MAX_ACCENTS kept for small important colours
@@ -42,7 +42,7 @@ INK_GREY = 110  # luma under which a strongly contrasting line is ink too
 INK_STRONG = 60  # ... when it is at least this much darker than the brightest cell around
 INK_SHARE = 0.25  # a cell whose samples are this much ink is an outline pixel
 INK_RAMP = 4  # an ink share of 1/INK_RAMP of the cell already gets the full outline
-INK_STRENGTH = 0.85  # how far an ink pixel moves from its cell's colour toward the outline
+INK_STRENGTH = DEFAULT_INK  # how far an ink pixel moves from its cell's colour toward the outline
 SELOUT_LIGHT = 0.5  # an outline's OKLab lightness, as a share of the fill beside it
 SELOUT_CHROMA = 1.2  # ... and its chroma, a little richer so it does not turn grey
 SELOUT_MAX_CHROMA = 0.06  # ... but never more vivid than this (OKLab chroma)
@@ -56,6 +56,7 @@ PROTECT = 0.8  # pixels at least this important are never cleaned away
 GLOW = 0.5  # ... nor their neighbours this important: the arms of a twinkle, not JPEG noise
 OVERSIZE = 1.25  # a snapped image this much larger than the canvas has no real pixel grid
 UNDERSIZE = 0.5  # ... or this much smaller, while the image itself is larger than the canvas
+SURE = 0.1  # a whole-pixel grid found with less confidence than this is a guess
 NEAR = 0.15  # a grid this close to the canvas size is the canvas grid
 OWN_COLORS = 256  # pixel art on its grid with at most this many colours keeps them exactly
 # with more palette colours than RICH, dithering and texture are the style: the checks
@@ -92,7 +93,9 @@ def _pil(image: IndexedImage | RGBImage) -> PILImage.Image:
     return PILImage.fromarray(np.ascontiguousarray(image.to_rgba()), mode="RGBA")
 
 
-def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "crisp") -> RGBImage:
+def reduce_to_canvas(
+    image: RGBImage, canvas: tuple[int, int], *, mode: str = "crisp", ink: float = INK_STRENGTH
+) -> RGBImage:
     """Scale an image without a usable pixel grid (a painting, a photo) down to fit the
     canvas, keeping its aspect ratio.
 
@@ -101,6 +104,7 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
     in-between colour; a cell split between two colours takes the larger side. A cell
     crossed by enough dark ink line is shaded toward a darker tone of the fill beside it
     (a selective outline, not black), and straight lines step evenly.
+    `ink` (0-1) is how far such a pixel moves toward the outline: 0 is the plain median.
     `flat`: brush texture is flattened first while edges are kept
     (`core.abstract.kuwahara`), then each pixel is the cell's area average."""
     factor = min(canvas[0] / image.width, canvas[1] / image.height)
@@ -127,14 +131,17 @@ def reduce_to_canvas(image: RGBImage, canvas: tuple[int, int], *, mode: str = "c
     # the cell's own median, which a thick line covering most of the cell drags down
     around = _brightest_around(med @ LUMA)[..., None]
     # a dark line, or a mid-grey one (a mortar joint) that stands out strongly
-    ink = ((luma < INK_DARK) & (luma < around - INK_CONTRAST)) | (
+    is_ink = ((luma < INK_DARK) & (luma < around - INK_CONTRAST)) | (
         (luma < INK_GREY) & (luma < around - INK_STRONG)
     )
-    count = ink.sum(axis=2)
-    ink_rgb = (rgb * ink[..., None]).sum(axis=2) / np.maximum(count, 1)[..., None]
+    count = is_ink.sum(axis=2)
+    ink_rgb = (rgb * is_ink[..., None]).sum(axis=2) / np.maximum(count, 1)[..., None]
     lines, _ = _even_ink(count >= INK_SHARE * k * k, ink_rgb)
-    fill = _majority_fill(rgb, ~ink, med)
-    weight = np.where(lines, np.clip(count / (k * k) * INK_RAMP, 0.5, 1) * INK_STRENGTH, 0)
+    # the fill is the cell without its ink, so a lower strength must also give that ink
+    # back: at 0 every cell is its plain median, and outlines stay as they were painted
+    fill = _majority_fill(rgb, ~is_ink, med)
+    fill = med + (fill - med) * min(1.0, ink / INK_STRENGTH)
+    weight = np.where(lines, np.clip(count / (k * k) * INK_RAMP, 0.5, 1) * ink, 0)
     outline = _selout(fill, lines)
     out = np.empty((h, w, 4), np.uint8)
     out[..., :3] = np.clip(np.rint(fill + (outline - fill) * weight[..., None]), 0, 255)
@@ -268,8 +275,17 @@ def prepare(asset: Asset, source: Path | None = None) -> Prepared:
     # the canvas is a false one (5 px gives 256x144), so reduce by that multiple instead
     exact = k > 1 and (source_rgb.width, source_rgb.height) == (cw * k, ch * k)
     missed = exact and (native.width, native.height) != (cw, ch)
-    if too_big or too_small or missed:
-        small = reduce_to_canvas(source_rgb, (cw, ch), mode=asset.settings().reduce)
+    # a painting has no grid, but the detector still returns its best guess (169x94 for a
+    # 320x180 scene); real pixel art of another size is found with full confidence
+    guessed = (
+        larger
+        and snapped.period == (0.0, 0.0)
+        and snapped.confidence < SURE
+        and (native.width, native.height) != (cw, ch)
+    )
+    if too_big or too_small or missed or guessed:
+        settings = asset.settings()
+        small = reduce_to_canvas(source_rgb, (cw, ch), mode=settings.reduce, ink=settings.ink)
         return Prepared(small, 1, True, [
             f"no pixel grid near the canvas (snapped {native.width}x{native.height}); "
             f"reduced {source_rgb.width}x{source_rgb.height} to {small.width}x{small.height}"

@@ -9,13 +9,17 @@ import numpy as np
 import pytest
 from PIL import Image as PILImage
 
+from pixelwright import flow
+from pixelwright.asset import open_asset
 from pixelwright.cli import main
 from pixelwright.core.abstract import kuwahara, remove_small_clusters, small_cluster_share
 from pixelwright.core.image import IndexedImage, RGBImage
 from pixelwright.core.palette import Color, Palette
 from pixelwright.core.quantize import quantize_fixed
+from pixelwright.core.snap import SnapResult
 from pixelwright.flow import _even_ink, _selout, reduce_to_canvas
 from pixelwright.io.png import write_png
+from pixelwright.project import load_project
 
 
 def _textured_painting() -> np.ndarray:
@@ -99,6 +103,74 @@ def test_reduce_setting_is_checked(tmp_path: Path) -> None:
     (folder / "category.toml").write_text('reduce = "blurry"\n')
     with pytest.raises(ProjectError, match="reduce must be one of crisp, flat"):
         resolve_settings(load_project(art), folder)
+
+
+def test_ink_setting_is_read_and_checked(tmp_path: Path) -> None:
+    from pixelwright.project import ProjectError, load_project, resolve_settings
+
+    art = tmp_path / "art"
+    assert main(["init", str(art)]) == 0
+    folder = art / "assets" / "scenes"
+    folder.mkdir(parents=True, exist_ok=True)
+    assert resolve_settings(load_project(art), folder).ink == 0.85
+    (folder / "category.toml").write_text("ink = 0.4\n")
+    assert resolve_settings(load_project(art), folder).ink == 0.4
+    for bad in ("1.5", "true", "nan", '"no"'):
+        (folder / "category.toml").write_text(f"ink = {bad}\n")
+        with pytest.raises(ProjectError, match="ink must be a number from 0 to 1"):
+            resolve_settings(load_project(art), folder)
+
+
+def test_normalize_obeys_the_ink_setting(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rgb = np.full((720, 1280, 3), 200, np.uint8)
+    rgb[:, 640:] = (90, 140, 200)
+    rgb[:, 321] = 20  # a 1 px ink line, a quarter of its cell
+    write_png(tmp_path / "wall.png", RGBImage.from_array(rgb))
+    art = ["--workspace", str(tmp_path / "art"), "--json"]
+    assert main(["init", *art]) == 0
+    assert main(["add", "scenes/wall", "--from", str(tmp_path / "wall.png"), *art]) == 0
+    folder = tmp_path / "art" / "assets" / "scenes" / "wall"
+    toml = (folder / "asset.toml").read_text()
+    line = []
+    for ink in ("", "ink = 0.4\n", "ink = 0\n"):
+        (folder / "asset.toml").write_text(toml + ink)
+        prep = flow.prepare(open_asset(load_project(tmp_path / "art"), folder))
+        assert prep.reduced
+        line.append(int(prep.image.rgba[90, 80, 0]))
+    assert line[0] < line[1] - 20 < line[2] - 40 and line[2] == 200
+
+
+def test_low_ink_keeps_an_outline_that_fills_its_cell() -> None:
+    """A 3 px dark line in a 4 px cell is already an outline: no strength may erase it."""
+    rgb = np.full((720, 1280, 3), 200, np.uint8)
+    rgb[:, 320:323] = 20
+    image = RGBImage.from_array(rgb)
+    plain = reduce_to_canvas(image, (320, 180), ink=0).rgba[90, 80, 0]
+    assert plain == 20
+    for ink in (0.1, 0.4, 0.85):
+        assert reduce_to_canvas(image, (320, 180), ink=ink).rgba[90, 80, 0] < 130
+
+
+@pytest.mark.parametrize(("confidence", "reduced"), [(0.0, True), (1.0, False)])
+def test_a_guessed_grid_is_not_the_scene_size(
+    confidence: float, reduced: bool, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A 1352x752 painting "snapped" to 169x94 with no confidence is reduced to the
+    canvas; pixel art really drawn at 169x94 keeps its size."""
+    rgb = np.pad(_textured_painting(), ((0, 32), (0, 72), (0, 0)), mode="edge")
+    write_png(tmp_path / "in.png", RGBImage.from_array(rgb))  # no exact canvas multiple
+    art = ["--workspace", str(tmp_path / "art"), "--json"]
+    assert main(["init", *art]) == 0
+    assert main(["add", "scenes/hill", "--from", str(tmp_path / "in.png"), *art]) == 0
+    small = RGBImage.from_array(np.zeros((94, 169, 3), np.uint8))
+    monkeypatch.setattr(flow, "snap", lambda _: SnapResult(small, 8, (0, 0), confidence, {}))
+    monkeypatch.setattr(flow, "finer_canvas_grid", lambda *_: None)
+    folder = tmp_path / "art" / "assets" / "scenes" / "hill"
+    prep = flow.prepare(open_asset(load_project(tmp_path / "art"), folder))
+    assert prep.reduced is reduced
+    assert (prep.image.width, prep.image.height) == ((320, 178) if reduced else (169, 94))
 
 
 def test_crisp_reduction_keeps_thin_ink_lines() -> None:
