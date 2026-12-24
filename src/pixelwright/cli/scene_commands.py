@@ -80,7 +80,7 @@ def _guided(
     try:
         return work(folder, maps, picture, settings)
     except guided.GuidedError as exc:
-        if "[guided.finish" in str(exc) and (folder / LOOK).is_file():
+        if str(exc).startswith("[guided.finish") and (folder / LOOK).is_file():
             raise PwError("invalid", f"{exc} (look for it in {folder / LOOK} too)") from exc
         raise
 
@@ -159,7 +159,11 @@ def _desk(scene: sc.Scene, before: Mapping[str, Any], look: str | None) -> Outco
 
         groups = set(maps.light_groups())
         if look is not None:
-            text = look if look.lstrip().startswith("{") else Path(look).read_text(encoding="utf-8")
+            text = look
+            if not look.lstrip().startswith("{"):
+                if not Path(look).is_file():
+                    raise PwError("missing", f"--look takes the settings or a file, not {look!r}")
+                text = Path(look).read_text(encoding="utf-8")
             kept = folder / LOOK
             kept.write_text(
                 json.dumps(gk.check_look(text, maps, folder), indent=1) + "\n", encoding="utf-8"
