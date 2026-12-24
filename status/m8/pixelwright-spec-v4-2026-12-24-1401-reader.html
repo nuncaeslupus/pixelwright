@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="arsenal-source-sha256" content="24ed8b095ff50f7bc053d65da3adae28141fa2575545da8d24c765b2e5195e42">
-<title>Plan: scenes guided by a 3D model — (M8) (annotatable)</title>
+<meta name="arsenal-source-sha256" content="12af0d5e0554e66a5dcab4dd227051494a4baef345688aff3715a83e1cd83608">
+<title>Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8) (annotatable)</title>
 <style>:root{
   --bg:#fbfaf7;--fg:#1d1c1a;--muted:#5f5c56;--line:#e3ded4;
   --card:#ffffff;--accent:#0f766e;--accent2:#9a4a0b;--chip:#e8efed;
@@ -225,18 +225,18 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <body>
 <div class="topbar">
   <div class="wrap">
-    <div class="brand">Plan: scenes guided by a 3D model — (M8)<small>annotatable reader · 2026-12-24</small></div>
+    <div class="brand">Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8)<small>annotatable reader · 2026-12-24</small></div>
     <span class="savestate ok" id="savestate">✓ Auto-saving</span>
     <button class="btn" id="btn-import">Import</button>
     <button class="btn primary" id="btn-export">Save / Export</button>
   </div>
 </div>
-<div class="statusbar"><div class="wrap"><span class="count" id="count">0 / 10 notes</span><span class="hint"> · notes save automatically; <strong>Save / Export</strong> keeps a file you can send back</span></div></div>
+<div class="statusbar"><div class="wrap"><span class="count" id="count">0 / 19 notes</span><span class="hint"> · notes save automatically; <strong>Save / Export</strong> keeps a file you can send back</span></div></div>
 <div id="warnbar"><div class="wrap"><strong>Heads up —</strong> this browser isn't storing your notes automatically (private/incognito mode or restricted file view). Tap <strong>Save / Export</strong> regularly.</div></div>
 
 <div class="wrap">
   <div class="hero">
-    <h1>Plan: scenes guided by a 3D model — (M8)</h1>
+    <h1>Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8)</h1>
     <p>Read at your own pace and leave a note on any point you want to discuss.</p>
   </div>
   <details class="help">
@@ -252,353 +252,763 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
   </details>
   <details class="toc"><summary>Contents</summary>
 <ul class="toc-flat">
-<li><a href="#s-plan-intro">Preamble &amp; scope</a></li>
-<li><a href="#s-plan-technical-solution">Technical solution</a></li>
-<li class="sub"><a href="#s-plan-architecture-overview">Architecture overview</a></li>
-<li class="sub"><a href="#s-plan-data-flow">Data flow</a></li>
-<li class="sub"><a href="#s-plan-state-changes">State changes</a></li>
-<li class="sub"><a href="#s-plan-technology-choices">Technology choices</a></li>
-<li class="sub"><a href="#s-plan-out-of-scope">Out of scope</a></li>
-<li><a href="#s-plan-implementation-tasks">Implementation tasks</a></li>
-<li class="sub"><a href="#s-plan-dependency-graph">Dependency graph</a></li>
-<li><a href="#s-plan-evidence-log">Evidence log</a></li>
-<li><a href="#s-plan-sign-off">Sign-off</a></li>
+<li><a href="#s-spec-intro">Preamble &amp; scope</a></li>
+<li><a href="#s-spec-1">§1 Problem statement</a></li>
+<li><a href="#s-spec-2">§2 Systems &amp; Impact</a></li>
+<li class="sub"><a href="#s-spec-the-phases">The phases</a></li>
+<li class="sub"><a href="#s-spec-maps-and-pixel-plan-are-two-thin">Maps and pixel plan are two things</a></li>
+<li class="sub"><a href="#s-spec-affected-systems">Affected systems</a></li>
+<li><a href="#s-spec-3">§3 Options</a></li>
+<li class="sub"><a href="#s-spec-option-a-commit-the-scripts-as-a">Option A: Commit the scripts as an example (Conservative)</a></li>
+<li class="sub"><a href="#s-spec-option-b-a-guided-route-inside-p">Option B: A guided route inside pixelwright (Recommended)</a></li>
+<li class="sub"><a href="#s-spec-option-c-a-separate-tool-that-us">Option C: A separate tool that uses pixelwright</a></li>
+<li class="sub"><a href="#s-spec-comparison">Comparison</a></li>
+<li><a href="#s-spec-4">§4 Recommendation</a></li>
+<li class="sub"><a href="#s-spec-decisions">Decisions</a></li>
+<li class="sub"><a href="#s-spec-out-of-scope">Out of scope</a></li>
+<li class="sub"><a href="#s-spec-order-of-the-test-scenes">Order of the test scenes</a></li>
+<li class="sub"><a href="#s-spec-open-questions">Open questions</a></li>
+<li><a href="#s-spec-5">§5 Contracts</a></li>
+<li class="sub"><a href="#s-spec-files-of-a-scene">Files of a scene</a></li>
+<li class="sub"><a href="#s-spec-maps">maps/</a></li>
+<li class="sub"><a href="#s-spec-commands">Commands</a></li>
+<li class="sub"><a href="#s-spec-export-for-a-game-engine">export/, for a game engine</a></li>
+<li><a href="#s-spec-6">§6 Risks &amp; Validation</a></li>
 </ul>
 </details>
   <section class="part">
-<article class="sec l2" id="s-plan-intro" data-ref="PLAN · intro" data-label="Preamble &amp; scope" data-part="Plan">
+<article class="sec l2" id="s-spec-intro" data-ref="SPEC · intro" data-label="Preamble &amp; scope" data-part="Spec">
 <h3 class="sec-h"><span class="chip">overview</span><span class="sec-title">Preamble &amp; scope</span></h3>
 <div class="sec-body"><p><strong>Date</strong>: 2026-12-24<br />
-<strong>Specification</strong>: <code>status/m8/spec.md</code><br />
-<strong>Author</strong>: Claude (for the repository owner)<br />
-<strong>Revision</strong>: 1<br />
-<strong>Status</strong>: approved (2026-12-24, revision 1) — without annotations<br />
+<strong>Ticket / PR</strong>: none yet<br />
+<strong>Author</strong>: nuncaeslupus, with Claude<br />
+<strong>Revision</strong>: 4<br />
+<strong>Status</strong>: approved (2026-12-24, revision 4)<br />
 <strong>Revision log</strong>:
-- r1: first draft. Approved with two corrections to the lit sprite, now tests of T93</p></div>
-<div class="note" data-for="s-plan-intro"><label class="note-head" for="n-s-plan-intro"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN · intro</span></label><textarea class="note-ta" data-key="s-plan-intro" id="n-s-plan-intro" data-label="Preamble &amp; scope" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
+- r1: first draft
+- r2: the owner decided that the tavern is a test, not part of the game; D-M8-10 changed, two questions closed
+- r3: applied <code>pixelwright-spec-v2-2026-12-24-1307-notes.md</code>. Maps and pixel plan told apart; a
+  coherence review comes before the owner sees a model; new decisions on styles, shared colours,
+  shadows, camera and later work on the parts; the desktop app and the study of classic games
+  are put as questions
+- r4: applied <code>pixelwright-spec-v3-2026-12-24-1332-notes.md</code>. Both questions closed (D-M8-16,
+  D-M8-17); a model may start from plan and section views; light never adds colours; the game is 2D
+  with the 3D scene underneath (D-M8-15); D-M8-18 marks where the engine starts. Approved the same day; sections 5 and 6 added with the plan</p></div>
+<div class="note" data-for="s-spec-intro"><label class="note-head" for="n-s-spec-intro"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC · intro</span></label><textarea class="note-ta" data-key="s-spec-intro" id="n-s-spec-intro" data-label="Preamble &amp; scope" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
-<article class="sec l2 bare" id="s-plan-technical-solution" data-ref="PLAN › Technical solution" data-label="Technical solution" data-part="Plan">
-<h3 class="sec-h"><span class="chip">▸</span><span class="sec-title">Technical solution</span></h3>
-</article>
-<article class="sec l3" id="s-plan-architecture-overview" data-ref="PLAN › Architecture overview" data-label="Architecture overview" data-part="Plan">
-<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Architecture overview</span></h4>
-<div class="sec-body"><p>The prototype that made the tavern becomes a package, <code>src/pixelwright/guided/</code>, with one module per
-phase. Each phase is a function that reads files and writes files, and a thin <code>pw scene</code> command
-calls it. <code>build</code> runs them in order and skips a phase whose inputs did not change.</p>
-<p>The work goes in four steps, each with something to look at:</p>
-<ol>
-<li><strong>Same tavern, now from <code>pw</code></strong> (T83 to T89). Nothing new to see, and that is the test: the picture
-   must match the approved one.</li>
-<li><strong>Better scenes</strong> (T90 to T93): coherence review, styles, light in the prompt, and light on
-   a character.</li>
-<li><strong>Learning from the classics</strong> (T94, T95). It starts at once, beside step 1.</li>
-<li><strong>The village square</strong> (T96 to T98): the first scene that the rules have never seen.</li>
-</ol></div>
-<div class="note" data-for="s-plan-architecture-overview"><label class="note-head" for="n-s-plan-architecture-overview"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN › Architecture overview</span></label><textarea class="note-ta" data-key="s-plan-architecture-overview" id="n-s-plan-architecture-overview" data-label="Architecture overview" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
-</article>
-<article class="sec l3" id="s-plan-data-flow" data-ref="PLAN › Data flow" data-label="Data flow" data-part="Plan">
-<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Data flow</span></h4>
-<div class="sec-body"><p>Model, maps, painting, plan, finish, export: section 5 of the specification has every file. Nothing
-goes to a network service. The owner carries the prompt and the render to the image model, and brings
-the painting back.</p></div>
-<div class="note" data-for="s-plan-data-flow"><label class="note-head" for="n-s-plan-data-flow"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN › Data flow</span></label><textarea class="note-ta" data-key="s-plan-data-flow" id="n-s-plan-data-flow" data-label="Data flow" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
-</article>
-<article class="sec l3" id="s-plan-state-changes" data-ref="PLAN › State changes" data-label="State changes" data-part="Plan">
-<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">State changes</span></h4>
-<div class="sec-body"><table>
-<thead>
-<tr>
-<th>Service</th>
-<th>Database</th>
-<th>Change</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Project files</td>
-<td>none</td>
-<td>CREATE</td>
-<td>Folder <code>scenes/&lt;name&gt;/</code> with one subfolder per phase</td>
-</tr>
-<tr>
-<td>Scene file</td>
-<td>none</td>
-<td>UPDATE</td>
-<td>New optional <code>[guided.*]</code> tables; older scene files work unchanged</td>
-</tr>
-</tbody>
-</table></div>
-<div class="note" data-for="s-plan-state-changes"><label class="note-head" for="n-s-plan-state-changes"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN › State changes</span></label><textarea class="note-ta" data-key="s-plan-state-changes" id="n-s-plan-state-changes" data-label="State changes" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
-</article>
-<article class="sec l3" id="s-plan-technology-choices" data-ref="PLAN › Technology choices" data-label="Technology choices" data-part="Plan">
-<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Technology choices</span></h4>
-<div class="sec-body"><table>
-<thead>
-<tr>
-<th>Choice</th>
-<th>Justification</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Blender started as a separate program</td>
-<td>Its Python differs from ours, and only one phase needs it</td>
-</tr>
-<tr>
-<td><code>scipy</code>, as optional extra <code>[scene3d]</code></td>
-<td>The prototype uses its filters and labelling; writing them again risks the approved look</td>
-</tr>
-<tr>
-<td>No OpenCV</td>
-<td>Only used for resizing and colour conversion, which <code>core/</code> already has</td>
-</tr>
-<tr>
-<td>Compressed NumPy file for the maps</td>
-<td>One file, no new library; EXR would need one</td>
-</tr>
-</tbody>
-</table></div>
-<div class="note" data-for="s-plan-technology-choices"><label class="note-head" for="n-s-plan-technology-choices"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN › Technology choices</span></label><textarea class="note-ta" data-key="s-plan-technology-choices" id="n-s-plan-technology-choices" data-label="Technology choices" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
-</article>
-<article class="sec l3" id="s-plan-out-of-scope" data-ref="PLAN › Out of scope" data-label="Out of scope" data-part="Plan">
-<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Out of scope</span></h4>
-<div class="sec-body"><ul>
-<li>Game engine, character drawing and character animation. Characters are 2D for now.</li>
-<li>Scenes wider than one screen, and final animation of light.</li>
-<li>Any change to <code>pw open</code>.</li>
+<article class="sec l2" id="s-spec-1" data-ref="SPEC §1" data-label="§1 Problem statement" data-part="Spec">
+<h3 class="sec-h"><span class="chip">§1</span><span class="sec-title">Problem statement</span></h3>
+<div class="sec-body"><p>Reducing a painting to 320x180 loses what makes pixel art readable: a table leg becomes
+two or three uneven pixels, a railing steps irregularly, small props turn into blobs. The
+reducer cannot fix this, because it does not know what each pixel is. A prototype found a way
+that works. The scene is first built as a simple 3D model, an image model paints over its
+render, and the 3D then tells the reducer which object, distance, direction and light every
+pixel has. The owner approved the look on one tavern and asked for it to become a part of
+pixelwright, with phases that can each be adjusted.</p>
+<p>Today that prototype is about 1,300 lines of loose scripts outside the repository. They have
+no tests, no versions beyond hand-made copies, paths fixed to one machine, and rules that name
+objects of that one tavern ("settle", "stool"). It cannot be trusted on a second scene.</p>
+<p><strong>Success criteria (measurable)</strong></p>
+<ul>
+<li>[ ] The approved tavern is reproduced: against the approved still, <code>mean_delta_e &lt;= 1.0</code> and
+  <code>pixels_with_delta_e_over_5 &lt;= 1 %</code>.</li>
+<li>[ ] <code>colours &lt;= 256</code>, and <code>pw check</code> flags 0 issues on that still.</li>
+<li>[ ] One command builds a scene from its maps and painting in <code>&lt;= 60 s</code> on 4 CPU cores,
+  with no GPU.</li>
+<li>[ ] Changing only the light settings rebuilds in <code>&lt;= 15 s</code>, and the output of the earlier
+  phases stays byte-identical.</li>
+<li>[ ] <code>grep</code> finds 0 names of scene objects in <code>src/</code>: rules use roles (section 4), never
+  the name of a piece of furniture.</li>
+<li>[ ] A second, different scene (an exterior) is built by editing its settings only,
+  <code>code_changes = 0</code>. The owner judges the result side by side with the tavern.</li>
+<li>[ ] Every model shown to the owner has a coherence review with <code>open_items = 0</code>: each item
+  passes, was fixed, or was waived by the owner (D-M8-9).</li>
+<li>[ ] Each phase also runs alone: <code>pw scene maps</code>, <code>pixels</code>, <code>finish</code> and <code>export</code> each work from
+  files on disk, and all existing <code>pw</code> commands behave as before (the current test suite passes).</li>
+<li>[ ] Light adds no colours: every frame of the preview uses only the still's palette
+  (<code>new_colours = 0</code>).</li>
+<li>[ ] An agent with a shell and no other tool can run every phase: each command prints the paths of
+  what it wrote, and <code>pw scene build</code> leaves one <code>review.html</code> that opens in any browser (D-M8-17).</li>
+<li>[ ] <code>paid_calls = 0</code>: no phase calls a paid service.</li>
 </ul></div>
-<div class="note" data-for="s-plan-out-of-scope"><label class="note-head" for="n-s-plan-out-of-scope"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN › Out of scope</span></label><textarea class="note-ta" data-key="s-plan-out-of-scope" id="n-s-plan-out-of-scope" data-label="Out of scope" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
+<div class="note" data-for="s-spec-1"><label class="note-head" for="n-s-spec-1"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC §1</span></label><textarea class="note-ta" data-key="s-spec-1" id="n-s-spec-1" data-label="§1 Problem statement" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
-<article class="sec l2" id="s-plan-implementation-tasks" data-ref="PLAN › Implementation tasks" data-label="Implementation tasks" data-part="Plan">
-<h3 class="sec-h"><span class="chip">▸</span><span class="sec-title">Implementation tasks</span></h3>
-<div class="sec-body"><table>
+<article class="sec l2 bare" id="s-spec-2" data-ref="SPEC §2" data-label="§2 Systems &amp; Impact" data-part="Spec">
+<h3 class="sec-h"><span class="chip">§2</span><span class="sec-title">Systems &amp; Impact</span></h3>
+</article>
+<article class="sec l3" id="s-spec-the-phases" data-ref="SPEC › The phases" data-label="The phases" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">The phases</span></h4>
+<div class="sec-body"><figure class="drawspec"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.25 -1.25 666.5 491.85" role="img"><path d="M 309.689 63.7 L 309.689 87.7 L 211.882 87.7 L 211.882 111.7" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="211.882,111.7 208.282,103.7 215.482,103.7" fill="currentColor" stroke="none"/><path d="M 354.311 63.7 L 354.311 87.7 L 452.118 87.7 L 452.118 111.7" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="452.118,111.7 448.518,103.7 455.718,103.7" fill="currentColor" stroke="none"/><path d="M 233.505 163.4 L 233.505 187.4 L 310.376 187.4 L 310.376 211.4" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="310.376,211.4 306.776,203.4 313.976,203.4" fill="currentColor" stroke="none"/><path d="M 452.118 163.4 L 452.118 187.4 L 353.624 187.4 L 353.624 211.4" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="353.624,211.4 350.024,203.4 357.224,203.4" fill="currentColor" stroke="none"/><path d="M 332 263.1 L 332 287.1 L 293.564 287.1 L 293.564 311.1" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="293.564,311.1 289.964,303.1 297.164,303.1" fill="currentColor" stroke="none"/><path d="M 190.258 163.4 L 190.258 287.1 L 250.317 287.1 L 250.317 311.1" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="250.317,311.1 246.717,303.1 253.917,303.1" fill="currentColor" stroke="none"/><path d="M 271.941 362.8 L 271.941 410.8" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="271.941,410.8 268.341,402.8 275.541,402.8" fill="currentColor" stroke="none"/><rect x="197.621" y="410.8" width="148.64" height="66.55" rx="33.275" fill="none" stroke="currentColor" stroke-width="2.5"/><text x="271.941" y="432.033" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">6 Export</tspan></text><text x="271.941" y="446.883" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>still, and every part</tspan></text><text x="271.941" y="461.733" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>for later work</tspan></text><rect x="163.822" y="311.1" width="216.237" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="271.941" y="332.333" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">5 Finish</tspan></text><text x="271.941" y="347.183" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>icons, light, palette</tspan></text><rect x="103.763" y="111.7" width="216.237" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="211.882" y="132.933" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">2 Maps</tspan></text><text x="211.882" y="147.783" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>what the 3D knows</tspan></text><rect x="220.447" y="12" width="223.105" height="51.7" rx="25.85" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="332" y="33.233" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">1 Scene model</tspan></text><text x="332" y="48.083" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>brief, geometry, coherence review</tspan></text><rect x="344" y="111.7" width="216.237" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="452.118" y="132.933" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">3 Painting</tspan></text><text x="452.118" y="147.783" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>any image model</tspan></text><rect x="223.882" y="211.4" width="216.237" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="332" y="232.633" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">4 Pixel plan</tspan></text><text x="332" y="247.483" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>what each of the 320x180 pixels is</tspan></text></svg></figure>
+<table>
 <thead>
 <tr>
-<th>T#</th>
-<th>Description</th>
-<th>Service</th>
-<th>Size</th>
-<th>Depends</th>
-<th>Touches</th>
-<th>Gate</th>
-<th>Tests</th>
+<th>Phase</th>
+<th>What it does</th>
+<th>What can be adjusted</th>
+<th>Who does it</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>T83</td>
-<td>Freeze the tavern: model, painting, maps, output of each phase, lessons</td>
-<td>tests</td>
-<td>S</td>
-<td>—</td>
-<td>—</td>
-<td><code>fixture_mb &lt;= 8</code></td>
-<td><code>test_tavern_fixture_complete_loads</code> in <code>tests/guided/test_fixture.py</code>: every file of the contract is there and opens</td>
+<td>1 Scene model</td>
+<td>A short brief, geometry at real sizes, camera, lamps, and a coherence review</td>
+<td>Everything: it is the scene</td>
+<td>An AI agent writes and reviews it, the owner judges it</td>
 </tr>
 <tr>
-<td>T84</td>
-<td>Maps contract: reader, checks, converter from the prototype's files</td>
-<td>guided</td>
-<td>M</td>
-<td>T83</td>
-<td><code>pyproject.toml</code></td>
-<td><code>bad_maps_refused == 6</code></td>
-<td><code>test_maps_missing_array_names_it</code> in <code>tests/guided/test_maps.py</code>: each of six broken folders is refused by a message naming the fault</td>
+<td>2 Maps</td>
+<td>Renders object numbers, distance, direction, and each kind of light alone</td>
+<td>Which lights are grouped</td>
+<td>Script</td>
 </tr>
 <tr>
-<td>T85</td>
-<td><code>pw scene maps</code>: start Blender, render maps with <code>contact</code> and <code>floor</code>, simplified model and camera</td>
-<td>guided</td>
-<td>M</td>
-<td>T84</td>
-<td><code>cli/scene_commands.py</code></td>
-<td><code>object_pixels_changed_pct &lt;= 0.1</code></td>
-<td><code>test_maps_without_blender_explains</code> in <code>tests/guided/test_blender.py</code>: absent Blender gives a clear error and exit code; the comparison runs where Blender exists</td>
+<td>3 Painting</td>
+<td>Colour and texture over the plain render</td>
+<td>The prompt</td>
+<td>Image model, run by the owner or by <code>pw generate</code></td>
 </tr>
 <tr>
-<td>T86</td>
-<td>Phase 4: the pixel plan by roles, with its picture</td>
-<td>guided</td>
-<td>L</td>
-<td>T84</td>
-<td>—</td>
-<td><code>mean_delta_e &lt;= 1.0</code></td>
-<td><code>test_pixels_tavern_matches_frozen</code> in <code>tests/guided/test_pixels.py</code>: same picture as the prototype; <code>test_pixels_no_object_names_in_src</code>: rules never use a name</td>
+<td>4 Pixel plan</td>
+<td>One owner per pixel, straight thin parts, stones with volume, even contrast</td>
+<td>Contrast, joints, outlines, importance of an object</td>
+<td>Script</td>
 </tr>
 <tr>
-<td>T87</td>
-<td>Phase 5: icons, light by groups, palette with lit and shaded steps, ramps file</td>
-<td>guided</td>
-<td>L</td>
-<td>T86</td>
-<td>—</td>
-<td><code>mean_delta_e &lt;= 1.0</code></td>
-<td><code>test_finish_tavern_matches_approved</code> in <code>tests/guided/test_finish.py</code>: matches the approved still with at most 256 colours</td>
+<td>5 Finish</td>
+<td>Small props as icons, relighting, 256 colours</td>
+<td>Weight of each light, darkness, tint</td>
+<td>Script</td>
 </tr>
 <tr>
-<td>T88</td>
-<td>Phase 6: export for an engine, manifest, preview</td>
-<td>guided</td>
-<td>M</td>
-<td>T85, T87</td>
-<td>—</td>
-<td><code>new_colours == 0</code></td>
-<td><code>test_export_frames_use_still_palette</code> in <code>tests/guided/test_export.py</code>: no preview frame adds a colour</td>
+<td>6 Export</td>
+<td>Background, flames, light masks, and the maps and plan at 320x180; a GIF as preview</td>
+<td>Flicker</td>
+<td>Script</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note" data-for="s-spec-the-phases"><label class="note-head" for="n-s-spec-the-phases"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › The phases</span></label><textarea class="note-ta" data-key="s-spec-the-phases" id="n-s-spec-the-phases" data-label="The phases" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-maps-and-pixel-plan-are-two-thin" data-ref="SPEC › Maps and pixel plan are two things" data-label="Maps and pixel plan are two things" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Maps and pixel plan are two things</span></h4>
+<div class="sec-body"><p><strong>Maps</strong> come from the 3D alone, before any painting exists. They are large (1920x1080) and say
+what is at each point: object, material, distance, direction, light. They are data; each can be
+shown as an image, as in the first five panels of the tavern sheet.</p>
+<p><strong>The pixel plan</strong> is the decision for each of the 320x180 final pixels, taken from the maps:</p>
+<table>
+<thead>
+<tr>
+<th>It says</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Which one object owns the pixel</td>
+<td>"stool 2, left leg", never half leg and half floor</td>
 </tr>
 <tr>
-<td>T89</td>
-<td><code>pw scene build</code>, restart points and <code>review.html</code></td>
-<td>guided</td>
-<td>M</td>
-<td>T88</td>
-<td><code>cli/scene_commands.py</code></td>
-<td><code>build_seconds &lt;= 60</code></td>
-<td><code>test_build_light_change_keeps_plan</code> in <code>tests/guided/test_build.py</code>: a new light setting leaves the files of phases 2 and 4 identical</td>
+<td>Which part of it this pixel is</td>
+<td>lit edge, shaded edge, joint, outline, inside</td>
 </tr>
 <tr>
-<td>T90</td>
-<td>Review: brief, <code>check3d</code>, checklist, waivers</td>
-<td>guided</td>
-<td>L</td>
-<td>T89</td>
-<td><code>cli/scene_commands.py</code></td>
-<td><code>planted_faults_found &gt;= 7</code></td>
-<td><code>test_check3d_planted_faults_reported</code> in <code>tests/guided/test_check3d.py</code>: a model with seven planted faults (thin rail, hidden icon, narrow passage, blocked door, low ceiling, floating jug, unwaived item) reports all</td>
+<td>Whether it belongs to a straight stroke</td>
+<td>a rail, always two pixels wide with even steps</td>
 </tr>
 <tr>
-<td>T91</td>
-<td>Styles: <code>default</code>, copy and change, types of scene, shared colours, library of ramps</td>
-<td>guided</td>
-<td>M</td>
-<td>T90</td>
-<td><code>style.py</code></td>
-<td><code>order_cases_passed == 4</code></td>
-<td><code>test_style_order_scene_wins</code> in <code>tests/guided/test_styles.py</code>: default, scene type, own style and scene apply in that order</td>
-</tr>
-<tr>
-<td>T92</td>
-<td>Lit prompt: lights and their shadows, plus the lit render; compare on the tavern</td>
-<td>guided</td>
-<td>M</td>
-<td>T91</td>
-<td><code>cli/scene_commands.py</code></td>
-<td>owner picks between plain and lit render</td>
-<td><code>test_prompt_lists_lights_by_strength</code> in <code>tests/guided/test_prompt.py</code>: lights appear strongest first, each with where its shadow falls</td>
-</tr>
-<tr>
-<td>T93</td>
-<td>Lit sprite: small reference program over the export, with window bars, own shadow and hiding</td>
-<td>guided</td>
-<td>M</td>
-<td>T88</td>
-<td>—</td>
-<td><code>new_colours == 0</code></td>
-<td><code>test_sprite_light_bar_blocks_moon</code> in <code>tests/guided/test_sprite_light.py</code>: a pixel behind a bar is darker than one behind glass, and a pixel behind the bench is not drawn; <code>test_sprite_light_side_facing_away_stays_dark</code>: light from behind reaches only the edge that faces it; <code>test_sprite_shadow_stays_inside_moonlight</code>: the floor darkens only where that light was falling</td>
-</tr>
-<tr>
-<td>T94</td>
-<td>Classics: script to measure them, and a table per game</td>
-<td>benchmarks</td>
-<td>M</td>
-<td>—</td>
-<td>—</td>
-<td><code>screens_measured &gt;= 200</code></td>
-<td><code>test_measure_known_image_gives_known_numbers</code> in <code>tests/bench/test_classics.py</code>: a drawn image with two known ramps gives their length and contrast; image output inside the repository is refused</td>
-</tr>
-<tr>
-<td>T95</td>
-<td>Defaults: check palette, ramps, checks and <code>default</code> style against those numbers and correct them</td>
-<td>core</td>
-<td>M</td>
-<td>T91, T94</td>
-<td><code>style.py</code></td>
-<td><code>defaults_reviewed_pct == 100</code></td>
-<td><code>test_checks_classic_statistics_not_flagged</code> in <code>tests/core/test_checks.py</code>: synthetic images with the measured statistics raise no false warning</td>
-</tr>
-<tr>
-<td>T96</td>
-<td>Square: village square at dusk, brief, simple views, model, review, painting by the owner, build</td>
-<td>scenes</td>
-<td>L</td>
-<td>T92, T95</td>
-<td>—</td>
-<td><code>code_changes == 0</code></td>
-<td>owner compares it with the tavern; <code>test_square_builds_from_settings</code> in <code>tests/guided/test_square.py</code>: builds with settings only</td>
-</tr>
-<tr>
-<td>T97</td>
-<td>Guide: for people and agents, with the lessons by scope</td>
-<td>docs</td>
-<td>M</td>
-<td>T93, T96</td>
-<td>docs index</td>
-<td><code>commands_documented_pct == 100</code></td>
-<td><code>test_guide_names_every_command</code> in <code>tests/guided/test_guide.py</code>: every phase command is in the guide</td>
-</tr>
-<tr>
-<td>T98</td>
-<td>Other agent: one that is not Claude builds the tavern from the guide on the owner's computer</td>
-<td>docs</td>
-<td>S</td>
-<td>T97</td>
-<td>—</td>
-<td>owner decides whether the app stays</td>
-<td>none (manual)</td>
+<td>How much definition it deserves</td>
+<td>from importance and distance</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Status legend</strong>: ☐ not started · ◐ in progress · ☑ merged</p>
-<p><strong>Merge order</strong>: T83 to T89 in order (T85 and T86 in parallel), then T90 to T93, T95, and T96 to T98.
-T94 runs beside them from the first day.</p>
-<p><strong>What needs the owner</strong>: two paintings in the Gemini app (T92, T96), three judgements (T92, T96, T98) and
-one test on their computer (T98). Everything else runs without them.</p></div>
-<div class="note" data-for="s-plan-implementation-tasks"><label class="note-head" for="n-s-plan-implementation-tasks"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN › Implementation tasks</span></label><textarea class="note-ta" data-key="s-plan-implementation-tasks" id="n-s-plan-implementation-tasks" data-label="Implementation tasks" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
+<p>It is a table of numbers with one row per pixel, saved next to a picture of itself so that a
+person can check it. The painting then fills it with colour. Correcting the plan by hand is
+possible: it is where a wrong pixel is easiest to explain.</p>
+<p><strong>Maps worth adding</strong> to the five the tavern used:</p>
+<ul>
+<li><code>contact</code>: where things touch or corners close. Dirt, soot and soft shadow gather there.</li>
+<li><code>grain</code>: the direction in which wood or cloth runs, so texture follows the part.</li>
+<li><code>floor</code>: where a character can stand, and how tall they are there.</li>
+<li><code>shadow</code>: the shadow cast by each light group on its own (D-M8-7).</li>
+</ul>
+<p><code>contact</code> and <code>floor</code> are cheap and useful at once, so they enter the first version. <code>grain</code>
+waits until a scene needs it.</p></div>
+<div class="note" data-for="s-spec-maps-and-pixel-plan-are-two-thin"><label class="note-head" for="n-s-spec-maps-and-pixel-plan-are-two-thin"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Maps and pixel plan are two things</span></label><textarea class="note-ta" data-key="s-spec-maps-and-pixel-plan-are-two-thin" id="n-s-spec-maps-and-pixel-plan-are-two-thin" data-label="Maps and pixel plan are two things" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
-<article class="sec l3" id="s-plan-dependency-graph" data-ref="PLAN › Dependency graph" data-label="Dependency graph" data-part="Plan">
-<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Dependency graph</span></h4>
-<div class="sec-body"><figure class="drawspec"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.75 -0.75 665.5 206.6" role="img" aria-labelledby="dsfcf5e5b061-title"><title id="dsfcf5e5b061-title">Task dependencies — phases</title><path d="M 332 78.55 L 332 126.55" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="332,126.55 328.4,118.55 335.6,118.55" fill="currentColor" stroke="none"/><rect x="252.475" y="12" width="159.051" height="66.55" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="332" y="33.233" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">Phase 1</tspan></text><text x="332" y="48.083" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>T83, T94, T84, T85, T86,</tspan></text><text x="332" y="62.933" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>T87, T88,…</tspan></text><rect x="252.475" y="126.55" width="159.051" height="66.55" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="332" y="147.783" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">Phase 2</tspan></text><text x="332" y="162.633" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>T93, T90, T91, T92, T95,</tspan></text><text x="332" y="177.483" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>T96, T97,…</tspan></text></svg></figure>
-<p><strong>Phase 1</strong> — T83, T94, T84, T85, T86, T87, T88, T89</p>
-<figure class="drawspec"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.75 -0.75 665.5 635.1" role="img" aria-labelledby="dsb2828ff99c-title"><title id="dsb2828ff99c-title">Task dependencies — phase 1</title><path d="M 266.469 63.7 L 266.469 111.7" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="266.469,111.7 262.869,103.7 270.069,103.7" fill="currentColor" stroke="none"/><path d="M 242.657 178.25 L 242.657 202.25 L 135.407 202.25 L 135.407 233.675" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="135.407,233.675 131.807,225.675 139.007,225.675" fill="currentColor" stroke="none"/><path d="M 290.281 178.25 L 290.281 202.25 L 397.531 202.25 L 397.531 226.25" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="397.531,226.25 393.931,218.25 401.131,218.25" fill="currentColor" stroke="none"/><path d="M 397.531 292.8 L 397.531 340.8" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="397.531,340.8 393.931,332.8 401.131,332.8" fill="currentColor" stroke="none"/><path d="M 135.407 285.375 L 135.407 431.35 L 242.657 431.35 L 242.657 455.35" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="242.657,455.35 239.057,447.35 246.257,447.35" fill="currentColor" stroke="none"/><path d="M 397.531 407.35 L 397.531 431.35 L 290.281 431.35 L 290.281 455.35" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="290.281,455.35 286.681,447.35 293.881,447.35" fill="currentColor" stroke="none"/><path d="M 266.469 507.05 L 266.469 555.05" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="266.469,555.05 262.869,547.05 270.069,547.05" fill="currentColor" stroke="none"/><rect x="147.407" y="12" width="238.124" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="266.469" y="33.233" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T83</tspan></text><text x="266.469" y="48.083" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>Freeze the tavern: model, painting,…</tspan></text><rect x="147.407" y="111.7" width="238.124" height="66.55" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="266.469" y="132.933" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T84</tspan></text><text x="266.469" y="147.783" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>Maps contract: reader,</tspan></text><text x="266.469" y="162.633" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>checks, conv…</tspan></text><rect x="16.345" y="233.675" width="238.124" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="135.407" y="254.908" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T85</tspan></text><text x="135.407" y="269.758" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>pw scene maps: start Blender, rende…</tspan></text><rect x="278.469" y="226.25" width="238.124" height="66.55" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="397.531" y="247.483" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T86</tspan></text><text x="397.531" y="262.333" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>Phase 4: the pixel plan</tspan></text><text x="397.531" y="277.183" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>by roles, w…</tspan></text><rect x="278.469" y="340.8" width="238.124" height="66.55" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="397.531" y="362.033" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T87</tspan></text><text x="397.531" y="376.883" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>Phase 5: icons, light by</tspan></text><text x="397.531" y="391.733" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>groups, pa…</tspan></text><rect x="147.407" y="455.35" width="238.124" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="266.469" y="476.583" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T88</tspan></text><text x="266.469" y="491.433" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>Phase 6: export for an engine, mani…</tspan></text><rect x="147.407" y="555.05" width="238.124" height="66.55" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="266.469" y="576.283" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T89</tspan></text><text x="266.469" y="591.133" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>pw scene build, restart</tspan></text><text x="266.469" y="605.983" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>points and…</tspan></text><rect x="409.531" y="12" width="238.124" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="528.593" y="33.233" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T94</tspan></text><text x="528.593" y="48.083" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>Classics: script to measure them, a…</tspan></text></svg></figure>
-<p><strong>Phase 2</strong> — T93, T90, T91, T92, T95, T96, T97, T98 (with T88, T89, T94 from earlier phases)</p>
-<figure class="drawspec"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-0.75 -0.75 665.5 707.327" role="img" aria-labelledby="ds89a2d0fd0c-title"><title id="ds89a2d0fd0c-title">Task dependencies — phase 2</title><path d="M 332 59.245 L 332 107.245" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="332,107.245 328.4,99.245 335.6,99.245" fill="currentColor" stroke="none"/><path d="M 332 167.113 L 332 215.113" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="332,215.113 328.4,207.113 335.6,207.113" fill="currentColor" stroke="none"/><path d="M 312.435 274.98 L 312.435 298.98 L 277.088 298.98 L 277.088 322.98" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="277.088,322.98 273.488,314.98 280.688,314.98" fill="currentColor" stroke="none"/><path d="M 112.354 59.245 L 112.354 107.245" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="112.354,107.245 108.754,99.245 115.954,99.245" fill="currentColor" stroke="none"/><path d="M 351.565 274.98 L 351.565 298.98 L 477.17 298.98 L 477.17 322.98" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="477.17,322.98 473.57,314.98 480.77,314.98" fill="currentColor" stroke="none"/><path d="M 551.646 59.245 L 551.646 298.98 L 516.299 298.98 L 516.299 322.98" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="516.299,322.98 512.699,314.98 519.899,314.98" fill="currentColor" stroke="none"/><path d="M 277.088 382.848 L 277.088 406.848 L 367.347 406.848 L 367.347 430.848" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="367.347,430.848 363.747,422.848 370.947,422.848" fill="currentColor" stroke="none"/><path d="M 496.735 382.848 L 496.735 406.848 L 406.476 406.848 L 406.476 430.848" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="406.476,430.848 402.876,422.848 410.076,422.848" fill="currentColor" stroke="none"/><path d="M 112.354 167.113 L 112.354 460.781 L 230.068 460.781 L 230.068 538.715" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="230.068,538.715 226.468,530.715 233.668,530.715" fill="currentColor" stroke="none"/><path d="M 386.912 490.715 L 386.912 514.715 L 269.197 514.715 L 269.197 538.715" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="269.197,538.715 265.597,530.715 272.797,530.715" fill="currentColor" stroke="none"/><path d="M 249.633 585.96 L 249.633 633.96" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="249.633,633.96 246.033,625.96 253.233,625.96" fill="currentColor" stroke="none"/><rect x="14.53" y="12" width="195.646" height="47.245" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="112.354" y="31.548" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T88</tspan></text><text x="112.354" y="44.171" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>phase 1</tspan></text><rect x="234.177" y="12" width="195.646" height="47.245" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="332" y="31.548" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T89</tspan></text><text x="332" y="44.171" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>phase 1</tspan></text><rect x="234.177" y="107.245" width="195.646" height="59.867" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="332" y="126.793" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T90</tspan></text><text x="332" y="139.416" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>Review: brief, check3d,</tspan></text><text x="332" y="152.038" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>checklist,…</tspan></text><rect x="234.177" y="215.113" width="195.646" height="59.867" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="332" y="234.661" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T91</tspan></text><text x="332" y="247.283" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>Styles: default, copy and</tspan></text><text x="332" y="259.906" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>change, t…</tspan></text><rect x="179.265" y="322.98" width="195.646" height="59.867" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="277.088" y="342.528" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T92</tspan></text><text x="277.088" y="355.151" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>Lit prompt: lights and their</tspan></text><text x="277.088" y="367.773" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>shadow…</tspan></text><rect x="14.53" y="107.245" width="195.646" height="59.867" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="112.354" y="126.793" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T93</tspan></text><text x="112.354" y="139.416" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>Lit sprite: small reference</tspan></text><text x="112.354" y="152.038" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>program…</tspan></text><rect x="453.823" y="12" width="195.646" height="47.245" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="551.646" y="31.548" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T94</tspan></text><text x="551.646" y="44.171" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>phase 1</tspan></text><rect x="398.912" y="322.98" width="195.646" height="59.867" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="496.735" y="342.528" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T95</tspan></text><text x="496.735" y="355.151" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>Defaults: check palette,</tspan></text><text x="496.735" y="367.773" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>ramps, che…</tspan></text><rect x="289.088" y="430.848" width="195.646" height="59.867" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="386.912" y="450.396" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T96</tspan></text><text x="386.912" y="463.018" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>Square: village square at</tspan></text><text x="386.912" y="475.641" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>dusk, bri…</tspan></text><rect x="151.809" y="538.715" width="195.646" height="47.245" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="249.633" y="558.263" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T97</tspan></text><text x="249.633" y="570.886" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>Guide: for people and agents, with…</tspan></text><rect x="151.809" y="633.96" width="195.646" height="59.867" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="249.633" y="653.508" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">T98</tspan></text><text x="249.633" y="666.131" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>Other agent: one that is not</tspan></text><text x="249.633" y="678.753" font-family="'DejaVu Sans', sans-serif" font-size="9.35" fill="currentColor" text-anchor="middle"><tspan>Claude…</tspan></text></svg></figure></div>
-<div class="note" data-for="s-plan-dependency-graph"><label class="note-head" for="n-s-plan-dependency-graph"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN › Dependency graph</span></label><textarea class="note-ta" data-key="s-plan-dependency-graph" id="n-s-plan-dependency-graph" data-label="Dependency graph" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
-</article>
-<article class="sec l2" id="s-plan-evidence-log" data-ref="PLAN › Evidence log" data-label="Evidence log" data-part="Plan">
-<h3 class="sec-h"><span class="chip">▸</span><span class="sec-title">Evidence log</span></h3>
+<article class="sec l3" id="s-spec-affected-systems" data-ref="SPEC › Affected systems" data-label="Affected systems" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Affected systems</span></h4>
 <div class="sec-body"><table>
 <thead>
 <tr>
-<th>T#</th>
-<th>Gate</th>
-<th>Measured</th>
-<th>Command</th>
-<th>SHA</th>
-<th>Env</th>
-<th>Date</th>
+<th>System</th>
+<th>Type</th>
+<th>Role</th>
+<th>Needs changes?</th>
+<th>Impact</th>
+<th>Severity</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td></td>
-<td></td>
-<td></td>
-<td></td>
-<td></td>
-<td></td>
-<td></td>
+<td><code>scene.py</code>, <code>scenes/&lt;name&gt;.toml</code></td>
+<td>Primary</td>
+<td>Holds the settings of a scene</td>
+<td>Yes</td>
+<td>New optional <code>[guided]</code> tables; scenes without them behave as today</td>
+<td>Med</td>
+</tr>
+<tr>
+<td>New <code>src/pixelwright/guided/</code></td>
+<td>Primary</td>
+<td>Phases 2 to 5</td>
+<td>Yes</td>
+<td>New code, ported from the prototype</td>
+<td>High</td>
+</tr>
+<tr>
+<td><code>pw scene</code> commands and the MCP registry</td>
+<td>Primary</td>
+<td>How a person or an agent runs it</td>
+<td>Yes</td>
+<td>New subcommands, same result envelope</td>
+<td>Med</td>
+</tr>
+<tr>
+<td><code>scene_layers.py</code></td>
+<td>Dependent</td>
+<td>Exports flames, light masks and manifest</td>
+<td>Yes</td>
+<td>Accepts masks from the 3D instead of guessing them from a point and a width</td>
+<td>Med</td>
+</tr>
+<tr>
+<td><code>core/quantize.py</code></td>
+<td>Dependent</td>
+<td>Palette</td>
+<td>Yes</td>
+<td>Keeps rare colours, a known gap in palette discovery</td>
+<td>Med</td>
+</tr>
+<tr>
+<td><code>flow.py</code></td>
+<td>Dependent</td>
+<td>Reduces a painting without 3D</td>
+<td>No</td>
+<td>Used as the first step of phase 4; behaviour unchanged</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>Blender</td>
+<td>External tool</td>
+<td>Phases 1 and 2</td>
+<td>No</td>
+<td>Runs as a separate program, never imported by pixelwright</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>Desktop app (<code>pw open</code>)</td>
+<td>UI</td>
+<td>Shows assets, compares versions, collects notes for the agent</td>
+<td>No</td>
+<td>Nothing here depends on it; it is frozen (D-M8-17)</td>
+<td>Low</td>
+</tr>
+<tr>
+<td><code>style.py</code></td>
+<td>Dependent</td>
+<td>The style sent with each prompt</td>
+<td>Yes</td>
+<td>A style also carries the settings of the phases (D-M8-12)</td>
+<td>Med</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Risk of inaction</strong>: the approved look exists only as files on a shared folder. One careless
+edit loses it, and every new scene would copy and patch the scripts again.</p></div>
+<div class="note" data-for="s-spec-affected-systems"><label class="note-head" for="n-s-spec-affected-systems"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Affected systems</span></label><textarea class="note-ta" data-key="s-spec-affected-systems" id="n-s-spec-affected-systems" data-label="Affected systems" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l2 bare" id="s-spec-3" data-ref="SPEC §3" data-label="§3 Options" data-part="Spec">
+<h3 class="sec-h"><span class="chip">§3</span><span class="sec-title">Options</span></h3>
+</article>
+<article class="sec l3" id="s-spec-option-a-commit-the-scripts-as-a" data-ref="SPEC › Option A: Commit the scripts as an example (Conservative)" data-label="Option A: Commit the scripts as an example (Conservative)" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Option A: Commit the scripts as an example (Conservative)</span></h4>
+<div class="sec-body"><ul>
+<li><strong>Description</strong>: copy the prototype into <code>examples/</code>, with a page that explains how to run it.</li>
+<li><strong>Scope</strong>: new files only.</li>
+<li><strong>Effort</strong>: Small</li>
+<li><strong>Tradeoffs</strong>: safe in a day, and versioned. The tavern's names and paths stay in the rules,
+  there are no tests, and a second scene means editing code.</li>
+<li><strong>Compatibility</strong>: full.</li>
+</ul></div>
+<div class="note" data-for="s-spec-option-a-commit-the-scripts-as-a"><label class="note-head" for="n-s-spec-option-a-commit-the-scripts-as-a"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Option A: Commit the scripts as an example (Conservative)</span></label><textarea class="note-ta" data-key="s-spec-option-a-commit-the-scripts-as-a" id="n-s-spec-option-a-commit-the-scripts-as-a" data-label="Option A: Commit the scripts as an example (Conservative)" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-option-b-a-guided-route-inside-p" data-ref="SPEC › Option B: A guided route inside pixelwright (Recommended)" data-label="Option B: A guided route inside pixelwright (Recommended)" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Option B: A guided route inside pixelwright (Recommended)</span></h4>
+<div class="sec-body"><ul>
+<li><strong>Description</strong>: phases 2 to 6 become part of <code>pw scene</code>. Settings live in the scene file,
+  each phase keeps its output, and the rules work on roles that the scene model assigns.</li>
+<li><strong>Scope</strong>: new <code>guided/</code> package, <code>scene.py</code>, <code>scene_layers.py</code>, <code>quantize.py</code>, commands,
+  one guide, tests.</li>
+<li><strong>Effort</strong>: Large</li>
+<li><strong>Tradeoffs</strong>: reuses the project folder, palettes, checks and engine export that exist. The
+  port must be proven not to change the approved look, and needs <code>scipy</code>.</li>
+<li><strong>Compatibility</strong>: additive. Existing scenes, assets and commands do not change.</li>
+</ul></div>
+<div class="note" data-for="s-spec-option-b-a-guided-route-inside-p"><label class="note-head" for="n-s-spec-option-b-a-guided-route-inside-p"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Option B: A guided route inside pixelwright (Recommended)</span></label><textarea class="note-ta" data-key="s-spec-option-b-a-guided-route-inside-p" id="n-s-spec-option-b-a-guided-route-inside-p" data-label="Option B: A guided route inside pixelwright (Recommended)" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-option-c-a-separate-tool-that-us" data-ref="SPEC › Option C: A separate tool that uses pixelwright" data-label="Option C: A separate tool that uses pixelwright" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Option C: A separate tool that uses pixelwright</span></h4>
+<div class="sec-body"><ul>
+<li><strong>Description</strong>: a new repository for the 3D route; pixelwright stays a converter.</li>
+<li><strong>Scope</strong>: new repository, packaging, continuous integration.</li>
+<li><strong>Effort</strong>: Large</li>
+<li><strong>Tradeoffs</strong>: pixelwright stays small. Two tools would share the palette, checks, scene file
+  and export, and every change would need two releases. It also contradicts the earlier decision
+  that pixelwright holds the whole route from image to game.</li>
+<li><strong>Compatibility</strong>: full.</li>
+</ul></div>
+<div class="note" data-for="s-spec-option-c-a-separate-tool-that-us"><label class="note-head" for="n-s-spec-option-c-a-separate-tool-that-us"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Option C: A separate tool that uses pixelwright</span></label><textarea class="note-ta" data-key="s-spec-option-c-a-separate-tool-that-us" id="n-s-spec-option-c-a-separate-tool-that-us" data-label="Option C: A separate tool that uses pixelwright" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-comparison" data-ref="SPEC › Comparison" data-label="Comparison" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Comparison</span></h4>
+<div class="sec-body"><table>
+<thead>
+<tr>
+<th></th>
+<th>Option A</th>
+<th>Option B</th>
+<th>Option C</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Effort</td>
+<td>Small</td>
+<td>Large</td>
+<td>Large</td>
+</tr>
+<tr>
+<td>Risk</td>
+<td>Low now, high at the second scene</td>
+<td>Medium, bounded by the comparison with the approved still</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Completeness</td>
+<td>Low</td>
+<td>High</td>
+<td>High</td>
+</tr>
+<tr>
+<td>Compatibility</td>
+<td>Full</td>
+<td>Additive</td>
+<td>Full</td>
+</tr>
+<tr>
+<td>Maintenance</td>
+<td>Grows with each scene</td>
+<td>One place</td>
+<td>Two places</td>
 </tr>
 </tbody>
 </table></div>
-<div class="note" data-for="s-plan-evidence-log"><label class="note-head" for="n-s-plan-evidence-log"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN › Evidence log</span></label><textarea class="note-ta" data-key="s-plan-evidence-log" id="n-s-plan-evidence-log" data-label="Evidence log" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
+<div class="note" data-for="s-spec-comparison"><label class="note-head" for="n-s-spec-comparison"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Comparison</span></label><textarea class="note-ta" data-key="s-spec-comparison" id="n-s-spec-comparison" data-label="Comparison" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
-<article class="sec l2" id="s-plan-sign-off" data-ref="PLAN › Sign-off" data-label="Sign-off" data-part="Plan">
-<h3 class="sec-h"><span class="chip">▸</span><span class="sec-title">Sign-off</span></h3>
+<article class="sec l2" id="s-spec-4" data-ref="SPEC §4" data-label="§4 Recommendation" data-part="Spec">
+<h3 class="sec-h"><span class="chip">§4</span><span class="sec-title">Recommendation</span></h3>
+<div class="sec-body"><p><strong>Recommended option</strong>: Option B. It is the only one where a second scene needs settings and
+not code, and most of what it needs around it already exists.</p>
+<p><strong>Immediate next action</strong>: after approval, <code>design</code> writes the task plan. Its first task
+freezes the approved tavern as test data, so that every later step is measured against it.</p></div>
+<div class="note" data-for="s-spec-4"><label class="note-head" for="n-s-spec-4"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC §4</span></label><textarea class="note-ta" data-key="s-spec-4" id="n-s-spec-4" data-label="§4 Recommendation" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-decisions" data-ref="SPEC › Decisions" data-label="Decisions" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Decisions</span></h4>
 <div class="sec-body"><ul>
-<li>[x] Plan approved by the owner</li>
-<li>[ ] Contracts of section 5 agreed</li>
+<li><strong>D-M8-1 The maps are a contract.</strong> Phase 2 writes a <code>maps/</code> folder: one compressed array file
+  (object number, distance, direction, contact, floor, one layer per light group) and one
+  <code>objects.json</code>, which also holds the camera. Any 3D program that writes them will do. Blender is
+  the first, and pixelwright never imports it.</li>
+<li><strong>D-M8-2 Roles, not names.</strong> The scene model gives each object a role, a material and a group.
+  Rules only read these. First set of roles: <code>plain</code>, <code>thin</code> (rails, legs, ropes), <code>stone</code>,
+  <code>board</code>, <code>prop</code>, <code>flame</code>, <code>candle</code>, <code>glass</code>, <code>icon</code>. An unknown role behaves as <code>plain</code>.</li>
+<li><strong>D-M8-3 Importance is about drawing.</strong> From 0 to 1, it decides how much definition an object
+  gets. It adds no glow and no highlight. A game that wants the player to hunt for things leaves it
+  at 0, and the object is drawn like the scenery. The value is also exported, and the engine is
+  free to use it or not.</li>
+<li><strong>D-M8-4 Settings per phase, in the scene file.</strong> Tables <code>[guided.pixels]</code>, <code>[guided.finish]</code>,
+  <code>[guided.light]</code> and <code>[guided.preview]</code>. A scene file only lists what it changes from its style.</li>
+<li><strong>D-M8-5 One flow, or one tool.</strong> <code>pw scene build &lt;name&gt;</code> runs the whole flow, and only what
+  changed; <code>--from &lt;phase&gt;</code> forces a restart point. Each phase is also a command of its own that
+  reads files and writes files, so a person can enter with their own maps or painting, stop after
+  any phase, or never use the flow. Converting an image without 3D stays as it is today. Another
+  flow can be added later out of the same commands.</li>
+<li><strong>D-M8-6 Few settings in the open.</strong> The prototype has about 35 numbers for phase 4. The scene
+  file documents the ones that were really used to steer the look (contrast, joint darkness,
+  outline, prop definition); the rest stay as named constants.</li>
+<li><strong>D-M8-7 Light and shadow.</strong> Each light group is rendered alone with the shadows it casts. That
+  gives three rules:<ul>
+<li><em>Painting</em>: the prompt lists the lights in order of strength and says where their main shadows
+fall. The image model may also receive the render lit that way instead of the plain one, so
+that its shadows land where the 3D puts them. This is untested; the first task that touches
+the painting compares both on the tavern.</li>
+<li><em>Still</em>: phase 5 relights with those same shadows, by the weight of each group.</li>
+<li><em>Engine</em>: phase 6 exports one mask per light group, shadows included. A group may have several
+masks, rendered with the lamp slightly moved, so that an engine can make a long shadow dance.</li>
+<li><em>Colours</em>: light and shadow move a colour up or down its own ramp and never add one to the 256.
+For that, the palette is chosen from the scene seen in all its lights, so that each ramp already
+has its lit and shaded steps. The export lists the ramps, and an engine can do the same. A ramp
+with too few steps is what made whole patches change colour at once in the first flicker tests.</li>
+</ul>
+</li>
+<li><strong>D-M8-8 Icons.</strong> Props too small to survive a reduction (a beer mug) are drawn from a small
+  set of shapes in their painted colours. The set starts with candle and mug.</li>
+<li><strong>D-M8-9 A model is reviewed before anyone sees it.</strong> The model starts from a brief: place, period,
+  who lives or works there and how many, what is outside each opening, what gives light, and how
+  real the world is (<code>real</code>, <code>stylised</code> or <code>fantasy</code>). The owner chooses where to begin: from the
+  brief, from their own drawings (top, front or section views), or from simple views that the agent
+  draws and the owner corrects before there is any 3D. A top view is cheap to redo and already shows
+  passages, doors and who can see what. Then come two reviews, whose result is
+  saved with the scene:<ul>
+<li><em>Measured by script</em> (<code>pw scene check3d</code>): parts thinner than two pixels, objects hidden behind
+others, free width of passages, doors with room to open, ceiling height, things that touch
+nothing, things too perfectly aligned.</li>
+<li><em>Judged by the agent</em>, from a written checklist: a door leads somewhere and a window has
+outside behind it; structure carries its load; a fire has a chimney, a lamp has its power and a
+switch; every object and material exists in that period; a person could have put it there;
+lights stand where they help; the furniture fits the number of people; what matters is not
+covered, and the camera height suits the scene.</li>
+</ul>
+</li>
+</ul>
+<p>A script and the owner's wishes come first: an item can be waived with one sentence, and a
+  fantasy world relaxes the list without dropping it. Doubtful facts are looked up, and the owner
+  can give their own research. The checklist grows with each correction from the owner.
+- <strong>D-M8-10 Test scenes teach.</strong> The tavern is a test, not game content. Its model, painting, maps
+  (about 5 MB) and lessons go into this repository, and so will the next ones. Every lesson is
+  filed as valid for every scene, for a type of scene (interior, city, jungle, desert), or for one
+  style.
+- <strong>D-M8-11 Nothing is thrown away.</strong> Animation and other work on the finished scene come later, in
+  pixelwright or in the game engine. So the export keeps the maps and the plan at 320x180: with
+  them an engine can hide a character behind the table, scale them with distance, tint them near
+  the fire, or find the object under the cursor.
+- <strong>D-M8-12 Styles.</strong> A style is a named file with the settings of the phases, the prompt text, the
+  shared colours, the icons and its lessons in plain words. pixelwright ships a <code>default</code> one, which
+  is the approved tavern look; a person makes their own by copying and changing it. Values apply in
+  order: default, type of scene, the person's style, the scene. Common to every scene of a style, and
+  so kept there: darkest tone, contrast range, outline and joint strength, how strong shadows are,
+  camera height and character size, and the shared colours.
+- <strong>D-M8-13 Colours: 256 per scene, some of them shared.</strong> A fixed band of 32 to 48 colours is the
+  same in the whole game (main character, interface, common props). The rest belongs to the scene.
+  The style also keeps a library of ramps by material (oak, grey stone, plaster, skin). A new scene
+  takes a ramp from it when that ramp is close to the painted colours, and otherwise adds its own.
+  The library starts with the approved tavern and grows with each approved scene.
+- <strong>D-M8-14 Any camera.</strong> The prototype assumes level eyes at 1.6 m, looking straight ahead. The
+  phases read the camera from the maps instead, so a view from above works with the same rules.
+  Characters then need drawings for that angle: the export states the camera's tilt, and
+  drawing them is separate work.
+- <strong>D-M8-15 The game stays 2D, with the 3D scene underneath.</strong> Three ways were compared:</p>
+<table>
+<thead>
+<tr>
+<th>Way</th>
+<th>Gains</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Flat 2D, as in 1992</td>
+<td>Simple</td>
+<td>Occlusion, scale and light on characters are drawn by hand in every scene</td>
+</tr>
+<tr>
+<td>2D picture over a hidden 3D scene</td>
+<td>The player sees our pixel art; the engine uses the 3D for occlusion, scale, walking and light</td>
+<td>The export carries simple geometry and the camera</td>
+</tr>
+<tr>
+<td>Real-time 3D turned into pixels</td>
+<td>Free camera</td>
+<td>Loses the painting and the pixel plan, which exist for one fixed view. Edges crawl when things move</td>
+</tr>
+</tbody>
+</table>
+<p>The second is chosen. It is a known technique: Pillars of Eternity renders depth, normals and
+  albedo with each 2D background so that 3D characters are hidden and lit correctly, and Elsinore
+  blends a lit and a shaded painting using the shadows of simple geometry. So the export adds the
+  camera and a simplified model (glTF) next to the maps. Characters may later be 3D models too,
+  posed in the scene and reduced to pixels with the same light. That could solve walking, scale and
+  views from above, and needs a test of its own, after the square.
+- <strong>D-M8-16 Learn from the classics in two steps.</strong> <em>Measuring</em> needs none of these phases, so it runs
+  now, beside the first tasks: a script reads a large set of real screens (LucasArts, Sierra, Gabriel
+  Knight, Broken Sword) and writes numbers per game: colours used, length and hue shift of the ramps,
+  contrast, patch size, joint darkness, lone pixels. Those numbers check the defaults of this
+  milestone and of the older <code>pw</code> tools (palette, ramps, checks), which were set with ten crops.
+  <em>Rebuilding</em> two or three screens in 3D and comparing comes after the square. The images are
+  commercial art and stay out of the repository; only numbers and lessons are written down.
+- <strong>D-M8-17 The desktop app is frozen; results are files.</strong> <code>pw open</code> gets no new features and nothing
+  here depends on it. Any agent, not only Claude, must be able to work with the command line and
+  show results to a person anywhere. So the common way to show work is a file: PNG and GIF, and one
+  self-contained <code>review.html</code> with the still at whole-number zoom, the maps, the plan and the
+  coherence review. An agent on the person's computer opens it, and a remote one sends it. A test
+  with one agent other than Claude, on the owner's computer, decides whether the app is removed.</p>
+<ul>
+<li><strong>D-M8-18 pixelwright prepares, the engine runs.</strong> The test is one question: does it change while
+  someone plays? If it does (where a character stands, the light that reaches them, their shadow,
+  flicker), it belongs to the game engine. If it can be ready beforehand (picture, maps, hidden
+  geometry, lights, ramps), it belongs here and travels in the export. An engine plugin that reads the
+  export would be a project of its own. A small test in a real engine proves that the export is
+  complete (plan, T93).</li>
 </ul></div>
-<div class="note" data-for="s-plan-sign-off"><label class="note-head" for="n-s-plan-sign-off"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN › Sign-off</span></label><textarea class="note-ta" data-key="s-plan-sign-off" id="n-s-plan-sign-off" data-label="Sign-off" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
+<div class="note" data-for="s-spec-decisions"><label class="note-head" for="n-s-spec-decisions"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Decisions</span></label><textarea class="note-ta" data-key="s-spec-decisions" id="n-s-spec-decisions" data-label="Decisions" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-out-of-scope" data-ref="SPEC › Out of scope" data-label="Out of scope" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Out of scope</span></h4>
+<div class="sec-body"><ul>
+<li>Final animation of light, shadows, smoke, water or characters (D-M8-11 prepares it).</li>
+<li>A command that turns a text into a 3D model. An AI agent writes the model; pixelwright helps
+  with the brief, the checklist, a small library of parts and a guide.</li>
+<li>The game engine itself, and characters made from 3D models (D-M8-15).</li>
+<li>Scenes wider than one screen. A long room looks wrong in a single flat view, and the classics
+  bent the floor as if the camera turned. The 3D could render that bend, so nothing here may
+  assume a flat view beyond the camera in the maps. It gets its own test later.</li>
+</ul></div>
+<div class="note" data-for="s-spec-out-of-scope"><label class="note-head" for="n-s-spec-out-of-scope"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Out of scope</span></label><textarea class="note-ta" data-key="s-spec-out-of-scope" id="n-s-spec-out-of-scope" data-label="Out of scope" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-order-of-the-test-scenes" data-ref="SPEC › Order of the test scenes" data-label="Order of the test scenes" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Order of the test scenes</span></h4>
+<div class="sec-body"><ol>
+<li>The tavern, which must come out the same.</li>
+<li>A village square at dusk: open sky, foliage, no walls.</li>
+<li>The same square by day and by night: one model, new light. It shows how much a painting can be
+   relit and when it must be painted again.</li>
+<li>A library seen from above, with books close to the camera.</li>
+<li>Underwater, or a jungle: few straight lines.</li>
+</ol>
+<p>This milestone needs 1 and 2. The others are the next steps, in this order unless the owner
+changes it.</p></div>
+<div class="note" data-for="s-spec-order-of-the-test-scenes"><label class="note-head" for="n-s-spec-order-of-the-test-scenes"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Order of the test scenes</span></label><textarea class="note-ta" data-key="s-spec-order-of-the-test-scenes" id="n-s-spec-order-of-the-test-scenes" data-label="Order of the test scenes" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-open-questions" data-ref="SPEC › Open questions" data-label="Open questions" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Open questions</span></h4>
+<div class="sec-body"><p>None. Q1 became D-M8-16 and Q2 became D-M8-17.</p></div>
+<div class="note" data-for="s-spec-open-questions"><label class="note-head" for="n-s-spec-open-questions"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Open questions</span></label><textarea class="note-ta" data-key="s-spec-open-questions" id="n-s-spec-open-questions" data-label="Open questions" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l2 bare" id="s-spec-5" data-ref="SPEC §5" data-label="§5 Contracts" data-part="Spec">
+<h3 class="sec-h"><span class="chip">§5</span><span class="sec-title">Contracts</span></h3>
+</article>
+<article class="sec l3" id="s-spec-files-of-a-scene" data-ref="SPEC › Files of a scene" data-label="Files of a scene" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Files of a scene</span></h4>
+<div class="sec-body"><pre><code class="language-text">scenes/&lt;name&gt;.toml           what changes from the style (D-M8-4), and the paths below
+scenes/&lt;name&gt;/brief.md       place, period, people, openings, light, how real (D-M8-9)
+scenes/&lt;name&gt;/model.py       the 3D model, run by Blender, never by pixelwright itself
+scenes/&lt;name&gt;/review.json    coherence review: one entry per item
+scenes/&lt;name&gt;/maps/          phase 2: maps.npz and objects.json
+scenes/&lt;name&gt;/painting.png   phase 3
+scenes/&lt;name&gt;/plan/          phase 4: plan.npz, plan.png
+scenes/&lt;name&gt;/finish/        phase 5: still.png, palette.gpl, ramps.json
+scenes/&lt;name&gt;/export/        phase 6, see below
+</code></pre></div>
+<div class="note" data-for="s-spec-files-of-a-scene"><label class="note-head" for="n-s-spec-files-of-a-scene"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Files of a scene</span></label><textarea class="note-ta" data-key="s-spec-files-of-a-scene" id="n-s-spec-files-of-a-scene" data-label="Files of a scene" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-maps" data-ref="SPEC › maps/" data-label="maps/" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title"><code>maps/</code></span></h4>
+<div class="sec-body"><p><code>maps.npz</code>, at a whole multiple (4 or more) of the scene's size, all arrays the same height and width:</p>
+<table>
+<thead>
+<tr>
+<th>Array</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>object</code></td>
+<td>uint16</td>
+<td>Object number, 0 for none</td>
+</tr>
+<tr>
+<td><code>distance</code></td>
+<td>float32</td>
+<td>Metres along the view axis</td>
+</tr>
+<tr>
+<td><code>normal</code></td>
+<td>int8 x 3</td>
+<td>Direction of the surface, -127 to 127</td>
+</tr>
+<tr>
+<td><code>contact</code></td>
+<td>uint8</td>
+<td>0 open, 255 in a closed corner</td>
+</tr>
+<tr>
+<td><code>floor</code></td>
+<td>uint8</td>
+<td>1 where a character can stand</td>
+</tr>
+<tr>
+<td><code>light_&lt;group&gt;</code></td>
+<td>float16 x 3</td>
+<td>Light of one group alone on white surfaces, shadows included</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-json">{&quot;version&quot;: 1, &quot;size&quot;: [1920, 1080], &quot;scene_size&quot;: [320, 180],
+ &quot;camera&quot;: {&quot;eye&quot;: [0, 0, 1.6], &quot;tilt&quot;: 0, &quot;focal_px&quot;: 230, &quot;horizon&quot;: 80},
+ &quot;lights&quot;: [{&quot;group&quot;: &quot;moon&quot;, &quot;kind&quot;: &quot;sun&quot;, &quot;direction&quot;: [2.1, -2.4, -1.6], &quot;colour&quot;: &quot;6ea2ff&quot;}],
+ &quot;objects&quot;: [{&quot;id&quot;: 12, &quot;name&quot;: &quot;bench leg&quot;, &quot;role&quot;: &quot;thin&quot;, &quot;material&quot;: &quot;oak&quot;,
+              &quot;group&quot;: &quot;bench&quot;, &quot;importance&quot;: 0.2, &quot;axis&quot;: [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]]}]}
+</code></pre>
+<p>A reader refuses an unknown <code>version</code>, a missing array or a size that is not a whole multiple, and
+names what is wrong. <code>name</code> is only for messages. Files from a painting or a download are read as
+data: no pickled arrays, and paths stay inside the project.</p></div>
+<div class="note" data-for="s-spec-maps"><label class="note-head" for="n-s-spec-maps"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › maps/</span></label><textarea class="note-ta" data-key="s-spec-maps" id="n-s-spec-maps" data-label="maps/" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-commands" data-ref="SPEC › Commands" data-label="Commands" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Commands</span></h4>
+<div class="sec-body"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Reads</th>
+<th>Writes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pw scene check3d &lt;name&gt;</code></td>
+<td>maps, brief, <code>review.json</code></td>
+<td>measured items in <code>review.json</code></td>
+</tr>
+<tr>
+<td><code>pw scene maps &lt;name&gt;</code></td>
+<td><code>model.py</code></td>
+<td><code>maps/</code> (starts Blender; clear message when it is missing)</td>
+</tr>
+<tr>
+<td><code>pw scene paint-prompt &lt;name&gt;</code></td>
+<td>maps, style</td>
+<td>prompt text and the render to upload</td>
+</tr>
+<tr>
+<td><code>pw scene pixels &lt;name&gt;</code></td>
+<td>maps, painting</td>
+<td><code>plan/</code></td>
+</tr>
+<tr>
+<td><code>pw scene finish &lt;name&gt;</code></td>
+<td>maps, plan</td>
+<td><code>finish/</code></td>
+</tr>
+<tr>
+<td><code>pw scene export &lt;name&gt;</code></td>
+<td>all of the above</td>
+<td><code>export/</code></td>
+</tr>
+<tr>
+<td><code>pw scene build &lt;name&gt; [--from P]</code></td>
+<td>the scene file</td>
+<td>runs what changed, then <code>review.html</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each prints the paths it wrote, and the same as JSON with <code>--json</code>, like the other <code>pw</code> commands.</p></div>
+<div class="note" data-for="s-spec-commands"><label class="note-head" for="n-s-spec-commands"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Commands</span></label><textarea class="note-ta" data-key="s-spec-commands" id="n-s-spec-commands" data-label="Commands" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-export-for-a-game-engine" data-ref="SPEC › export/, for a game engine" data-label="export/, for a game engine" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title"><code>export/</code>, for a game engine</span></h4>
+<div class="sec-body"><p><code>background.png</code>, <code>flames/</code>, <code>light_&lt;group&gt;.png</code>, <code>object.png</code>, <code>distance.png</code>, <code>normal.png</code>, <code>floor.png</code>,
+<code>palette.gpl</code>, <code>ramps.json</code>, <code>scene.glb</code> (simplified model and camera) and <code>manifest.json</code>, which
+also lists lights, importance and preview settings.</p>
+<p><strong>Light on a 2D character</strong> needs only that export:</p>
+<ol>
+<li>The drawing stands upright at its floor position, and gets some volume: from a normal map if
+   it has one, otherwise each row is treated as half a cylinder.</li>
+<li>For each of its pixels, the engine asks the hidden model whether each light reaches that point.</li>
+<li>The answer moves the pixel along its colour ramp. The character's shadow on the floor is the same
+   question asked from the floor.</li>
+</ol>
+<p>A quick proof on the tavern with a flat sprite kept the 256 colours and hid the legs behind the bench,
+but lit the side facing away from the window and let the shadow leave the moonlight. A real engine
+gets both right from the same data, which is one more reason to leave this part to it (D-M8-18).</p></div>
+<div class="note" data-for="s-spec-export-for-a-game-engine"><label class="note-head" for="n-s-spec-export-for-a-game-engine"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › export/, for a game engine</span></label><textarea class="note-ta" data-key="s-spec-export-for-a-game-engine" id="n-s-spec-export-for-a-game-engine" data-label="export/, for a game engine" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l2" id="s-spec-6" data-ref="SPEC §6" data-label="§6 Risks &amp; Validation" data-part="Spec">
+<h3 class="sec-h"><span class="chip">§6</span><span class="sec-title">Risks &amp; Validation</span></h3>
+<div class="sec-body"><table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Likelihood</th>
+<th>Impact</th>
+<th>Mitigation</th>
+<th>Validation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Moving the prototype into <code>src/</code> changes the approved look</td>
+<td>High</td>
+<td>High</td>
+<td>Port one phase at a time against frozen files of the prototype. Undo: each phase is its own commit</td>
+<td>integration: colour difference per phase</td>
+</tr>
+<tr>
+<td>Rules tuned on one tavern fail on an exterior</td>
+<td>High</td>
+<td>High</td>
+<td>The square is built before the defaults are called final; failures become rules by role</td>
+<td>manual: owner's side-by-side judgement</td>
+</tr>
+<tr>
+<td>The painting moves things away from the 3D</td>
+<td>Med</td>
+<td>High</td>
+<td>Measure the drift between painting edges and object edges, and warn with the object's name</td>
+<td>unit: a shifted painting is reported</td>
+</tr>
+<tr>
+<td>Blender is missing or a different version</td>
+<td>Med</td>
+<td>Med</td>
+<td>It is only needed for <code>pw scene maps</code>; every other phase works from saved maps</td>
+<td>unit: message when it is absent</td>
+</tr>
+<tr>
+<td><code>scipy</code> makes the install heavier</td>
+<td>Low</td>
+<td>Low</td>
+<td>Optional extra <code>[scene3d]</code>; the rest of <code>pw</code> never imports it</td>
+<td>unit: import check without it</td>
+</tr>
+<tr>
+<td>Test files make the repository heavy</td>
+<td>Med</td>
+<td>Med</td>
+<td>Frozen tavern at most 8 MB; later scenes keep maps at 4x, compressed</td>
+<td>size gate in T83</td>
+</tr>
+<tr>
+<td>Commercial art ends up in the repository</td>
+<td>Low</td>
+<td>High</td>
+<td>The measuring script writes only numbers and refuses an output folder inside the repository for images</td>
+<td>unit, and a look at the diff</td>
+</tr>
+<tr>
+<td>The light in the painting contradicts the 3D</td>
+<td>Med</td>
+<td>Med</td>
+<td>Lit render and list of lights in the prompt (T92). Undo: the plain render still works</td>
+<td>manual: same scene painted both ways</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note" data-for="s-spec-6"><label class="note-head" for="n-s-spec-6"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC §6</span></label><textarea class="note-ta" data-key="s-spec-6" id="n-s-spec-6" data-label="§6 Risks &amp; Validation" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
 </section>
 </div>
@@ -620,7 +1030,7 @@ one test on their computer (T98). Everything else runs without them.</p></div>
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <script>var SPEC_SEED_NOTES={};var SPEC_SEED_PICTURES={};</script>
 <script>(function(){
-  var NS = 'plan-scenes-guided-by-a-3d-model-m8-plan-v1:';
+  var NS = 'scenes-guided-by-a-3d-model-m8-spec-v4:';
   // A reviewed copy (--bake) shows only the notes it was built with: nothing from
   // this browser's storage, nothing editable.
   var BAKED = false;
@@ -1046,7 +1456,7 @@ one test on their computer (T98). Everything else runs without them.</p></div>
   function today(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
   function stamp(){var d=new Date();return today()+'-'+pad(d.getHours())+pad(d.getMinutes());}
   // Named like the reader, <repo>-<doc>-v<N>-<YYYY-MM-DD-HHMM>-notes.md, stamped at export.
-  function exportBase(){return 'pixelwright-plan-v1-'+stamp()+'-notes';}
+  function exportBase(){return 'pixelwright-spec-v4-'+stamp()+'-notes';}
 
   // With pictures the export is a .zip holding `<base>.md` and `<base>-img/NN.ext`,
   // the Markdown linking each picture by that path: a session reads the notes and
@@ -1077,7 +1487,7 @@ one test on their computer (T98). Everything else runs without them.</p></div>
     radios().forEach(function(r){if(!r.checked)return;var k=r.dataset.key;
       (items[k]||(items[k]={verdict:null,note:'',blocks:[]})).verdict=r.value;verdicts.push([r.dataset.label||k,k,r.value]);});
     cmps().forEach(function(c){var k=c.dataset.key;if(items[k])items[k].compare=pairOf(c);});
-    var lines=['# Plan notes','','_Exported '+today()+' · '+n+' note'+(n===1?'':'s')+'._','',
+    var lines=['# Specification notes','','_Exported '+today()+' · '+n+' note'+(n===1?'':'s')+'._','',
       '> Send this file back to continue the review. Notes are embedded as data at the bottom','> so importing this file restores them in the reader.',''];
     order.forEach(function(part){
       lines.push('## '+part,'');
@@ -1094,11 +1504,11 @@ one test on their computer (T98). Everything else runs without them.</p></div>
     if(verdicts.length){lines.push('## Verdicts','');
       verdicts.forEach(function(v){lines.push('- **'+v[0]+'** `'+v[1]+'`: '+v[2]);});lines.push('');}
     // Which page wrote this, so an import into a different page can say so.
-    lines.push('<!-- SPEC-NOTES-DOC pixelwright-plan-v1 -->');
+    lines.push('<!-- SPEC-NOTES-DOC pixelwright-spec-v4 -->');
     // Which picture files belong to which note. Its own block, so a reader or
     // seeder from before pictures reads the notes and ignores it.
     if(files.length){lines.push('<!-- SPEC-NOTES-PICTURES');lines.push(JSON.stringify(picmap));lines.push('-->');}
-    lines.push(reviewNotesBlock({v:1,page:'pixelwright-plan-v1',built:'2026-12-24T13:07Z',source:'24ed8b095ff50f7bc053d65da3adae28141fa2575545da8d24c765b2e5195e42',items:items}));
+    lines.push(reviewNotesBlock({v:1,page:'pixelwright-spec-v4',built:'2026-12-24T14:01Z',source:'12af0d5e0554e66a5dcab4dd227051494a4baef345688aff3715a83e1cd83608',items:items}));
     lines.push('<!-- SPEC-NOTES-DATA');
     lines.push(JSON.stringify(data));
     lines.push('-->');
@@ -1370,8 +1780,8 @@ one test on their computer (T98). Everything else runs without them.</p></div>
       }catch(err){obj=null;}
       if(!obj){toast('Could not read notes from that file');return;}
       var dm=/^<!-- SPEC-NOTES-DOC (\S+) -->/m.exec(txt);
-      if(dm&&dm[1]!=='pixelwright-plan-v1'&&
-         !confirm('That file holds notes for '+dm[1]+', not for this page (pixelwright-plan-v1). Import anyway?'))return;
+      if(dm&&dm[1]!=='pixelwright-spec-v4'&&
+         !confirm('That file holds notes for '+dm[1]+', not for this page (pixelwright-spec-v4). Import anyway?'))return;
       return Promise.all([picturesFrom(txt,got.bin,got.bad),picsReady]).then(function(all){var pf=all[0];
         var r=applyData(obj,pf.pics);
         // Verdicts and compare pairs come back from the review-notes block.

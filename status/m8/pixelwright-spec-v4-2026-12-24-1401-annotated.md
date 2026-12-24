@@ -22,7 +22,7 @@
   are put as questions
 - r4: applied `pixelwright-spec-v3-2026-12-24-1332-notes.md`. Both questions closed (D-M8-16,
   D-M8-17); a model may start from plan and section views; light never adds colours; the game is 2D
-  with the 3D scene underneath (D-M8-15). Approved the same day; sections 5 and 6 added with the plan
+  with the 3D scene underneath (D-M8-15); D-M8-18 marks where the engine starts. Approved the same day; sections 5 and 6 added with the plan
 
 <!-- -->
 
@@ -349,6 +349,13 @@ freezes the approved tavern as test data, so that every later step is measured a
   coherence review. An agent on the person's computer opens it, and a remote one sends it. A test
   with one agent other than Claude, on the owner's computer, decides whether the app is removed.
 
+- **D-M8-18 pixelwright prepares, the engine runs.** The test is one question: does it change while
+  someone plays? If it does (where a character stands, the light that reaches them, their shadow,
+  flicker), it belongs to the game engine. If it can be ready beforehand (picture, maps, hidden
+  geometry, lights, ramps), it belongs here and travels in the export. An engine plugin that reads the
+  export would be a project of its own. A small test in a real engine proves that the export is
+  complete (plan, T93).
+
 <!-- -->
 
 > **✎ Notes** · `SPEC › Decisions`
@@ -479,8 +486,9 @@ also lists lights, importance and preview settings.
 3. The answer moves the pixel along its colour ramp. The character's shadow on the floor is the same
    question asked from the floor.
 
-A proof on the tavern did this with a flat sprite: the bars of the window fall on the apron, the body
-cuts the moonlight on the floor, the bench covers the legs, and the picture keeps its 256 colours.
+A quick proof on the tavern with a flat sprite kept the 256 colours and hid the legs behind the bench,
+but lit the side facing away from the window and let the shadow leave the moonlight. A real engine
+gets both right from the same data, which is one more reason to leave this part to it (D-M8-18).
 
 <!-- -->
 

@@ -1,25 +1,18 @@
-# Plan: scenes guided by a 3D model — Plan (annotated edition)
+# Plan: scenes guided by a 3D model — Plan
 
-> Generated 2026-12-24. This is the document with a **note slot** after every section that has text of its own. Read it in any Markdown app. To annotate, replace the `_(your notes…)_` placeholder under any section. When done, send the file back — notes are acted on.
-
----
-
-# Plan
+> Readable copy of the plan: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-plan-v2-2026-12-24-1401-reader.html`](pixelwright-plan-v2-2026-12-24-1401-reader.html).
 
 ## Preamble & scope
 
 **Date**: 2026-12-24
 **Specification**: `status/m8/spec.md`
 **Author**: Claude (for the repository owner)
-**Revision**: 1
-**Status**: approved (2026-12-24, revision 1) — without annotations
+**Revision**: 2
+**Status**: approved (2026-12-24, revision 2) — without annotations
 **Revision log**:
 - r1: first draft. Approved with two corrections to the lit sprite, now tests of T93
-
-<!-- -->
-
-> **✎ Notes** · `PLAN · intro`
-> _(your notes here — replace this line)_
+- r2: the owner agreed that what changes while playing belongs to the engine (D-M8-18): T93 becomes a
+  test in a real engine, done before the square
 
 ## Technical solution
 
@@ -33,15 +26,10 @@ The work goes in four steps, each with something to look at:
 
 1. **Same tavern, now from `pw`** (T83 to T89). Nothing new to see, and that is the test: the picture
    must match the approved one.
-2. **Better scenes** (T90 to T93): coherence review, styles, light in the prompt, and light on
-   a character.
+2. **Better scenes** (T90 to T93): coherence review, styles, light in the prompt, and a test
+   of the export in a real engine.
 3. **Learning from the classics** (T94, T95). It starts at once, beside step 1.
 4. **The village square** (T96 to T98): the first scene that the rules have never seen.
-
-<!-- -->
-
-> **✎ Notes** · `PLAN › Architecture overview`
-> _(your notes here — replace this line)_
 
 ### Data flow
 
@@ -49,22 +37,12 @@ Model, maps, painting, plan, finish, export: section 5 of the specification has 
 goes to a network service. The owner carries the prompt and the render to the image model, and brings
 the painting back.
 
-<!-- -->
-
-> **✎ Notes** · `PLAN › Data flow`
-> _(your notes here — replace this line)_
-
 ### State changes
 
 | Service | Database | Change | Description |
 |---------|----------|--------|-------------|
 | Project files | none | CREATE | Folder `scenes/<name>/` with one subfolder per phase |
 | Scene file | none | UPDATE | New optional `[guided.*]` tables; older scene files work unchanged |
-
-<!-- -->
-
-> **✎ Notes** · `PLAN › State changes`
-> _(your notes here — replace this line)_
 
 ### Technology choices
 
@@ -75,21 +53,14 @@ the painting back.
 | No OpenCV | Only used for resizing and colour conversion, which `core/` already has |
 | Compressed NumPy file for the maps | One file, no new library; EXR would need one |
 
-<!-- -->
-
-> **✎ Notes** · `PLAN › Technology choices`
-> _(your notes here — replace this line)_
-
 ### Out of scope
 
 - Game engine, character drawing and character animation. Characters are 2D for now.
 - Scenes wider than one screen, and final animation of light.
 - Any change to `pw open`.
-
-<!-- -->
-
-> **✎ Notes** · `PLAN › Out of scope`
-> _(your notes here — replace this line)_
+- Anything that changes while someone plays: it belongs to the engine (D-M8-18). The flicker in the
+  preview GIF only helps to judge the light.
+- Relief maps for characters: noted as an idea, wanted once T93 shows how they are used.
 
 ## Implementation tasks
 
@@ -105,11 +76,11 @@ the painting back.
 | T90 | Review: brief, `check3d`, checklist, waivers | guided | L | T89 | `cli/scene_commands.py` | `planted_faults_found >= 7` | `test_check3d_planted_faults_reported` in `tests/guided/test_check3d.py`: a model with seven planted faults (thin rail, hidden icon, narrow passage, blocked door, low ceiling, floating jug, unwaived item) reports all |
 | T91 | Styles: `default`, copy and change, types of scene, shared colours, library of ramps | guided | M | T90 | `style.py` | `order_cases_passed == 4` | `test_style_order_scene_wins` in `tests/guided/test_styles.py`: default, scene type, own style and scene apply in that order |
 | T92 | Lit prompt: lights and their shadows, plus the lit render; compare on the tavern | guided | M | T91 | `cli/scene_commands.py` | owner picks between plain and lit render | `test_prompt_lists_lights_by_strength` in `tests/guided/test_prompt.py`: lights appear strongest first, each with where its shadow falls |
-| T93 | Lit sprite: small reference program over the export, with window bars, own shadow and hiding | guided | M | T88 | — | `new_colours == 0` | `test_sprite_light_bar_blocks_moon` in `tests/guided/test_sprite_light.py`: a pixel behind a bar is darker than one behind glass, and a pixel behind the bench is not drawn; `test_sprite_light_side_facing_away_stays_dark`: light from behind reaches only the edge that faces it; `test_sprite_shadow_stays_inside_moonlight`: the floor darkens only where that light was falling |
+| T93 | Engine test: load the tavern export in Godot, move a flat 2D character through the moonlight; correct the export with what is missing | export | M | T88 | — | `checks_passed == 4` | Four checks on captured frames: light only on the side that faces the window, bars visible, floor shadow inside the moonlight, legs hidden by the bench. Throwaway project outside `src/`; fixes to the export get tests in `tests/guided/test_export.py` |
 | T94 | Classics: script to measure them, and a table per game | benchmarks | M | — | — | `screens_measured >= 200` | `test_measure_known_image_gives_known_numbers` in `tests/bench/test_classics.py`: a drawn image with two known ramps gives their length and contrast; image output inside the repository is refused |
 | T95 | Defaults: check palette, ramps, checks and `default` style against those numbers and correct them | core | M | T91, T94 | `style.py` | `defaults_reviewed_pct == 100` | `test_checks_classic_statistics_not_flagged` in `tests/core/test_checks.py`: synthetic images with the measured statistics raise no false warning |
-| T96 | Square: village square at dusk, brief, simple views, model, review, painting by the owner, build | scenes | L | T92, T95 | — | `code_changes == 0` | owner compares it with the tavern; `test_square_builds_from_settings` in `tests/guided/test_square.py`: builds with settings only |
-| T97 | Guide: for people and agents, with the lessons by scope | docs | M | T93, T96 | docs index | `commands_documented_pct == 100` | `test_guide_names_every_command` in `tests/guided/test_guide.py`: every phase command is in the guide |
+| T96 | Square: village square at dusk, brief, simple views, model, review, painting by the owner, build | scenes | L | T92, T93, T95 | — | `code_changes == 0` | owner compares it with the tavern; `test_square_builds_from_settings` in `tests/guided/test_square.py`: builds with settings only |
+| T97 | Guide: for people and agents, with the lessons by scope | docs | M | T96 | docs index | `commands_documented_pct == 100` | `test_guide_names_every_command` in `tests/guided/test_guide.py`: every phase command is in the guide |
 | T98 | Other agent: one that is not Claude builds the tavern from the guide on the owner's computer | docs | S | T97 | — | owner decides whether the app stays | none (manual) |
 
 **Status legend**: ☐ not started · ◐ in progress · ☑ merged
@@ -120,103 +91,26 @@ T94 runs beside them from the first day.
 **What needs the owner**: two paintings in the Gemini app (T92, T96), three judgements (T92, T96, T98) and
 one test on their computer (T98). Everything else runs without them.
 
-<!-- -->
-
-> **✎ Notes** · `PLAN › Implementation tasks`
-> _(your notes here — replace this line)_
-
 ### Dependency graph
 
-```drawspec
-{"version": 1, "kind": "flow", "title": "Task dependencies — phases",
- "nodes": [
-  {"id": "P1", "text": "Phase 1\nT83, T94, T84, T85, T86, T87, T88,…"},
-  {"id": "P2", "text": "Phase 2\nT93, T90, T91, T92, T95, T96, T97,…"}
- ],
- "edges": [
-  {"from": "P1", "to": "P2"}
- ]}
-```
+![diagram](pixelwright-plan-v2-2026-12-24-1401-img/01-dependency-graph-diagram.svg)
+
 
 **Phase 1** — T83, T94, T84, T85, T86, T87, T88, T89
 
-```drawspec
-{"version": 1, "kind": "flow", "title": "Task dependencies — phase 1",
- "nodes": [
-  {"id": "T83", "text": "T83\nFreeze the tavern: model, painting,…"},
-  {"id": "T94", "text": "T94\nClassics: script to measure them, a…"},
-  {"id": "T84", "text": "T84\nMaps contract: reader, checks, conv…"},
-  {"id": "T85", "text": "T85\npw scene maps: start Blender, rende…"},
-  {"id": "T86", "text": "T86\nPhase 4: the pixel plan by roles, w…"},
-  {"id": "T87", "text": "T87\nPhase 5: icons, light by groups, pa…"},
-  {"id": "T88", "text": "T88\nPhase 6: export for an engine, mani…"},
-  {"id": "T89", "text": "T89\npw scene build, restart points and…"}
- ],
- "edges": [
-  {"from": "T83", "to": "T84"},
-  {"from": "T84", "to": "T85"},
-  {"from": "T84", "to": "T86"},
-  {"from": "T86", "to": "T87"},
-  {"from": "T85", "to": "T88"},
-  {"from": "T87", "to": "T88"},
-  {"from": "T88", "to": "T89"}
- ]}
-```
+![diagram](pixelwright-plan-v2-2026-12-24-1401-img/02-dependency-graph-diagram.svg)
+
 
 **Phase 2** — T93, T90, T91, T92, T95, T96, T97, T98 (with T88, T89, T94 from earlier phases)
 
-```drawspec
-{"version": 1, "kind": "flow", "title": "Task dependencies — phase 2",
- "nodes": [
-  {"id": "T88", "text": "T88\nphase 1"},
-  {"id": "T89", "text": "T89\nphase 1"},
-  {"id": "T94", "text": "T94\nphase 1"},
-  {"id": "T93", "text": "T93\nLit sprite: small reference program…"},
-  {"id": "T90", "text": "T90\nReview: brief, check3d, checklist,…"},
-  {"id": "T91", "text": "T91\nStyles: default, copy and change, t…"},
-  {"id": "T92", "text": "T92\nLit prompt: lights and their shadow…"},
-  {"id": "T95", "text": "T95\nDefaults: check palette, ramps, che…"},
-  {"id": "T96", "text": "T96\nSquare: village square at dusk, bri…"},
-  {"id": "T97", "text": "T97\nGuide: for people and agents, with…"},
-  {"id": "T98", "text": "T98\nOther agent: one that is not Claude…"}
- ],
- "edges": [
-  {"from": "T89", "to": "T90"},
-  {"from": "T90", "to": "T91"},
-  {"from": "T91", "to": "T92"},
-  {"from": "T88", "to": "T93"},
-  {"from": "T91", "to": "T95"},
-  {"from": "T94", "to": "T95"},
-  {"from": "T92", "to": "T96"},
-  {"from": "T95", "to": "T96"},
-  {"from": "T93", "to": "T97"},
-  {"from": "T96", "to": "T97"},
-  {"from": "T97", "to": "T98"}
- ]}
-```
-
-<!-- -->
-
-> **✎ Notes** · `PLAN › Dependency graph`
-> _(your notes here — replace this line)_
+![diagram](pixelwright-plan-v2-2026-12-24-1401-img/03-dependency-graph-diagram.svg)
 
 ## Evidence log
 
 | T# | Gate | Measured | Command | SHA | Env | Date |
 |----|------|----------|---------|-----|-----|------|
 
-<!-- -->
-
-> **✎ Notes** · `PLAN › Evidence log`
-> _(your notes here — replace this line)_
-
 ## Sign-off
 
 - [x] Plan approved by the owner
 - [ ] Contracts of section 5 agreed
-
-<!-- -->
-
-> **✎ Notes** · `PLAN › Sign-off`
-> _(your notes here — replace this line)_
-
