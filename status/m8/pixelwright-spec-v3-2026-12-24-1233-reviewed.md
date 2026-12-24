@@ -1,10 +1,6 @@
-# Scenes guided by a 3D model — Specification (annotated edition)
+# Scenes guided by a 3D model — Specification
 
-> Generated 2026-12-24. This is the document with a **note slot** after every section that has text of its own. Read it in any Markdown app. To annotate, replace the `_(your notes…)_` placeholder under any section. When done, send the file back — notes are acted on.
-
----
-
-# Spec
+> Reviewed copy of the specification: the document as reviewed, with 4 notes under the sections they are about. Generated 2026-12-24. The annotatable version is [`pixelwright-spec-v3-2026-12-24-1233-reviewed.html`](pixelwright-spec-v3-2026-12-24-1233-reviewed.html).
 
 ## Preamble & scope
 
@@ -20,11 +16,6 @@
   coherence review comes before the owner sees a model; new decisions on styles, shared colours,
   shadows, camera and later work on the parts; the desktop app and the study of classic games
   are put as questions
-
-<!-- -->
-
-> **✎ Notes** · `SPEC · intro`
-> _(your notes here — replace this line)_
 
 ## §1 Problem statement
 
@@ -59,35 +50,12 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
   files on disk, and all existing `pw` commands behave as before (the current test suite passes).
 - [ ] `paid_calls = 0`: no phase calls a paid service.
 
-<!-- -->
-
-> **✎ Notes** · `SPEC §1`
-> _(your notes here — replace this line)_
-
 ## §2 Systems & Impact
 
 ### The phases
 
-```drawspec
-{"version": 1, "kind": "flow",
- "nodes": [
-  {"id": "model", "text": "1 Scene model\nbrief, geometry, coherence review", "role": "start"},
-  {"id": "maps", "text": "2 Maps\nwhat the 3D knows"},
-  {"id": "paint", "text": "3 Painting\nany image model"},
-  {"id": "pixels", "text": "4 Pixel plan\nwhat each of the 320x180 pixels is"},
-  {"id": "finish", "text": "5 Finish\nicons, light, palette"},
-  {"id": "export", "text": "6 Export\nstill, and every part for later work", "role": "terminal"}
- ],
- "edges": [
-  {"from": "model", "to": "maps"},
-  {"from": "model", "to": "paint"},
-  {"from": "maps", "to": "pixels"},
-  {"from": "paint", "to": "pixels"},
-  {"from": "pixels", "to": "finish"},
-  {"from": "maps", "to": "finish"},
-  {"from": "finish", "to": "export"}
- ]}
-```
+![diagram](pixelwright-spec-v3-2026-12-24-1233-reviewed-img/01-the-phases-diagram.svg)
+
 
 | Phase | What it does | What can be adjusted | Who does it |
 |---|---|---|---|
@@ -97,11 +65,6 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 | 4 Pixel plan | One owner per pixel, straight thin parts, stones with volume, even contrast | Contrast, joints, outlines, importance of an object | Script |
 | 5 Finish | Small props as icons, relighting, 256 colours | Weight of each light, darkness, tint | Script |
 | 6 Export | Background, flames, light masks, and the maps and plan at 320x180; a GIF as preview | Flicker | Script |
-
-<!-- -->
-
-> **✎ Notes** · `SPEC › The phases`
-> _(your notes here — replace this line)_
 
 ### Maps and pixel plan are two things
 
@@ -132,11 +95,6 @@ possible: it is where a wrong pixel is easiest to explain.
 `contact` and `floor` are cheap and useful at once, so they enter the first version. `grain`
 waits until a scene needs it.
 
-<!-- -->
-
-> **✎ Notes** · `SPEC › Maps and pixel plan are two things`
-> _(your notes here — replace this line)_
-
 ### Affected systems
 
 | System | Type | Role | Needs changes? | Impact | Severity |
@@ -154,11 +112,6 @@ waits until a scene needs it.
 **Risk of inaction**: the approved look exists only as files on a shared folder. One careless
 edit loses it, and every new scene would copy and patch the scripts again.
 
-<!-- -->
-
-> **✎ Notes** · `SPEC › Affected systems`
-> _(your notes here — replace this line)_
-
 ## §3 Options
 
 ### Option A: Commit the scripts as an example (Conservative)
@@ -169,11 +122,6 @@ edit loses it, and every new scene would copy and patch the scripts again.
 - **Tradeoffs**: safe in a day, and versioned. The tavern's names and paths stay in the rules,
   there are no tests, and a second scene means editing code.
 - **Compatibility**: full.
-
-<!-- -->
-
-> **✎ Notes** · `SPEC › Option A: Commit the scripts as an example (Conservative)`
-> _(your notes here — replace this line)_
 
 ### Option B: A guided route inside pixelwright (Recommended)
 
@@ -186,11 +134,6 @@ edit loses it, and every new scene would copy and patch the scripts again.
   port must be proven not to change the approved look, and needs `scipy`.
 - **Compatibility**: additive. Existing scenes, assets and commands do not change.
 
-<!-- -->
-
-> **✎ Notes** · `SPEC › Option B: A guided route inside pixelwright (Recommended)`
-> _(your notes here — replace this line)_
-
 ### Option C: A separate tool that uses pixelwright
 
 - **Description**: a new repository for the 3D route; pixelwright stays a converter.
@@ -200,11 +143,6 @@ edit loses it, and every new scene would copy and patch the scripts again.
   and export, and every change would need two releases. It also contradicts the earlier decision
   that pixelwright holds the whole route from image to game.
 - **Compatibility**: full.
-
-<!-- -->
-
-> **✎ Notes** · `SPEC › Option C: A separate tool that uses pixelwright`
-> _(your notes here — replace this line)_
 
 ### Comparison
 
@@ -216,11 +154,6 @@ edit loses it, and every new scene would copy and patch the scripts again.
 | Compatibility | Full | Additive | Full |
 | Maintenance | Grows with each scene | One place | Two places |
 
-<!-- -->
-
-> **✎ Notes** · `SPEC › Comparison`
-> _(your notes here — replace this line)_
-
 ## §4 Recommendation
 
 **Recommended option**: Option B. It is the only one where a second scene needs settings and
@@ -228,11 +161,6 @@ not code, and most of what it needs around it already exists.
 
 **Immediate next action**: after approval, `design` writes the task plan. Its first task
 freezes the approved tavern as test data, so that every later step is measured against it.
-
-<!-- -->
-
-> **✎ Notes** · `SPEC §4`
-> _(your notes here — replace this line)_
 
 ### Decisions
 
@@ -308,10 +236,16 @@ freezes the approved tavern as test data, so that every later step is measured a
   Characters then need drawings for that angle: the export states the camera's tilt, and
   drawing them is separate work.
 
-<!-- -->
+> [!NOTE]
+> **Review note** · Decisions
+>
+> A question: should we work the game as a 3D world and convert it to 2D? It could help with characters movement and lighting... It's not too orthodox, but we are ttrying to get a nice, pixel-art game result and the means should not be a problem.
+> Another thing about lighting: I understand we should be able to use the same color ramp to light or shadow it, not adding new colors to the 256 from the scene just because of shadows and lights, right?
 
-> **✎ Notes** · `SPEC › Decisions`
-> _(your notes here — replace this line)_
+> [!NOTE]
+> **Review note** on _“Judged by the agent, from a written checklist: a door leads somewhere and a window has …”_
+>
+> We could also start with a top and/or front or section views of a building. That depends on how the user wants to work.
 
 ### Out of scope
 
@@ -321,11 +255,6 @@ freezes the approved tavern as test data, so that every later step is measured a
 - Scenes wider than one screen. A long room looks wrong in a single flat view, and the classics
   bent the floor as if the camera turned. The 3D could render that bend, so nothing here may
   assume a flat view beyond the camera in the maps. It gets its own test later.
-
-<!-- -->
-
-> **✎ Notes** · `SPEC › Out of scope`
-> _(your notes here — replace this line)_
 
 ### Order of the test scenes
 
@@ -338,11 +267,6 @@ freezes the approved tavern as test data, so that every later step is measured a
 
 This milestone needs 1 and 2. The others are the next steps, in this order unless the owner
 changes it.
-
-<!-- -->
-
-> **✎ Notes** · `SPEC › Order of the test scenes`
-> _(your notes here — replace this line)_
 
 ### Open questions
 
@@ -361,8 +285,12 @@ Each has a default, used if there is no note about it.
   replacing it with review pages that the agent generates. Removing it is about 900 lines plus its
   tests, and would be its own small change.
 
-<!-- -->
+> [!NOTE]
+> **Review note** on _“Q2 The desktop app. pw open opens a window that shows a project's images, compares vers…”_
+>
+> Ok, let's freeze it by now. We should know if agents other than Claude can work correctly just with the CLI or raw tooling and show results to the user the right way. Otherwise, opening images in the pw app by the agent could be another approach, but then the agent must have access to the user's computer, si it could be worse.
 
-> **✎ Notes** · `SPEC › Open questions`
-> _(your notes here — replace this line)_
-
+> [!NOTE]
+> **Review note** on _“Q1 Learning from the classics. The proposal is to study real screens (LucasArts, Sierra…”_
+>
+> Yes. Maybe we should have already done a massive image research for some of the existing pw tools (colors, ramps, styles...).

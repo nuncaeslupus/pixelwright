@@ -3,7 +3,7 @@
 **Date**: 2026-12-24
 **Ticket / PR**: none yet
 **Author**: nuncaeslupus, with Claude
-**Revision**: 3
+**Revision**: 4
 **Status**: draft
 **Revision log**:
 - r1: first draft
@@ -12,6 +12,9 @@
   coherence review comes before the owner sees a model; new decisions on styles, shared colours,
   shadows, camera and later work on the parts; the desktop app and the study of classic games
   are put as questions
+- r4: applied `pixelwright-spec-v3-2026-12-24-1332-notes.md`. Both questions closed (D-M8-16,
+  D-M8-17); a model may start from plan and section views; light never adds colours; the game is 2D
+  with the 3D scene underneath (D-M8-15)
 
 ---
 
@@ -46,6 +49,10 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
   passes, was fixed, or was waived by the owner (D-M8-9).
 - [ ] Each phase also runs alone: `pw scene maps`, `pixels`, `finish` and `export` each work from
   files on disk, and all existing `pw` commands behave as before (the current test suite passes).
+- [ ] Light adds no colours: every frame of the preview uses only the still's palette
+  (`new_colours = 0`).
+- [ ] An agent with a shell and no other tool can run every phase: each command prints the paths of
+  what it wrote, and `pw scene build` leaves one `review.html` that opens in any browser (D-M8-17).
 - [ ] `paid_calls = 0`: no phase calls a paid service.
 
 ## 2. Systems & Impact
@@ -122,7 +129,7 @@ waits until a scene needs it.
 | `core/quantize.py` | Dependent | Palette | Yes | Keeps rare colours, a known gap in palette discovery | Med |
 | `flow.py` | Dependent | Reduces a painting without 3D | No | Used as the first step of phase 4; behaviour unchanged | Low |
 | Blender | External tool | Phases 1 and 2 | No | Runs as a separate program, never imported by pixelwright | Low |
-| Desktop app (`pw open`) | UI | Shows assets, compares versions, collects notes for the agent | No | Nothing here depends on it; its future is question Q2 | Low |
+| Desktop app (`pw open`) | UI | Shows assets, compares versions, collects notes for the agent | No | Nothing here depends on it; it is frozen (D-M8-17) | Low |
 | `style.py` | Dependent | The style sent with each prompt | Yes | A style also carries the settings of the phases (D-M8-12) | Med |
 
 **Risk of inaction**: the approved look exists only as files on a shared folder. One careless
@@ -210,11 +217,18 @@ freezes the approved tavern as test data, so that every later step is measured a
   - *Still*: phase 5 relights with those same shadows, by the weight of each group.
   - *Engine*: phase 6 exports one mask per light group, shadows included. A group may have several
     masks, rendered with the lamp slightly moved, so that an engine can make a long shadow dance.
+  - *Colours*: light and shadow move a colour up or down its own ramp and never add one to the 256.
+    For that, the palette is chosen from the scene seen in all its lights, so that each ramp already
+    has its lit and shaded steps. The export lists the ramps, and an engine can do the same. A ramp
+    with too few steps is what made whole patches change colour at once in the first flicker tests.
 - **D-M8-8 Icons.** Props too small to survive a reduction (a beer mug) are drawn from a small
   set of shapes in their painted colours. The set starts with candle and mug.
 - **D-M8-9 A model is reviewed before anyone sees it.** The model starts from a brief: place, period,
   who lives or works there and how many, what is outside each opening, what gives light, and how
-  real the world is (`real`, `stylised` or `fantasy`). Then come two reviews, whose result is
+  real the world is (`real`, `stylised` or `fantasy`). The owner chooses where to begin: from the
+  brief, from their own drawings (top, front or section views), or from simple views that the agent
+  draws and the owner corrects before there is any 3D. A top view is cheap to redo and already shows
+  passages, doors and who can see what. Then come two reviews, whose result is
   saved with the scene:
   - *Measured by script* (`pw scene check3d`): parts thinner than two pixels, objects hidden behind
     others, free width of passages, doors with room to open, ceiling height, things that touch
@@ -251,12 +265,40 @@ freezes the approved tavern as test data, so that every later step is measured a
   phases read the camera from the maps instead, so a view from above works with the same rules.
   Characters then need drawings for that angle: the export states the camera's tilt, and
   drawing them is separate work.
+- **D-M8-15 The game stays 2D, with the 3D scene underneath.** Three ways were compared:
+
+  | Way | Gains | Cost |
+  |---|---|---|
+  | Flat 2D, as in 1992 | Simple | Occlusion, scale and light on characters are drawn by hand in every scene |
+  | 2D picture over a hidden 3D scene | The player sees our pixel art; the engine uses the 3D for occlusion, scale, walking and light | The export carries simple geometry and the camera |
+  | Real-time 3D turned into pixels | Free camera | Loses the painting and the pixel plan, which exist for one fixed view. Edges crawl when things move |
+
+  The second is chosen. It is a known technique: Pillars of Eternity renders depth, normals and
+  albedo with each 2D background so that 3D characters are hidden and lit correctly, and Elsinore
+  blends a lit and a shaded painting using the shadows of simple geometry. So the export adds the
+  camera and a simplified model (glTF) next to the maps. Characters may later be 3D models too,
+  posed in the scene and reduced to pixels with the same light. That could solve walking, scale and
+  views from above, and needs a test of its own, after the square.
+- **D-M8-16 Learn from the classics in two steps.** *Measuring* needs none of these phases, so it runs
+  now, beside the first tasks: a script reads a large set of real screens (LucasArts, Sierra, Gabriel
+  Knight, Broken Sword) and writes numbers per game: colours used, length and hue shift of the ramps,
+  contrast, patch size, joint darkness, lone pixels. Those numbers check the defaults of this
+  milestone and of the older `pw` tools (palette, ramps, checks), which were set with ten crops.
+  *Rebuilding* two or three screens in 3D and comparing comes after the square. The images are
+  commercial art and stay out of the repository; only numbers and lessons are written down.
+- **D-M8-17 The desktop app is frozen; results are files.** `pw open` gets no new features and nothing
+  here depends on it. Any agent, not only Claude, must be able to work with the command line and
+  show results to a person anywhere. So the common way to show work is a file: PNG and GIF, and one
+  self-contained `review.html` with the still at whole-number zoom, the maps, the plan and the
+  coherence review. An agent on the person's computer opens it, and a remote one sends it. A test
+  with one agent other than Claude, on the owner's computer, decides whether the app is removed.
 
 ### Out of scope
 
 - Final animation of light, shadows, smoke, water or characters (D-M8-11 prepares it).
 - A command that turns a text into a 3D model. An AI agent writes the model; pixelwright helps
   with the brief, the checklist, a small library of parts and a guide.
+- The game engine itself, and characters made from 3D models (D-M8-15).
 - Scenes wider than one screen. A long room looks wrong in a single flat view, and the classics
   bent the floor as if the camera turned. The 3D could render that bend, so nothing here may
   assume a flat view beyond the camera in the maps. It gets its own test later.
@@ -275,17 +317,4 @@ changes it.
 
 ### Open questions
 
-Each has a default, used if there is no note about it.
-
-- **Q1 Learning from the classics.** The proposal is to study real screens (LucasArts, Sierra,
-  Gabriel Knight, Broken Sword), rebuild some in 3D, run them through this flow and compare. Default:
-  it is the next milestone, right after the square, because it needs these phases working. It has two
-  parts: measure many screens (colours, length of ramps, contrast, size of colour patches, darkness of
-  joints), then rebuild two or three. The original images and the copies are commercial art: they
-  stay out of the repository, and only measurements and lessons are written down.
-- **Q2 The desktop app.** `pw open` opens a window that shows a project's images, compares versions,
-  marks areas to fix and accepts or rejects a fix. The owner has never opened it, and this scene
-  work went through an agent and pictures in a chat. Default: freeze it now, with no new features and
-  nothing in this milestone depending on it, and decide after the square between keeping it and
-  replacing it with review pages that the agent generates. Removing it is about 900 lines plus its
-  tests, and would be its own small change.
+None. Q1 became D-M8-16 and Q2 became D-M8-17.

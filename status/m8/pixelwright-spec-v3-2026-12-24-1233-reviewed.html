@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="arsenal-source-sha256" content="c890b9beeb64ff2a44a15e6ad4c5be2b6503de6847ae82ae8e81c493e83f7a79">
-<title>Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8) (annotatable)</title>
+<title>Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8) (reviewed)</title>
 <style>:root{
   --bg:#fbfaf7;--fg:#1d1c1a;--muted:#5f5c56;--line:#e3ded4;
   --card:#ffffff;--accent:#0f766e;--accent2:#9a4a0b;--chip:#e8efed;
@@ -225,7 +225,7 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <body>
 <div class="topbar">
   <div class="wrap">
-    <div class="brand">Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8)<small>annotatable reader · 2026-12-24</small></div>
+    <div class="brand">Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8)<small>reviewed copy · 2026-12-24</small></div>
     <span class="savestate ok" id="savestate">✓ Auto-saving</span>
     <button class="btn" id="btn-import">Import</button>
     <button class="btn primary" id="btn-export">Save / Export</button>
@@ -237,7 +237,7 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <div class="wrap">
   <div class="hero">
     <h1>Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8)</h1>
-    <p>Read at your own pace and leave a note on any point you want to discuss.</p>
+    <p>Reviewed copy: the notes returned on this revision, in place beside what they are about. Read-only.</p>
   </div>
   <details class="help">
     <summary>How to annotate (tap)</summary>
@@ -753,12 +753,12 @@ changes it.</p></div>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
-<script>var SPEC_SEED_NOTES={};var SPEC_SEED_PICTURES={};</script>
+<script>var SPEC_SEED_NOTES={"s-spec-decisions~d0xvi": "We could also start with a top and/or front or section views of a building. That depends on how the user wants to work.", "s-spec-decisions~d0xvi~q": "Judged by the agent, from a written checklist: a door leads somewhere and a window has …", "s-spec-decisions": "A question: should we work the game as a 3D world and convert it to 2D? It could help with characters movement and lighting... It's not too orthodox, but we are ttrying to get a nice, pixel-art game result and the means should not be a problem.\nAnother thing about lighting: I understand we should be able to use the same color ramp to light or shadow it, not adding new colors to the 256 from the scene just because of shadows and lights, right?", "s-spec-open-questions~1syumul": "Yes. Maybe we should have already done a massive image research for some of the existing pw tools (colors, ramps, styles...).", "s-spec-open-questions~1syumul~q": "Q1 Learning from the classics. The proposal is to study real screens (LucasArts, Sierra…", "s-spec-open-questions~12z6cn6": "Ok, let's freeze it by now. We should know if agents other than Claude can work correctly just with the CLI or raw tooling and show results to the user the right way. Otherwise, opening images in the pw app by the agent could be another approach, but then the agent must have access to the user's computer, si it could be worse.", "s-spec-open-questions~12z6cn6~q": "Q2 The desktop app. pw open opens a window that shows a project's images, compares vers…"};var SPEC_SEED_PICTURES={};</script>
 <script>(function(){
   var NS = 'scenes-guided-by-a-3d-model-m8-spec-v3:';
   // A reviewed copy (--bake) shows only the notes it was built with: nothing from
   // this browser's storage, nothing editable.
-  var BAKED = false;
+  var BAKED = true;
   // The comment control: a speech bubble, not a pencil, which read as "edit this text".
   var BUBBLE='<svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
   var tas = Array.prototype.slice.call(document.querySelectorAll('.note-ta'));
@@ -1233,7 +1233,7 @@ changes it.</p></div>
     // Which picture files belong to which note. Its own block, so a reader or
     // seeder from before pictures reads the notes and ignores it.
     if(files.length){lines.push('<!-- SPEC-NOTES-PICTURES');lines.push(JSON.stringify(picmap));lines.push('-->');}
-    lines.push(reviewNotesBlock({v:1,page:'pixelwright-spec-v3',built:'2026-12-24T12:09Z',source:'c890b9beeb64ff2a44a15e6ad4c5be2b6503de6847ae82ae8e81c493e83f7a79',items:items}));
+    lines.push(reviewNotesBlock({v:1,page:'pixelwright-spec-v3',built:'2026-12-24T12:33Z',source:'c890b9beeb64ff2a44a15e6ad4c5be2b6503de6847ae82ae8e81c493e83f7a79',items:items}));
     lines.push('<!-- SPEC-NOTES-DATA');
     lines.push(JSON.stringify(data));
     lines.push('-->');
@@ -1591,7 +1591,7 @@ changes it.</p></div>
   });
 })();
 </script>
-<script>var SPEC_SINCE={"label": "HEAD", "hashes": ["10rp4x6", "116lbhr", "12z62x9", "13kb0jx", "14h5qf7", "1697f9v", "16dqtsd", "18prhes", "19jht16", "1a3v9r7", "1aw9syp", "1beoey7", "1cvwtah", "1cxb7y4", "1exdww0", "1fph2e1", "1gnmlka", "1gvhqhl", "1lzbnu8", "1m624wp", "1mg7q7l", "1ojcvtp", "1otizfq", "1q1okym", "1qyhppc", "1qyrmj0", "1r2gm6y", "1rad01y", "1rbz4j4", "1rh5wke", "1so4hq2", "1t4wkg9", "1wbu145", "1wdwkhs", "1ygrje3", "2m57br", "3b5qxj", "3tar2e", "4i1tdk", "5nz0sb", "6hfvqh", "7f8ru7", "99gp8x", "b10ocp", "cz7def", "d2eqx5", "eu4onq", "ga97ik", "i182tr", "i2egt0", "jaz0gx", "m1rmf3", "mevpmp", "q8lw05", "snzuyk", "uczhhe", "v9kel0", "xvp3tn", "xwkh7", "yfc3fh", "zkaaqr"]};(function(){
+<script>var SPEC_SINCE=null;(function(){
   if(!SPEC_SINCE)return;var S={},n=0;SPEC_SINCE.hashes.forEach(function(x){S[x]=1;});
   function hash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0;}return (h>>>0).toString(36);}
   Array.prototype.forEach.call(document.querySelectorAll('article.sec'),function(art){
