@@ -45,6 +45,8 @@ def resolve(root: Path, guided: Mapping[str, Any]) -> dict[str, Any]:
             raise GuidedError(f"[guided] {key} must be a name, got {value!r}")
     default = _read(SHIPPED / DEFAULT)
     own = _read(folder_of(root, name)) if name != DEFAULT else {}
+    if own:
+        _known(own, default, folder_of(root, name) / STYLE)
     types = [style.get("types", {}) for style in (default, own)]
     if not any(kind in some for some in types):
         known = ", ".join(sorted({k for some in types for k in some}))
@@ -64,6 +66,12 @@ def resolve(root: Path, guided: Mapping[str, Any]) -> dict[str, Any]:
         if values:
             out[phase] = values
     finish = out.setdefault("finish", {})
+    mine = guided.get("finish", {})  # a style may speak of groups that this scene lacks
+    spare = set(finish.get("lights", {})) - set(mine.get("lights", {}))
+    if "hide" not in mine and isinstance(finish.get("hide"), list):
+        spare |= {str(group) for group in finish["hide"]}
+    if spare:
+        finish["optional"] = sorted(spare)
     if "shared" not in finish and (shared := _shared(root, name)):
         finish["shared"] = shared
     if "ramps" not in finish and (ramps := library(root, name)):
@@ -96,6 +104,21 @@ def _read(folder: Path) -> dict[str, Any]:
                 raise GuidedError(f"{path}: unknown {key!r} ({', '.join(PHASES)}, types)")
             _table(table, key, path)
     return raw
+
+
+def _known(own: Mapping[str, Any], default: Mapping[str, Any], path: Path) -> None:
+    """Say what is wrong with a style in its own file, and not in the scenes that use it."""
+    for table in (own, *own.get("types", {}).values()):
+        for phase in PHASES:
+            for key, value in table.get(phase, {}).items():
+                if phase == "finish" and key in ("lights", "hide"):
+                    good = isinstance(value, dict if key == "lights" else list)
+                elif key not in default[phase]:
+                    raise GuidedError(f"{path}: [{phase}] has no setting {key!r}")
+                else:
+                    good = isinstance(value, int | float) and not isinstance(value, bool)
+                if not good:
+                    raise GuidedError(f"{path}: [{phase}] {key} cannot be {value!r}")
 
 
 def _table(raw: Mapping[str, Any], key: str, path: Path) -> dict[str, Any]:
@@ -131,8 +154,13 @@ def _ramps(path: Path) -> dict[str, list[str]]:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise GuidedError(f"{path}: {exc}") from exc
-    if not isinstance(raw, dict) or not all(isinstance(v, list) for v in raw.values()):
+    if not isinstance(raw, dict):
         raise GuidedError(f"{path}: must hold a list of colours for each material")
+    for name, ramp in raw.items():
+        if not isinstance(ramp, list) or not all(
+            isinstance(c, str) and re.fullmatch("[0-9a-fA-F]{6}", c) for c in ramp
+        ):
+            raise GuidedError(f"{path}: {name}: must be a list of colours like 7a4c2b")
     return raw
 
 

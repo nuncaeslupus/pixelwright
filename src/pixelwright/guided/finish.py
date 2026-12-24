@@ -55,6 +55,7 @@ class FinishSettings:
     hide: tuple[str, ...] = ()  # groups of icons to paint out
     shared: tuple[str, ...] = ()  # rrggbb: first in the palette of every scene of the style
     ramps: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # by material, dark to light
+    optional: tuple[str, ...] = ()  # groups that a style speaks of: this scene may lack them
 
 
 @dataclass
@@ -69,15 +70,21 @@ class Finish:
 def settings_from(raw: Mapping[str, object], groups: set[str]) -> FinishSettings:
     """`[guided.finish]` over the defaults; `groups` are the light groups of the scene."""
     values: dict[str, object] = {}
-    others = {"lights", "hide", "colours", "shared", "ramps"}
+    others = {"lights", "hide", "colours", "shared", "ramps", "optional"}
     plain = {f.name for f in fields(FinishSettings)} - others
+    may_lack = raw.get("optional", ())
+    may_lack = set(may_lack) if isinstance(may_lack, list | tuple) else set()
     for key, value in raw.items():
         where = f"[guided.finish] {key}"
         if key == "lights":
             if not isinstance(value, Mapping):
                 raise GuidedError(f"{where} must be a table of light groups")
-            values[key] = {name: _light(name, table, groups) for name, table in value.items()}
-        elif key == "hide":
+            values[key] = {
+                name: _light(name, table, groups)
+                for name, table in value.items()
+                if name in groups or name not in may_lack
+            }
+        elif key in ("hide", "optional"):
             if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
                 raise GuidedError(f"{where} must be a list of groups")
             values[key] = tuple(value)
@@ -147,11 +154,11 @@ def finish_light(
 ) -> Floats:
     """The picture with its icons and in its light, in as many colours as that takes."""
     groups = {t.group for t in maps.things.values() if t.icon}
-    if unknown := set(settings.hide) - groups:
+    if unknown := set(settings.hide) - groups - set(settings.optional):
         raise GuidedError(f"[guided.finish] hide: no icon in group {', '.join(sorted(unknown))}")
     raster = Raster.build(maps, painting)
     out = picture.astype(float).copy()
-    draw_icons(raster, out, list(settings.hide))
+    draw_icons(raster, out, [name for name in settings.hide if name in groups])
     return Relight(raster, settings).on(out)
 
 
@@ -249,12 +256,12 @@ def in_colours(picture: Floats, settings: FinishSettings) -> IndexedImage:
     rgb = np.clip(picture.round(), 0, 255).astype(np.uint8)
     opaque = np.full(rgb.shape[:2], 255, np.uint8)
     shared = list(dict.fromkeys(settings.shared))
-    found = discover_palette(
-        RGBImage(np.dstack([rgb, opaque])), settings.colours - len(shared), method="rare"
-    )
-    own = found.rgb_array().astype(np.uint8)
+    pixels = RGBImage(np.dstack([rgb, opaque]))
+    own = _found(pixels, settings.colours - len(shared), np.array([_rgb(c) for c in shared]))
+    taken = np.zeros(len(own), bool)
     for ramp in settings.ramps.values():
-        own = _with_ramp(own, np.array([_rgb(c) for c in ramp], np.uint8).reshape(-1, 3))
+        steps = np.array([_rgb(c) for c in ramp], np.uint8).reshape(-1, 3)
+        own, taken = _with_ramp(own, taken, steps)
     every = dict.fromkeys([*map(_rgb, shared), *map(tuple, own.tolist())])
     palette = Palette([Color(*c) for c in every])
     lab = srgb8_to_cielab(rgb)
@@ -262,21 +269,46 @@ def in_colours(picture: Floats, settings: FinishSettings) -> IndexedImage:
     return IndexedImage(away.argmin(-1).astype(np.uint16), palette)
 
 
-def _with_ramp(own: npt.NDArray[np.uint8], ramp: npt.NDArray[np.uint8]) -> npt.NDArray[np.uint8]:
-    """Take a ramp whose steps are nearly all here already, each in place of its nearest."""
-    if not len(ramp):
-        return own
+def _found(picture: RGBImage, free: int, shared: npt.NDArray[Any]) -> npt.NDArray[np.uint8]:
+    """`free` colours of the picture that are not among the shared ones."""
+    out, ask = np.zeros((0, 3), np.uint8), free
+    for _ in range(5):  # a colour that is shared already leaves its place to another
+        got = discover_palette(picture, ask, method="rare").rgb_array().astype(np.uint8)
+        new = got
+        if len(shared):
+            new = got[(got[:, None].astype(int) != shared[None]).any(-1).all(-1)]
+        if len(new) > free:
+            break
+        out = new if len(new) >= len(out) else out
+        if len(out) == free or len(got) < ask or ask == 256:
+            break
+        ask = min(256, ask + free - len(new))
+    return out
+
+
+def _with_ramp(
+    own: npt.NDArray[np.uint8], taken: Mask, ramp: npt.NDArray[np.uint8]
+) -> tuple[npt.NDArray[np.uint8], Mask]:
+    """Take a ramp whose steps are nearly all here already, each in place of its nearest.
+
+    A colour of the scene stands for one step of one ramp: the next ones do not move it.
+    """
+    if not len(ramp) or taken.all():
+        return own, taken
     lab, wanted = srgb8_to_cielab(own), srgb8_to_cielab(ramp)
     away = np.sqrt(((lab[:, None] - wanted[None]) ** 2).sum(-1))
     if (away.min(0) <= ALIKE).mean() < MOST:
-        return own
-    out = own.copy()
-    for step in range(len(ramp)):
+        return own, taken
+    away[taken] = np.inf
+    # a step that an earlier ramp has already, to the last digit, needs no other colour
+    there = (own[:, None] == ramp[None]).all(-1).any(0)
+    out, used = own.copy(), taken.copy()
+    for step in np.flatnonzero(~there):
         nearest = int(away[:, step].argmin())
         if away[nearest, step] <= ALIKE:
-            out[nearest] = ramp[step]
-            away[nearest] = np.inf  # one colour of the scene stands for one step
-    return out
+            out[nearest], used[nearest] = ramp[step], True
+            away[nearest] = np.inf
+    return out, used | (out[:, None] == ramp[None]).all(-1).any(1)
 
 
 def _rgb(colour: str) -> tuple[int, int, int]:

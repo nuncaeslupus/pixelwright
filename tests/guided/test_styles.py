@@ -74,6 +74,8 @@ def test_lights_of_a_style_and_of_a_scene_are_joined(tmp_path: Path) -> None:
     [
         ("[pixel]\ndusk = 1\n", {}, "unknown 'pixel'"),
         ("pixels = 3\n", {}, "must be a table"),
+        ("[pixels]\ndusky = 1\n", {}, "style.toml: .pixels. has no setting 'dusky'"),
+        ("[types.cave.finish]\nfloor = 'low'\n", {}, "style.toml: .finish. floor cannot be"),
         ("[types.cave.finnish]\n", {}, "unknown 'finnish'"),
         ("[pixels\n", {}, "style.toml"),
         ("", {"type": "cave"}, "'cave' is not known: exterior, interior"),
@@ -129,6 +131,31 @@ def test_shared_colours_come_first_in_every_scene(tmp_path: Path) -> None:
     image = finish.in_colours(picture(), finish.settings_from(raw["finish"], GROUPS))
     assert [c.hex for c in image.palette.colors[:2]] == ["ff00ff", "00ff00"]
     assert len(image.palette.colors) <= 16
+
+
+def test_shared_colours_that_the_scene_finds_too_leave_room_for_others() -> None:
+    plain = finish.in_colours(picture(), FinishSettings(colours=24)).palette
+    shared = tuple(c.hex for c in plain.colors[:12])
+    again = finish.in_colours(picture(), FinishSettings(colours=24, shared=shared)).palette
+    assert len({c.hex for c in again.colors}) == len(again.colors) >= 23
+
+
+def test_two_ramps_do_not_take_the_same_colour() -> None:
+    mine = finish.in_colours(picture(), FinishSettings(colours=8)).palette.rgb_array().astype(int)
+    one, two = (tuple("{:02x}{:02x}{:02x}".format(*(c + more)) for c in mine) for more in (1, 2))
+    ramps = {"oak": one, "elm": two}
+    both = finish.in_colours(picture(), FinishSettings(colours=8, ramps=ramps))
+    assert {c.hex for c in both.palette.colors} == set(one)
+
+
+def test_style_may_speak_of_groups_that_a_scene_lacks(tmp_path: Path) -> None:
+    own(tmp_path, '[finish]\nhide = ["mug.4"]\n[finish.lights]\nneon = { weight = 2.0 }\n')
+    raw = styles.resolve(tmp_path, {"style": "mine"})["finish"]
+    lit = finish.settings_from(raw, GROUPS)
+    assert dict(lit.lights) == {} and "mug.4" in lit.optional
+    scene = {"style": "mine", "finish": {"lights": {"neon": {"tint": 1.0}}}}
+    with pytest.raises(GuidedError, match="no such light"):
+        finish.settings_from(styles.resolve(tmp_path, scene)["finish"], GROUPS)
 
 
 def test_more_shared_colours_than_colours_is_refused() -> None:
@@ -208,12 +235,16 @@ def test_style_change_runs_its_phases_and_the_scene_teaches_its_ramps(
     own(tmp_path, "")
     assert scene("build", "shed")["data"]["ran"] == ["pixels", "finish", "export"]
     assert scene("build", "shed")["data"]["ran"] == []
-    own(tmp_path, "[finish]\nfloor = 0.5\n")
+    own(tmp_path, '[finish]\nfloor = 0.5\nhide = ["mug.4"]\n[finish.lights.neon]\nweight = 2\n')
     assert scene("build", "shed")["data"]["ran"] == ["finish", "export"]
     learnt = scene("learn", "shed")
     assert Path(learnt["outputs"][0]) == tmp_path / "styles/mine/ramps.json"
     kept = json.loads((tmp_path / "styles/mine/ramps.json").read_text(encoding="utf-8"))
     assert sorted(kept) == learnt["data"]["materials"] != []
+    assert learnt["warnings"] == []
+    (tmp_path / "scenes/barn.toml").write_text(path.read_text("utf-8"), encoding="utf-8")
+    scene("build", "shed")
+    assert "barn: of the same style" in scene("learn", "shed")["warnings"][0]
 
 
 def test_commands_start_a_style_and_say_a_wrong_one(

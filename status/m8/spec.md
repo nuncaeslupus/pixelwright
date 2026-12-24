@@ -452,8 +452,11 @@ pixelwright, and is an interior.
 - `shared.gpl`: the colours that every scene of the style has, first in its palette and in this order. The default
   has none, because they come from the first scenes of a game.
 - `ramps.json`: colours by material, dark to light, over those of the default, which are the tavern's. A scene
-  takes a ramp when at least 60 % of its steps are within 3 CIELAB units of a colour it already has.
+  takes a ramp when at least 60 % of its steps are within 3 CIELAB units of a colour it already has. `pw scene
+  learn` changes the style, so the next build makes the finish of all its scenes again, and one approved
+  before may move a little; it says which. A colour of a scene stands for one step of one ramp only.
 
+A style may speak of light groups and icons that a scene does not have; the scene itself may not.
 Values apply in this order, and tables are joined key by key: default, type, own style, its type, scene. Changing a
 style makes `pw scene build` run the phases it touches. Icons are still drawn by code and a style cannot add any.
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+import tomllib
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
@@ -203,6 +204,19 @@ def _check3d(scene: sc.Scene) -> Outcome:
                    text=f"{folder.name}: {len(waiting)} open items: {path}")  # fmt: skip
 
 
+def _of_style(folder: Path, style: str) -> list[str]:
+    """The scenes that say they are of a style."""
+    out = []
+    for path in sorted(folder.glob("*.toml")):
+        try:
+            raw = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(raw.get("guided"), dict) and raw["guided"].get("style") == style:
+            out.append(path.stem)
+    return out
+
+
 def _learn(scene: sc.Scene, root: Path) -> Outcome:
     """The owner likes a finished scene: its colours by material go to the style's library."""
 
@@ -214,8 +228,12 @@ def _learn(scene: sc.Scene, root: Path) -> Outcome:
         still, _ = ge.load_finish(folder / "finish", maps.scene_size, light)
         owner = ge.load_plan(folder / "plan", maps.scene_size)["owner"].astype(int)
         found = gf.ramps_by_material(gf.indexed(still), owner, maps)
-        path = styles.learn(root, (scene.guided or {}).get("style", styles.DEFAULT), found)
-        return Outcome(outputs=[str(path)], data={"materials": sorted(found)},
+        name = (scene.guided or {}).get("style", styles.DEFAULT)
+        path = styles.learn(root, name, found)
+        others = [n for n in _of_style(scene.path.parent, name) if n != scene.name]
+        warnings = [f"{', '.join(others)}: of the same style, so the next build makes the finish "
+                    "again and its colours may move a little"] if others else []  # fmt: skip
+        return Outcome(outputs=[str(path)], data={"materials": sorted(found)}, warnings=warnings,
                        text=f"{folder.name}: {len(found)} materials: {path}")  # fmt: skip
 
     return _guided(scene, work, "finish")
