@@ -39,6 +39,7 @@ brightness = 0.0  # lightness (0-100) more or less in the finished picture
 contrast = 0.0  # 0.1 is 10 % more
 saturation = 1.0
 warmth = 0.0  # above 0 warmer, below 0 cooler
+haze = 0.0  # 0-1: damp air over what is far
 colours = 256
 
 [preview]

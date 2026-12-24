@@ -132,7 +132,7 @@ def test_hidden_mug_is_painted_out(inputs: tuple[Maps, Image.Image, Any, Any]) -
         ({"dark": 0.5}, "below bright"),
         ({"hide": "mug.4"}, "list of groups"),
         ({"lights": {"sun": {"weight": 1}}}, "no such light"),
-        ({"lights": {"fire": {"power": 1}}}, "takes weight and tint"),
+        ({"lights": {"fire": {"power": 1}}}, "takes weight, tint and mist"),
         ({"lights": {"fire": {"weight": -1}}}, "0 or more"),
     ],
 )
