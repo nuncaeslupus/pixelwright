@@ -1,0 +1,399 @@
+# Scenes guided by a 3D model — Specification
+
+> Readable copy of the specification: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-spec-v4-2026-12-24-1434-reader.html`](pixelwright-spec-v4-2026-12-24-1434-reader.html).
+
+## Preamble & scope
+
+**Date**: 2026-12-24
+**Ticket / PR**: none yet
+**Author**: nuncaeslupus, with Claude
+**Revision**: 4
+**Status**: approved (2026-12-24, revision 4)
+**Revision log**:
+- r1: first draft
+- r2: the owner decided that the tavern is a test, not part of the game; D-M8-10 changed, two questions closed
+- r3: applied `pixelwright-spec-v2-2026-12-24-1307-notes.md`. Maps and pixel plan told apart; a
+  coherence review comes before the owner sees a model; new decisions on styles, shared colours,
+  shadows, camera and later work on the parts; the desktop app and the study of classic games
+  are put as questions
+- r4: applied `pixelwright-spec-v3-2026-12-24-1332-notes.md`. Both questions closed (D-M8-16,
+  D-M8-17); a model may start from plan and section views; light never adds colours; the game is 2D
+  with the 3D scene underneath (D-M8-15); D-M8-18 marks where the engine starts. Approved the same day; sections 5 and 6 added with the plan
+
+## §1 Problem statement
+
+Reducing a painting to 320x180 loses what makes pixel art readable: a table leg becomes
+two or three uneven pixels, a railing steps irregularly, small props turn into blobs. The
+reducer cannot fix this, because it does not know what each pixel is. A prototype found a way
+that works. The scene is first built as a simple 3D model, an image model paints over its
+render, and the 3D then tells the reducer which object, distance, direction and light every
+pixel has. The owner approved the look on one tavern and asked for it to become a part of
+pixelwright, with phases that can each be adjusted.
+
+Today that prototype is about 1,300 lines of loose scripts outside the repository. They have
+no tests, no versions beyond hand-made copies, paths fixed to one machine, and rules that name
+objects of that one tavern ("settle", "stool"). It cannot be trusted on a second scene.
+
+**Success criteria (measurable)**
+
+- [ ] The approved tavern is reproduced: against the approved still, `mean_delta_e <= 1.0` and
+  `pixels_with_delta_e_over_5 <= 1 %`.
+- [ ] `colours <= 256`, and `pw check` flags 0 issues on that still.
+- [ ] One command builds a scene from its maps and painting in `<= 60 s` on 4 CPU cores,
+  with no GPU.
+- [ ] Changing only the light settings rebuilds in `<= 15 s`, and the output of the earlier
+  phases stays byte-identical.
+- [ ] `grep` finds 0 names of scene objects in `src/`: rules use roles (section 4), never
+  the name of a piece of furniture. The names of the icons (D-M8-8) do not count.
+- [ ] A second, different scene (an exterior) is built by editing its settings only,
+  `code_changes = 0`. The owner judges the result side by side with the tavern.
+- [ ] Every model shown to the owner has a coherence review with `open_items = 0`: each item
+  passes, was fixed, or was waived by the owner (D-M8-9).
+- [ ] Each phase also runs alone: `pw scene maps`, `pixels`, `finish` and `export` each work from
+  files on disk, and all existing `pw` commands behave as before (the current test suite passes).
+- [ ] Light adds no colours: every frame of the preview uses only the still's palette
+  (`new_colours = 0`).
+- [ ] An agent with a shell and no other tool can run every phase: each command prints the paths of
+  what it wrote, and `pw scene build` leaves one `review.html` that opens in any browser (D-M8-17).
+- [ ] `paid_calls = 0`: no phase calls a paid service by itself. Painting through `pw generate` is the owner's choice.
+
+## §2 Systems & Impact
+
+### The phases
+
+![diagram](pixelwright-spec-v4-2026-12-24-1434-img/01-the-phases-diagram.svg)
+
+
+| Phase | What it does | What can be adjusted | Who does it |
+|---|---|---|---|
+| 1 Scene model | A short brief, geometry at real sizes, camera, lamps, and a coherence review | Everything: it is the scene | An AI agent writes and reviews it, the owner judges it |
+| 2 Maps | Renders object numbers, distance, direction, and each kind of light alone | Which lights are grouped | Script |
+| 3 Painting | Colour and texture over the plain render | The prompt | Image model, run by the owner or by `pw generate` |
+| 4 Pixel plan | One owner per pixel, straight thin parts, stones with volume, even contrast | Contrast, joints, outlines, importance of an object | Script |
+| 5 Finish | Small props as icons, relighting, 256 colours | Weight of each light, darkness, tint | Script |
+| 6 Export | Background, flames, light masks, and the maps and plan at 320x180; a GIF as preview | Flicker | Script |
+
+### Maps and pixel plan are two things
+
+**Maps** come from the 3D alone, before any painting exists. They are large (1920x1080) and say
+what is at each point: object, material, distance, direction, light. They are data; each can be
+shown as an image, as in the first five panels of the tavern sheet.
+
+**The pixel plan** is the decision for each of the 320x180 final pixels, taken from the maps:
+
+| It says | Example |
+|---|---|
+| Which one object owns the pixel | "stool 2, left leg", never half leg and half floor |
+| Which part of it this pixel is | lit edge, shaded edge, joint, outline, inside |
+| Whether it belongs to a straight stroke | a rail, always two pixels wide with even steps |
+| How much definition it deserves | from importance and distance |
+
+It is a table of numbers with one row per pixel, saved next to a picture of itself so that a
+person can check it. The painting then fills it with colour. Correcting the plan by hand is
+possible: it is where a wrong pixel is easiest to explain.
+
+**Maps worth adding** to the five the tavern used:
+
+- `contact`: where things touch or corners close. Dirt, soot and soft shadow gather there.
+- `grain`: the direction in which wood or cloth runs, so texture follows the part.
+- `floor`: where a character can stand, and how tall they are there.
+- `shadow`: the shadow cast by each light group on its own (D-M8-7).
+
+`contact` and `floor` are cheap and useful at once, so they enter the first version. `grain`
+waits until a scene needs it.
+
+### Affected systems
+
+| System | Type | Role | Needs changes? | Impact | Severity |
+|--------|------|------|----------------|--------|----------|
+| `scene.py`, `scenes/<name>.toml` | Primary | Holds the settings of a scene | Yes | New optional `[guided]` tables; scenes without them behave as today | Med |
+| New `src/pixelwright/guided/` | Primary | Phases 2 to 5 | Yes | New code, ported from the prototype | High |
+| `pw scene` commands and the MCP registry | Primary | How a person or an agent runs it | Yes | New subcommands, same result envelope | Med |
+| `scene_layers.py` | Dependent | Exports flames, light masks and manifest | Yes | Accepts masks from the 3D instead of guessing them from a point and a width | Med |
+| `core/quantize.py` | Dependent | Palette | Yes | Keeps rare colours, a known gap in palette discovery | Med |
+| `flow.py` | Dependent | Reduces a painting without 3D | No | Used as the first step of phase 4; behaviour unchanged | Low |
+| Blender | External tool | Phases 1 and 2 | No | Runs as a separate program, never imported by pixelwright | Low |
+| Desktop app (`pw open`) | UI | Shows assets, compares versions, collects notes for the agent | No | Nothing here depends on it; it is frozen (D-M8-17) | Low |
+| `style.py` | Dependent | The style sent with each prompt | Yes | A style also carries the settings of the phases (D-M8-12) | Med |
+
+**Risk of inaction**: the approved look exists only as files on a shared folder. One careless
+edit loses it, and every new scene would copy and patch the scripts again.
+
+## §3 Options
+
+### Option A: Commit the scripts as an example (Conservative)
+
+- **Description**: copy the prototype into `examples/`, with a page that explains how to run it.
+- **Scope**: new files only.
+- **Effort**: Small
+- **Tradeoffs**: safe in a day, and versioned. The tavern's names and paths stay in the rules,
+  there are no tests, and a second scene means editing code.
+- **Compatibility**: full.
+
+### Option B: A guided route inside pixelwright (Recommended)
+
+- **Description**: phases 2 to 6 become part of `pw scene`. Settings live in the scene file,
+  each phase keeps its output, and the rules work on roles that the scene model assigns.
+- **Scope**: new `guided/` package, `scene.py`, `scene_layers.py`, `quantize.py`, commands,
+  one guide, tests.
+- **Effort**: Large
+- **Tradeoffs**: reuses the project folder, palettes, checks and engine export that exist. The
+  port must be proven not to change the approved look, and needs `scipy`.
+- **Compatibility**: additive. Existing scenes, assets and commands do not change.
+
+### Option C: A separate tool that uses pixelwright
+
+- **Description**: a new repository for the 3D route; pixelwright stays a converter.
+- **Scope**: new repository, packaging, continuous integration.
+- **Effort**: Large
+- **Tradeoffs**: pixelwright stays small. Two tools would share the palette, checks, scene file
+  and export, and every change would need two releases. It also contradicts the earlier decision
+  that pixelwright holds the whole route from image to game.
+- **Compatibility**: full.
+
+### Comparison
+
+| | Option A | Option B | Option C |
+|---|---|---|---|
+| Effort | Small | Large | Large |
+| Risk | Low now, high at the second scene | Medium, bounded by the comparison with the approved still | Medium |
+| Completeness | Low | High | High |
+| Compatibility | Full | Additive | Full |
+| Maintenance | Grows with each scene | One place | Two places |
+
+## §4 Recommendation
+
+**Recommended option**: Option B. It is the only one where a second scene needs settings and
+not code, and most of what it needs around it already exists.
+
+**Immediate next action**: after approval, `design` writes the task plan. Its first task
+freezes the approved tavern as test data, so that every later step is measured against it.
+
+### Decisions
+
+- **D-M8-1 The maps are a contract.** Phase 2 writes a `maps/` folder: one compressed array file
+  (object number, distance, direction, contact, floor, one layer per light group) and one
+  `objects.json`, which also holds the camera. Any 3D program that writes them will do. Blender is
+  the first, and pixelwright never imports it.
+- **D-M8-2 Roles, not names.** The scene model gives each object a role, a material and a group.
+  Rules only read these. First set of roles: `plain`, `thin` (rails, legs, ropes), `stone`,
+  `board`, `prop`, `flame`, `candle`, `glass`, `icon`. An unknown role behaves as `plain`.
+- **D-M8-3 Importance is about drawing.** From 0 to 1, it decides how much definition an object
+  gets. It adds no glow and no highlight. A game that wants the player to hunt for things leaves it
+  at 0, and the object is drawn like the scenery. The value is also exported, and the engine is
+  free to use it or not.
+- **D-M8-4 Settings per phase, in the scene file.** Tables `[guided.pixels]`, `[guided.finish]`,
+  `[guided.light]` and `[guided.preview]`. A scene file only lists what it changes from its style.
+- **D-M8-5 One flow, or one tool.** `pw scene build <name>` runs the whole flow, and only what
+  changed; `--from <phase>` forces a restart point. Each phase is also a command of its own that
+  reads files and writes files, so a person can enter with their own maps or painting, stop after
+  any phase, or never use the flow. Converting an image without 3D stays as it is today. Another
+  flow can be added later out of the same commands.
+- **D-M8-6 Few settings in the open.** The prototype has about 35 numbers for phase 4. The scene
+  file documents the ones that were really used to steer the look (contrast, joint darkness,
+  outline, prop definition); the rest stay as named constants.
+- **D-M8-7 Light and shadow.** Each light group is rendered alone with the shadows it casts. That
+  gives three rules:
+  - *Painting*: the prompt lists the lights in order of strength and says where their main shadows
+    fall. The image model may also receive the render lit that way instead of the plain one, so
+    that its shadows land where the 3D puts them. This is untested; the first task that touches
+    the painting compares both on the tavern.
+  - *Still*: phase 5 relights with those same shadows, by the weight of each group.
+  - *Engine*: phase 6 exports one mask per light group, shadows included. A group may have several
+    masks, rendered with the lamp slightly moved, so that an engine can make a long shadow dance.
+  - *Colours*: light and shadow move a colour up or down its own ramp and never add one to the 256.
+    For that, the palette is chosen from the scene seen in all its lights, so that each ramp already
+    has its lit and shaded steps. The export lists the ramps, and an engine can do the same. A ramp
+    with too few steps is what made whole patches change colour at once in the first flicker tests.
+- **D-M8-8 Icons.** Props too small to survive a reduction (a beer mug) are drawn from a small
+  set of shapes in their painted colours. The set starts with candle and mug.
+- **D-M8-9 A model is reviewed before anyone sees it.** The model starts from a brief: place, period,
+  who lives or works there and how many, what is outside each opening, what gives light, and how
+  real the world is (`real`, `stylised` or `fantasy`). The owner chooses where to begin: from the
+  brief, from their own drawings (top, front or section views), or from simple views that the agent
+  draws and the owner corrects before there is any 3D. A top view is cheap to redo and already shows
+  passages, doors and who can see what. Then come two reviews, whose result is
+  saved with the scene:
+  - *Measured by script* (`pw scene check3d`): parts thinner than two pixels, objects hidden behind
+    others, free width of passages, doors with room to open, ceiling height, things that touch
+    nothing, things too perfectly aligned.
+  - *Judged by the agent*, from a written checklist: a door leads somewhere and a window has
+    outside behind it; structure carries its load; a fire has a chimney, a lamp has its power and a
+    switch; every object and material exists in that period; a person could have put it there;
+    lights stand where they help; the furniture fits the number of people; what matters is not
+    covered, and the camera height suits the scene.
+
+  A script and the owner's wishes come first: an item can be waived with one sentence, and a
+  fantasy world relaxes the list without dropping it. Doubtful facts are looked up, and the owner
+  can give their own research. The checklist grows with each correction from the owner.
+- **D-M8-10 Test scenes teach.** The tavern is a test, not game content. Its model, painting, maps
+  (about 5 MB) and lessons go into this repository, and so will the next ones. Every lesson is
+  filed as valid for every scene, for a type of scene (interior, city, jungle, desert), or for one
+  style.
+- **D-M8-11 Nothing is thrown away.** Animation and other work on the finished scene come later, in
+  pixelwright or in the game engine. So the export keeps the maps and the plan at 320x180: with
+  them an engine can hide a character behind the table, scale them with distance, tint them near
+  the fire, or find the object under the cursor.
+- **D-M8-12 Styles.** A style is a named file with the settings of the phases, the prompt text, the
+  shared colours, the icons and its lessons in plain words. pixelwright ships a `default` one, which
+  is the approved tavern look; a person makes their own by copying and changing it. Values apply in
+  order: default, type of scene, the person's style, the scene. Common to every scene of a style, and
+  so kept there: darkest tone, contrast range, outline and joint strength, how strong shadows are,
+  camera height and character size, and the shared colours.
+- **D-M8-13 Colours: 256 per scene, some of them shared.** A fixed band of 32 to 48 colours is the
+  same in the whole game (main character, interface, common props). The rest belongs to the scene.
+  The style also keeps a library of ramps by material (oak, grey stone, plaster, skin). A new scene
+  takes a ramp from it when that ramp is close to the painted colours, and otherwise adds its own.
+  The library starts with the approved tavern and grows with each approved scene.
+- **D-M8-14 Any camera.** The prototype assumes level eyes at 1.6 m, looking straight ahead. The
+  phases read the camera from the maps instead, so a view from above works with the same rules.
+  Characters then need drawings for that angle: the export states the camera's tilt, and
+  drawing them is separate work.
+- **D-M8-15 The game stays 2D, with the 3D scene underneath.** Three ways were compared:
+
+  | Way | Gains | Cost |
+  |---|---|---|
+  | Flat 2D, as in 1992 | Simple | Occlusion, scale and light on characters are drawn by hand in every scene |
+  | 2D picture over a hidden 3D scene | The player sees our pixel art; the engine uses the 3D for occlusion, scale, walking and light | The export carries simple geometry and the camera |
+  | Real-time 3D turned into pixels | Free camera | Loses the painting and the pixel plan, which exist for one fixed view. Edges crawl when things move |
+
+  The second is chosen. It is a known technique: Pillars of Eternity renders depth, normals and
+  albedo with each 2D background so that 3D characters are hidden and lit correctly, and Elsinore
+  blends a lit and a shaded painting using the shadows of simple geometry. So the export adds the
+  camera and a simplified model (glTF) next to the maps. Characters may later be 3D models too,
+  posed in the scene and reduced to pixels with the same light. That could solve walking, scale and
+  views from above, and needs a test of its own, after the square.
+- **D-M8-16 Learn from the classics in two steps.** *Measuring* needs none of these phases, so it runs
+  now, beside the first tasks: a script reads a large set of real screens (LucasArts, Sierra, Gabriel
+  Knight, Broken Sword) and writes numbers per game: colours used, length and hue shift of the ramps,
+  contrast, patch size, joint darkness, lone pixels. Those numbers check the defaults of this
+  milestone and of the older `pw` tools (palette, ramps, checks), which were set with ten crops.
+  *Rebuilding* two or three screens in 3D and comparing comes after the square. The images are
+  commercial art and stay out of the repository; only numbers and lessons are written down.
+- **D-M8-17 The desktop app is frozen; results are files.** `pw open` gets no new features and nothing
+  here depends on it. Any agent, not only Claude, must be able to work with the command line and
+  show results to a person anywhere. So the common way to show work is a file: PNG and GIF, and one
+  self-contained `review.html` with the still at whole-number zoom, the maps, the plan and the
+  coherence review. An agent on the person's computer opens it, and a remote one sends it. A test
+  with one agent other than Claude, on the owner's computer, decides whether the app is removed.
+
+- **D-M8-18 pixelwright prepares, the engine runs.** The test is one question: does it change while
+  someone plays? If it does (where a character stands, the light that reaches them, their shadow,
+  flicker), it belongs to the game engine. If it can be ready beforehand (picture, maps, hidden
+  geometry, lights, ramps), it belongs here and travels in the export. An engine plugin that reads the
+  export would be a project of its own. A small test in a real engine proves that the export is
+  complete (plan, T93).
+
+### Out of scope
+
+- Final animation of light, shadows, smoke, water or characters (D-M8-11 prepares it).
+- A command that turns a text into a 3D model. An AI agent writes the model; pixelwright helps
+  with the brief, the checklist, a small library of parts and a guide.
+- The game engine itself, and characters made from 3D models (D-M8-15).
+- Scenes wider than one screen. A long room looks wrong in a single flat view, and the classics
+  bent the floor as if the camera turned. The 3D could render that bend, so nothing here may
+  assume a flat view beyond the camera in the maps. It gets its own test later.
+
+### Order of the test scenes
+
+1. The tavern, which must come out the same.
+2. A village square at dusk: open sky, foliage, no walls.
+3. The same square by day and by night: one model, new light. It shows how much a painting can be
+   relit and when it must be painted again.
+4. A library seen from above, with books close to the camera.
+5. Underwater, or a jungle: few straight lines.
+
+This milestone needs 1 and 2. The others are the next steps, in this order unless the owner
+changes it.
+
+### Open questions
+
+None. Q1 became D-M8-16 and Q2 became D-M8-17.
+
+## §5 Contracts
+
+### Files of a scene
+
+```text
+scenes/<name>.toml           what changes from the style (D-M8-4), and the paths below
+scenes/<name>/brief.md       place, period, people, openings, light, how real (D-M8-9)
+scenes/<name>/model.py       the 3D model, run by Blender, never by pixelwright itself
+scenes/<name>/review.json    coherence review: one entry per item
+scenes/<name>/maps/          phase 2: maps.npz and objects.json
+scenes/<name>/painting.png   phase 3
+scenes/<name>/plan/          phase 4: plan.npz, plan.png
+scenes/<name>/finish/        phase 5: still.png, palette.gpl, ramps.json
+scenes/<name>/export/        phase 6, see below
+```
+
+### maps/
+
+`maps.npz`. Each array is a whole multiple of the scene's size: 4 or more, or 2 or more for light, which
+is smooth. `contact` and `floor` are optional; a phase that needs one says so when it is missing.
+
+| Array | Type | Meaning |
+|---|---|---|
+| `object` | uint16 | Object number, 0 for none |
+| `distance` | float32 | Metres along the view axis |
+| `normal` | int8 x 3 | Direction of the surface, -127 to 127 |
+| `contact` | uint8 | 0 open, 255 in a closed corner |
+| `floor` | uint8 | 1 where a character can stand |
+| `light_<group>` | float16 x 3 | Light of one group alone on white surfaces, shadows included |
+
+```json
+{"version": 1, "size": [1920, 1080], "scene_size": [320, 180],
+ "camera": {"eye": [0, 0, 1.6], "tilt": 0, "focal_px": 230, "horizon": 80},
+ "lights": [{"group": "moon", "kind": "sun", "position": [-5, 8.3, 2], "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff"}],
+ "objects": [{"id": 12, "name": "bench leg", "role": "thin", "material": "oak",
+              "group": "bench", "importance": 0.2,
+              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]], "width": [0.09, 0.09]}]}
+```
+
+A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
+names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. Files from a painting or a download are read as
+data: no pickled arrays, and paths stay inside the project.
+
+### Commands
+
+| Command | Reads | Writes |
+|---|---|---|
+| `pw scene check3d <name>` | maps, `objects.json` (boxes in metres), brief, `review.json` | measured items in `review.json` |
+| `pw scene maps <name>` | `model.py` | `maps/` and `scene.glb` (starts Blender; clear message when it is missing) |
+| `pw scene paint-prompt <name>` | maps, style | prompt text and the render to upload |
+| `pw scene pixels <name>` | maps, painting | `plan/` |
+| `pw scene finish <name>` | maps, plan, painting (colours of the icons) | `finish/` |
+| `pw scene export <name>` | all of the above | `export/` |
+| `pw scene build <name> [--from P]` | the scene file | runs what changed, then `review.html` |
+
+Each prints the paths it wrote, and the same as JSON with `--json`, like the other `pw` commands.
+
+### export/, for a game engine
+
+`background.png`, `flames/`, `light_<group>.png`, `object.png`, `distance.png`, `normal.png`, `floor.png`,
+`palette.gpl`, `ramps.json`, `scene.glb` (simplified model and camera) and `manifest.json`, which
+also lists lights, importance and preview settings. `contact.png` and `plan.png` go along for later work on the picture.
+
+**Light on a 2D character** needs only that export:
+
+1. The drawing stands upright at its floor position, and gets some volume: from a normal map if
+   it has one, otherwise each row is treated as half a cylinder.
+2. For each of its pixels, the engine asks the hidden model whether each light reaches that point.
+3. The answer moves the pixel along its colour ramp. The character's shadow on the floor is the same
+   question asked from the floor.
+
+A quick proof on the tavern with a flat sprite kept the 256 colours and hid the legs behind the bench,
+but lit the side facing away from the window and let the shadow leave the moonlight. A real engine
+gets both right from the same data, which is one more reason to leave this part to it (D-M8-18).
+
+## §6 Risks & Validation
+
+| Risk | Likelihood | Impact | Mitigation | Validation |
+|------|-----------|--------|------------|------------|
+| Moving the prototype into `src/` changes the approved look | High | High | Port one phase at a time against frozen files of the prototype. Undo: each phase is its own commit | integration: colour difference per phase |
+| Rules tuned on one tavern fail on an exterior | High | High | The square is built before the defaults are called final; failures become rules by role | manual: owner's side-by-side judgement |
+| The painting moves things away from the 3D | Med | High | Measure the drift between painting edges and object edges, and warn with the object's name | unit: a shifted painting is reported |
+| Blender is missing or a different version | Med | Med | It is only needed for `pw scene maps`; every other phase works from saved maps | unit: message when it is absent |
+| `scipy` and OpenCV make the install heavier | Low | Low | Optional extra `[scene3d]`; the rest of `pw` never imports it | unit: import check without it |
+| Test files make the repository heavy | Med | Med | Frozen tavern at most 16 MB; later scenes keep maps at 4x, compressed | size gate in T83 |
+| Commercial art ends up in the repository | Low | High | The measuring script writes only numbers and refuses an output folder inside the repository for images | unit, and a look at the diff |
+| The light in the painting contradicts the 3D | Med | Med | Lit render and list of lights in the prompt (T92). Undo: the plain render still works | manual: same scene painted both ways |

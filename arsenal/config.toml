@@ -188,3 +188,6 @@ extract = false
 publish = false
 python = true
 workflow = true
+
+[capabilities]
+"bin:godot" = "command -v godot || command -v godot4"
