@@ -18,6 +18,7 @@ CHECKSUMS = {
     "plan/plan.npz": "5e27fc44e3a0c19c5afdb3f1de95b32ac898c066c04003ba26223491b5ddd47e",
     "painting.jpg": "f31d78b34a661b6578040c18c60e6585eef216786597efa772261c0c558b9d76",
     "finish/still.png": "14e5ec85525787b099bb0e1575be3509842f34609b27c15ee0be7ac377c40baf",
+    "look/still.png": "417267bc9a0eaa2b1588fc706f068a1bd611b53b73c8774fcfdec7b1e65c4fea",
 }
 
 
