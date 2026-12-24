@@ -1,10 +1,12 @@
 ---
-id: t-0c5f3c56
+id: t-db42dea6
 title: "T96: Village square scene"
 label: "T96: village square scene"
 priority: 1
-deps: [t-3f8c9f36, t-90a2e8c8, t-be4a6d3d]
+deps: [t-36413b43, t-23fb0950, t-df8f0b48]
+requires: [human:gate]
 tags: [m8]
+touches: [scenes/]
 ---
 
 Square: village square at dusk, brief, simple views, model, review, painting by the owner, build. Contract: `status/m8/spec.md` section 5; context: `status/m8/plan.md`.

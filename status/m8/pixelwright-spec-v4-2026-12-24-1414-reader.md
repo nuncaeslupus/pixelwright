@@ -1,6 +1,6 @@
 # Scenes guided by a 3D model — Specification
 
-> Readable copy of the specification: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-spec-v4-2026-12-24-1401-reader.html`](pixelwright-spec-v4-2026-12-24-1401-reader.html).
+> Readable copy of the specification: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-spec-v4-2026-12-24-1414-reader.html`](pixelwright-spec-v4-2026-12-24-1414-reader.html).
 
 ## Preamble & scope
 
@@ -61,7 +61,7 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 
 ### The phases
 
-![diagram](pixelwright-spec-v4-2026-12-24-1401-img/01-the-phases-diagram.svg)
+![diagram](pixelwright-spec-v4-2026-12-24-1414-img/01-the-phases-diagram.svg)
 
 
 | Phase | What it does | What can be adjusted | Who does it |
@@ -344,7 +344,8 @@ scenes/<name>/export/        phase 6, see below
  "camera": {"eye": [0, 0, 1.6], "tilt": 0, "focal_px": 230, "horizon": 80},
  "lights": [{"group": "moon", "kind": "sun", "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff"}],
  "objects": [{"id": 12, "name": "bench leg", "role": "thin", "material": "oak",
-              "group": "bench", "importance": 0.2, "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]]}]}
+              "group": "bench", "importance": 0.2,
+              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]]}]}
 ```
 
 A reader refuses an unknown `version`, a missing array or a size that is not a whole multiple, and
@@ -355,8 +356,8 @@ data: no pickled arrays, and paths stay inside the project.
 
 | Command | Reads | Writes |
 |---|---|---|
-| `pw scene check3d <name>` | maps, brief, `review.json` | measured items in `review.json` |
-| `pw scene maps <name>` | `model.py` | `maps/` (starts Blender; clear message when it is missing) |
+| `pw scene check3d <name>` | maps, `objects.json` (boxes in metres), brief, `review.json` | measured items in `review.json` |
+| `pw scene maps <name>` | `model.py` | `maps/` and `scene.glb` (starts Blender; clear message when it is missing) |
 | `pw scene paint-prompt <name>` | maps, style | prompt text and the render to upload |
 | `pw scene pixels <name>` | maps, painting | `plan/` |
 | `pw scene finish <name>` | maps, plan | `finish/` |
@@ -369,7 +370,7 @@ Each prints the paths it wrote, and the same as JSON with `--json`, like the oth
 
 `background.png`, `flames/`, `light_<group>.png`, `object.png`, `distance.png`, `normal.png`, `floor.png`,
 `palette.gpl`, `ramps.json`, `scene.glb` (simplified model and camera) and `manifest.json`, which
-also lists lights, importance and preview settings.
+also lists lights, importance and preview settings. `contact.png` and `plan.png` go along for later work on the picture.
 
 **Light on a 2D character** needs only that export:
 
