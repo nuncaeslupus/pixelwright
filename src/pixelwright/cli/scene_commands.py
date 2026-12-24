@@ -68,6 +68,8 @@ def _maps(scene: sc.Scene, older: str | None) -> Outcome:
 
     folder, size = scene.path.with_suffix(""), (scene.width, scene.viewport[1])
     old = load_maps(Path(older)) if older else None
+    if old is not None and old["object"].shape != tuple(gb.EDGES * n for n in reversed(size)):
+        raise PwError("invalid", f"{older}: maps of another size, nothing to compare with")
     try:
         maps = gb.render_maps(folder / "model.py", folder, size)
         data: dict[str, Any] = {"objects": len(maps.things), "maps": sorted(maps.arrays)}

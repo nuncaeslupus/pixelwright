@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import runpy
 import sys
 from pathlib import Path
@@ -23,21 +24,33 @@ import numpy as np
 GLOWING = ("flame", "candle", "glass")  # they give light: they cast no shadow in it
 REACH = 0.4  # metres within which another surface closes a corner
 WHITE = (0.55, 0.5, 0.45, 1.0)  # what the light maps are measured on
+DRAWN = ("CURVE", "CURVES", "FONT", "META", "POINTCLOUD", "SURFACE", "VOLUME")  # but not meshes
 UPWARDS = 0.3  # a worn edge is still floor, a side is not
 
 
 def main(job: dict[str, Any]) -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    sys.path.insert(0, str(Path(job["model"]).parent))  # it may import a file beside it
     runpy.run_path(job["model"], run_name="__main__")
     scene = bpy.context.scene
     if scene.camera is None:
         raise SystemExit("the model sets no camera (scene.camera)")
     bpy.context.view_layer.update()
+    for o in scene.objects:
+        if o.type in DRAWN and not o.hide_render:
+            raise SystemExit(f"{o.name}: only meshes are numbered; convert it to a mesh or hide it")
     out = Path(job["out"])
     meshes = [o for o in scene.objects if o.type == "MESH" and not o.hide_render]
-    lamps = [o for o in scene.objects if o.type == "LIGHT" and o.get("group")]
+    lamps = [o for o in scene.objects if o.type == "LIGHT" and o.get("group") and not o.hide_render]
     if not meshes or not lamps:
         raise SystemExit("the model needs at least one mesh, and one lamp with a group")
+    for o in lamps:
+        group = str(o["group"])
+        if not re.fullmatch(r"\w+", group) or re.search(r"_\d+$", group):
+            raise SystemExit(
+                f"{o.name}: light group {group!r}: use letters, digits and _, "
+                "and no number after a _, which counts the masks of one group"
+            )
     described = {
         "version": 1,
         "size": job["size"],
@@ -63,6 +76,12 @@ def _camera(camera: Any, w: int, h: int) -> dict[str, Any]:
     ahead = camera.matrix_world.to_3x3() @ _vector(0, 0, -1)
     if data.type != "PERSP" or abs(ahead.x) > 1e-3 or ahead.y <= 0:
         raise SystemExit("the camera must be a perspective one that looks along +Y")
+    if (camera.matrix_world.to_3x3() @ _vector(1, 0, 0)).normalized().x < 1 - 1e-6:
+        raise SystemExit("the camera must not roll: objects.json cannot say it")
+    if abs(data.shift_x) > 1e-6:
+        raise SystemExit("the camera must have no shift_x: objects.json cannot say it")
+    if data.sensor_fit == "VERTICAL" or h > w:
+        raise SystemExit("the camera must fit its sensor to the width of a scene wider than tall")
     return {
         "eye": _round(camera.matrix_world.translation),
         "tilt": round(math.degrees(math.asin(max(-1, min(1, ahead.z)))), 3) + 0.0,
@@ -87,7 +106,8 @@ def _lamp(o: Any) -> dict[str, Any]:
 
 
 def _thing(number: int, o: Any) -> dict[str, Any]:
-    corners = [o.matrix_world @ v.co for v in o.data.vertices]
+    shape = o.evaluated_get(bpy.context.evaluated_depsgraph_get())  # with its modifiers
+    corners = [o.matrix_world @ v.co for v in shape.data.vertices]
     material = o.material_slots[0].material if o.material_slots else None
     thing: dict[str, Any] = {
         "id": number,
@@ -129,6 +149,10 @@ def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) 
     render, cycles = scene.render, scene.cycles
     render.engine, cycles.device = "CYCLES", "CPU"
     render.resolution_percentage, render.use_persistent_data = 100, True
+    render.pixel_aspect_x = render.pixel_aspect_y = 1
+    render.use_border = render.use_motion_blur = render.use_simplify = False
+    render.use_compositing = render.use_sequencer = False
+    scene.camera.data.dof.use_dof = False
     render.film_transparent, cycles.seed = True, 0
     render.image_settings.file_format, render.image_settings.color_depth = "OPEN_EXR", "32"
     scene.world = bpy.data.worlds.new("dark")
@@ -173,7 +197,7 @@ def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) 
     white.use_nodes = True
     surface = white.node_tree.nodes["Principled BSDF"].inputs
     surface["Base Color"].default_value, surface["Roughness"].default_value = WHITE, 1
-    every = [o for o in scene.objects if o.type == "LIGHT"]
+    every = [o for o in scene.objects if o.type == "LIGHT" and not o.hide_render]
     for group in dict.fromkeys(str(o["group"]) for o in lamps):
         for o in every:
             o.hide_render = str(o.get("group", "")) != group
@@ -244,7 +268,8 @@ def _simplified(path: Path, meshes: list[Any]) -> None:
                 look["Base Color"].default_value = colour
         joined = bmesh.new()
         for o in some:
-            data = o.data.copy()
+            shape = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+            data = bpy.data.meshes.new_from_object(shape)
             data.transform(o.matrix_world)
             joined.from_mesh(data)
         data = bpy.data.meshes.new(f"{kind} {name}".strip())

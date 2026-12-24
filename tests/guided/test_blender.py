@@ -105,6 +105,10 @@ def test_maps_command_compares_with_older_maps(
     raw["objects"][3]["name"] = "old bar"
     (older / "objects.json").write_text(json.dumps(raw), encoding="utf-8")
     calls = fake_blender(monkeypatch, shutil.copytree(shed / "maps", tmp_path / "made"))
+    monkeypatch.setattr(blender, "EDGES", 8)
+    code, answer = maps_command(capsys, tmp_path, "--compare", str(older))
+    assert "another size" in answer["error"]["message"] and not calls  # before any render
+    monkeypatch.setattr(blender, "EDGES", 4)  # the size of this small scene's maps
     code, answer = maps_command(capsys, tmp_path, "--compare", str(older))
     assert code == 0, answer
     assert len(calls) == 2  # rendered twice, to know that a render repeats
