@@ -157,14 +157,20 @@ def _phase(scene: sc.Scene, phase: str, older: str | None = None) -> Outcome:
     return done
 
 
-def _waiting(folder: Path) -> int:
-    from pixelwright.guided.check3d import REVIEW, read_review
+def _waiting(folder: Path) -> list[str]:
+    from pixelwright.guided.check3d import REVIEW, read_review, version_of
 
     try:
-        items = read_review(folder / REVIEW).get("items", [])
+        review = read_review(folder / REVIEW)
     except guided.GuidedError:
-        return 0  # the page says what is wrong with the file
-    return sum(i.get("state") == "open" and not i.get("optional") for i in items)
+        return []  # the page says what is wrong with the file
+    out = []
+    items = review.get("items", [])
+    if some := sum(i.get("state") == "open" and not i.get("optional") for i in items):
+        out.append(f"the review of the 3D has {some} open items: pw scene check3d")
+    if review and review.get("model") != version_of(folder / "maps"):
+        out.append("the review of the 3D is of an earlier model: pw scene check3d")
+    return out
 
 
 def _check3d(scene: sc.Scene) -> Outcome:
@@ -183,7 +189,9 @@ def _check3d(scene: sc.Scene) -> Outcome:
         brief.write_text(gc.blank_brief(scene.name), encoding="utf-8")
         outputs.append(str(brief))
     result = gc.review(maps, answers, old, gc.version_of(folder / "maps"))
-    path.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    new = path.with_suffix(".tmp")
+    new.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    new.replace(path)
     waiting = [i for i in result["items"] if i["state"] == "open" and not i.get("optional")]
     warnings = [i["says"] for i in waiting if i["by"] == "script"]
     if stale := gc.older(result):
@@ -213,8 +221,7 @@ def _build(scene: sc.Scene, start: str | None) -> Outcome:
             warnings += done.warnings
         elif phase in record.phases:
             warnings += record.phases[phase]["warnings"]
-    if waiting := _waiting(folder):
-        warnings.append(f"the review of the 3D has {waiting} open items: pw scene check3d")
+    warnings += _waiting(folder)
     page = gd.write_page(folder, warnings)
     ran = ", ".join(seconds) or "nothing, all was up to date"
     return Outcome(outputs=[str(page), *outputs], data={"ran": list(seconds), "seconds": seconds},

@@ -415,21 +415,27 @@ appeared or went, how many pixels changed object, and whether both renders agree
 `pw scene check3d` writes an empty `brief.md` when there is none, with six sections: Place, Period, People,
 Openings, Light and World. World starts with `real`, `stylised` or `fantasy`.
 
-`review.json` has one item per fault or question: `id`, `by` (`script` or `agent`), `says`, `at` (pixel of the
-scene), `state` and `why`.
+`review.json` has one item per fault or question: `id`, `by` (`script`, `agent` or a person), `says`, `at` (pixel
+of the scene), `state` and `why`. Faults of the same family and kind are one item. Any other field that somebody
+adds is kept.
 
 - The script measures again each time. A fault that is gone becomes `fixed`; one that is there is `open`.
+  Only its own items change so: a question that somebody added stays until it is answered.
 - The agent answers the questions of the checklist, and may add its own: `state` `pass` or `fixed`, and one
   sentence in `why`. Without that sentence the item counts as open.
-- `waived`, with the owner's reason in `why`, is for the owner. It stays when the model is measured again.
-- An answer remembers the `model` it was given for, and a warning says how many are older.
+- `waived`, with the owner's reason in `why`, is for the owner. It stays when the model is measured again,
+  and opens again when what was `measured` gets worse than what was `accepted`.
+- An answer remembers the `model` it was given for, and a warning says how many are older. To confirm
+  an old answer, take its `model` away: the next run gives it that of the file.
 - In a fantasy, items about headroom, things in the air, rows, period and who put it there are `optional`.
-- `open_items` counts the open ones that are not optional. `pw scene build` warns when it is above 0.
+- `open_items` counts the open ones that are not optional. `pw scene build` warns when it is above 0,
+  and when the review is of an earlier model.
 
 What is measured, with the numbers at the top of `check3d.py`: long parts under 1.8 px, things that matter
 with less than 25 % in sight (a door, 60 %), the widest way to each door, stair and place to use (60 cm), room for
 the leaf of a door, 2 m of headroom where a person can walk, things linked to no wall or floor, and four or
 more alike in a row at exactly the same step. It works on boxes, so a gap inside a box is not seen.
+Each level of the floor with 1 square metre or more has its own plan, up to 50 m around the middle of the things.
 
 ### Commands
 

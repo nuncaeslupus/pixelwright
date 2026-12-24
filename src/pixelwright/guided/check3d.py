@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +34,8 @@ STEP = 0.2  # metres: what ends lower is stepped over
 REACH = 0.6  # metres: somebody this near can use a thing
 TOUCH = 0.02  # metres
 CELL = 0.05  # metres of the plan seen from above
+AROUND = 50.0  # metres that the plan covers to each side of the middle of the things
+LEVEL = 1.0  # square metres: a smaller floor is a step, not a level to walk on
 ROW = 4  # things in a row before it can look like a machine placed them
 EVEN = 0.02  # share of the step that the places in a row may vary
 
@@ -60,6 +62,7 @@ JUDGED = {
     "covered": "Is what matters in the story free of things in front of it?",
     "camera": "Does the height of the camera suit the scene?",
 }
+OURS = ("id", "by", "says", "at", "measured", "accepted", "state", "why", "model", "optional")
 STATES = ("open", "pass", "fixed", "waived")
 
 
@@ -69,6 +72,7 @@ class Fault:
     what: str  # the thing or family it is about
     says: str
     at: tuple[int, int] | None = None  # pixel of the scene
+    measured: float = 0.0  # what is wrong, as a number: see `_worse`
 
     @property
     def id(self) -> str:
@@ -79,10 +83,28 @@ def check(maps: Maps) -> list[Fault]:
     """All that can be measured, worst things first within each kind."""
     if maps.camera.tilt:
         raise GuidedError("the camera must not tilt to check the model (camera.tilt)")
+    if not any(t.box or t.axis for t in maps.things.values()):
+        raise GuidedError("objects.json: no object has a box or an axis: nothing to measure")
     model = _Model(maps)
-    walk = _Walk(model)
-    return [*_thin(model), *_hidden(model), *walk.passages(), *walk.doors(), *walk.headroom(),
-            *_floating(model), *_aligned(model)]  # fmt: skip
+    walks = _walks(model)
+    found = [*_thin(model), *_hidden(model)]
+    for part in (_Walk.passages, _Walk.doors, _Walk.headroom):
+        for walk in walks:
+            found += part(walk)
+    out: dict[str, Fault] = {}
+    for fault in [*found, *_floating(model), *_aligned(model)]:
+        first = out.setdefault(fault.id, fault)
+        if first is not fault:  # one item for both, with the worst of them
+            worst, other = (fault, first) if _worse(fault, first.measured) else (first, fault)
+            out[fault.id] = replace(worst, says=f"{worst.says}; also {other.says}")
+    return list(out.values())
+
+
+def _worse(fault: Fault, than: float) -> bool:
+    """More things in the air or in a row are worse; of all the rest, less is."""
+    if fault.kind in ("floating", "aligned"):
+        return fault.measured > than
+    return fault.measured < than - 0.05 * abs(than)
 
 
 # --- the model --------------------------------------------------------------------------
@@ -94,6 +116,10 @@ class _Model:
         self.things = [t for t in maps.things.values() if t.box or t.axis]
         self.pieces = {t.id: _pieces(t) for t in self.things}
         ids = maps["object"].astype(np.int64)
+        solid = [t for t in self.things if t.role not in ("paving", "board")] or self.things
+        middles = [self.pieces[t.id].mean((0, 1))[:2] for t in solid]
+        middle = np.median(np.array(middles), axis=0)
+        self.reach = middle - AROUND, middle + AROUND  # an open ground can be a kilometre
         self.area = np.bincount(ids.ravel(), minlength=2**16) / maps.multiple("object") ** 2
 
     def project(self, points: Floats) -> Floats:
@@ -150,9 +176,9 @@ def _families(found: list[tuple[Thing, float, str]], kind: str, model: _Model) -
         families.setdefault(_family(item[0].group or item[0].name), []).append(item)
     out = []
     for name, some in sorted(families.items(), key=lambda f: min(s[1] for s in f[1])):
-        thing, _, says = min(some, key=lambda s: s[1])
+        thing, measured, says = min(some, key=lambda s: s[1])
         more = f" (the worst of {len(some)})" if len(some) > 1 else ""
-        out.append(Fault(kind, name, says + more, model.at([thing])))
+        out.append(Fault(kind, name, says + more, model.at([thing]), measured))
     return out
 
 
@@ -197,7 +223,9 @@ def _hidden(model: _Model) -> list[Fault]:
         full = max(float(whole.sum()), size if len(some) == 1 else 0.0, 1.0)
         shows = float(sum(model.area[t.id] for t in some)) / full
         if shows < (DOOR_SHOWS if door else SHOWS):
-            out.append(Fault("hidden", name, f"{shows:.0%} of it is in sight", model.at(some)))
+            out.append(
+                Fault("hidden", name, f"{shows:.0%} of it is in sight", model.at(some), shows)
+            )
     return out
 
 
@@ -205,55 +233,40 @@ def _hidden(model: _Model) -> list[Fault]:
 
 
 class _Walk:
-    """Where a person can stand and walk, on a plan with cells of 5 cm."""
+    """Where a person can stand and walk on one level, on a plan with cells of 5 cm."""
 
-    def __init__(self, model: _Model) -> None:
-        self.model = model
-        floors = self._floors()
-        self.floors = {t.id for t in floors}
-        self.free: Mask
-        self.room: Floats  # metres: the widest person who fits around each cell
-        if not floors:
-            self.free, self.room = np.zeros((1, 1), bool), np.zeros((1, 1))
-            return
-        boxes = np.concatenate([model.pieces[t.id] for t in floors])
-        spread = (boxes[:, 1, :2] - boxes[:, 0, :2]).prod(-1)
-        self.level = float(
-            np.repeat(boxes[:, 1, 2], np.maximum(1, spread * 100).astype(int)).mean()
-        )
-        same = boxes[np.abs(boxes[:, 1, 2] - self.level) < STEP]
-        self.corner = same[:, 0, :2].min(0)
-        size = np.ceil((same[:, 1, :2].max(0) - self.corner) / CELL).astype(int) + 1
-        ground = np.zeros(size, bool)
-        for box in same:
+    def __init__(self, model: _Model, level: float, floors: Floats, ids: set[int]) -> None:
+        self.model, self.level, self.floors = model, level, ids
+        near, far = model.reach
+        self.corner = np.maximum(floors[:, 0, :2].min(0), near)
+        size = np.ceil((np.minimum(floors[:, 1, :2].max(0), far) - self.corner) / CELL)
+        ground = np.zeros(np.maximum(size, 0).astype(int) + 1, bool)
+        for box in floors:
             ground[self._cells(box)] = True
-        ground = nd.binary_closing(np.pad(ground, 2), iterations=2)[2:-2, 2:-2]  # joints
-        self.free = ground
+        self.ground: Mask = nd.binary_closing(np.pad(ground, 2), iterations=2)[2:-2, 2:-2]  # joints
+        self.free = self.ground.copy()
         for t in model.things:
-            if t.id in self.floors or t.use == "door":
+            if t.id in ids or t.use == "door":
                 continue
             for box in model.pieces[t.id]:
-                low, high = box[:, 2] - self.level
+                low, high = box[:, 2] - level
                 if high > STEP and low < OVER:
                     self.free[self._cells(box)] = False
-        self.room = 2 * CELL * nd.distance_transform_edt(np.pad(self.free, 1))[1:-1, 1:-1]
+        # metres: the widest person who fits around each cell
+        self.room: Floats = 2 * CELL * nd.distance_transform_edt(np.pad(self.free, 1))[1:-1, 1:-1]
+        self.levels: list[_Walk] = [self]
 
-    def _floors(self) -> list[Thing]:
-        """What a character can stand on: the `floor` map says it, or else paving and boards."""
-        maps = self.model.maps
-        if "floor" not in maps.arrays:
-            flat = [t for t in self.model.things if t.role in ("paving", "board") and t.box
-                    and t.box[1][2] - t.box[0][2] < STEP]  # fmt: skip
-            level = min((t.box[1][2] for t in flat if t.box), default=0.0)
-            return [t for t in flat if t.box and t.box[1][2] - level < STEP]
-        k, n = maps.multiple("object"), maps.multiple("floor")
-        floor = maps["floor"]
-        ids = maps["object"]
-        if n != k:
-            rows, columns = (np.arange(m) * n // k for m in ids.shape)
-            floor = floor[rows[:, None], columns]
-        on = set(np.unique(ids[floor > 0]).tolist())
-        return [t for t in self.model.things if t.id in on]
+    def owns(self, some: list[Thing]) -> bool:
+        """Whether this is the floor the thing stands over, and not one further down."""
+        low = min(self.model.pieces[t.id][:, 0, 2].min() for t in some)
+        boxes = np.concatenate([self.model.pieces[t.id] for t in some])
+
+        def under(walk: _Walk) -> bool:
+            beside = any(walk.ground[walk._cells(box, REACH)].any() for box in boxes)
+            return bool(walk.level <= low + STEP and beside)
+
+        higher = [w for w in self.levels if w.level > self.level]
+        return under(self) and not any(under(w) for w in higher)
 
     def _cells(self, box: Floats, more: float = 0.0) -> tuple[slice, slice]:
         low = np.floor((box[0, :2] - more - self.corner) / CELL + 1e-6).astype(int)
@@ -263,20 +276,22 @@ class _Walk:
 
     def _targets(self) -> dict[str, list[Thing]]:
         """Doors, places to use and the foot of the stairs: a person must get there."""
-        out = {n: s for n, s in self.model.units().items() if any(t.use for t in s)}
+        units = self.model.units().items()
+        out = {n: s for n, s in units if any(t.use for t in s) and self.owns(s)}
         steps = [t for t in self.model.things if t.role == "step" and t.box]
-        low = [t for t in steps if t.box and t.box[0][2] - self.level < 0.3] if self.floors else []
+        low = [t for t in steps if t.box and -0.05 < t.box[0][2] - self.level < 0.3]
         if low:
             out[_family(low[0].group or low[0].name)] = low
         return out
 
     def _near(self, some: list[Thing]) -> Mask:
-        near = np.zeros_like(self.free)
+        near: Mask = np.zeros_like(self.free)
         for t in some:
             for box in self.model.pieces[t.id]:
                 if box[0, 2] - self.level < OVER:
                     near[self._cells(box, REACH)] = True
-        return near & self.free
+        near &= self.free
+        return near
 
     def passages(self) -> list[Fault]:
         """How wide the best way is from the middle of the room to each place."""
@@ -300,7 +315,7 @@ class _Walk:
             if wide < PASS - 1e-6:
                 says = f"the way there is {wide * 100:.0f} cm wide; a person needs {PASS * 100:.0f}"
                 out.append(Fault("passage", name, says if wide else "there is no way there",
-                                 self.model.at(some)))  # fmt: skip
+                                 self.model.at(some), wide))  # fmt: skip
         return out
 
     def _on_this_floor(self, some: list[Thing]) -> bool:
@@ -315,7 +330,7 @@ class _Walk:
                 continue
             boxes = np.concatenate([self.model.pieces[t.id] for t in some])
             low, high = boxes[:, 0].min(0), boxes[:, 1].max(0)
-            if not self.floors or not self._on_this_floor(some):
+            if not self.owns(some) or not self._on_this_floor(some):
                 continue
             across = int(np.argmax((high - low)[:2]))  # the leaf lies along x or along y
             width = float((high - low)[across])
@@ -361,6 +376,48 @@ class _Walk:
         return _families(list(lowest.values()), "headroom", self.model)
 
 
+def _walks(model: _Model) -> list[_Walk]:
+    """One plan for each level that has a floor, the widest first."""
+    floors = _floors(model)
+    if not floors:
+        return []
+    boxes = np.concatenate([model.pieces[t.id] for t in floors])
+    ids = np.concatenate([[t.id] * len(model.pieces[t.id]) for t in floors])
+    sides = np.minimum(boxes[:, 1, :2], model.reach[1]) - np.maximum(
+        boxes[:, 0, :2], model.reach[0]
+    )
+    area, top = np.maximum(sides, 0).prod(-1), boxes[:, 1, 2]
+    walks: list[_Walk] = []
+    while area.sum() > (LEVEL if walks else 0):
+        same = np.abs(top[:, None] - top[None]) < STEP
+        mine = same[(same * area).sum(-1).argmax()] & (area > 0)
+        if walks and area[mine].sum() < LEVEL:
+            break
+        level = float(np.average(top[mine], weights=area[mine]))
+        walks.append(_Walk(model, level, boxes[mine], set(ids[mine].tolist())))
+        area = np.where(mine, 0, area)
+    for walk in walks:
+        walk.levels = walks
+    return walks
+
+
+def _floors(model: _Model) -> list[Thing]:
+    """What a character can stand on: the `floor` map says it, or else paving and boards."""
+    maps = model.maps
+    if "floor" not in maps.arrays:
+        flat = [t for t in model.things if t.role in ("paving", "board") and t.box
+                and t.box[1][2] - t.box[0][2] < STEP]  # fmt: skip
+        level = min((t.box[1][2] for t in flat if t.box), default=0.0)
+        return [t for t in flat if t.box and t.box[1][2] - level < STEP]
+    k, n = maps.multiple("object"), maps.multiple("floor")
+    floor, ids = maps["floor"], maps["object"]
+    if n != k:
+        rows, columns = (np.arange(m) * n // k for m in ids.shape)
+        floor = floor[rows[:, None], columns]
+    on = set(np.unique(ids[floor > 0]).tolist())
+    return [t for t in model.things if t.id in on]
+
+
 # --- things among themselves ------------------------------------------------------------
 
 
@@ -388,7 +445,8 @@ def _floating(model: _Model) -> list[Fault]:
         biggest = max(some, key=lambda t: float(np.ptp(model.pieces[t.id], axis=1).prod(-1).sum()))
         rest = f", with {len(some) - 1} more on it" if len(some) > 1 else ""
         name = biggest.group or biggest.name
-        out.append(Fault("floating", name, f"touches nothing that stands{rest}", model.at(some)))
+        out.append(Fault("floating", name, f"touches nothing that stands{rest}", model.at(some),
+                         len(some)))  # fmt: skip
     return out
 
 
@@ -414,7 +472,7 @@ def _aligned(model: _Model) -> list[Fault]:
         for j in alike:
             step = units[j][2] - at
             far = float(np.linalg.norm(step))
-            if j == i or far < 0.02 or i in used:
+            if j == i or far < 0.02 or i in used or abs(step[2]) > 0.02:  # a stack is even
                 continue
             row, slack = [i], max(EVEN * far, 0.002)
             while near := [m for m in alike if m not in row and np.linalg.norm(
@@ -423,7 +481,7 @@ def _aligned(model: _Model) -> list[Fault]:
             if len(row) >= ROW:
                 used |= set(row)
                 says = f"{len(row)} alike, one every {far * 100:.0f} cm exactly"
-                out.append(Fault("aligned", _family(name), says, model.at(some)))
+                out.append(Fault("aligned", _family(name), says, model.at(some), len(row)))
     return out
 
 
@@ -462,46 +520,63 @@ def review(
     known = {str(item["id"]): dict(item) for item in old.get("items", [])}
     items: list[dict[str, Any]] = []
 
-    def add(name: str, by: str, says: str, at: tuple[int, int] | None = None) -> None:
+    given = str(old.get("model") or model)  # the version that the answers of the file are for
+
+    def add(name: str, by: str, says: str, fault: Fault | None = None) -> None:
         item = known.pop(name, {})
         state = item.get("state", "open")
         keep = state == "waived" or (by == "agent" and state in ("pass", "fixed"))
         why = str(item.get("why", "")).strip()
         now: dict[str, Any] = {"id": name, "by": by, "says": says}
-        if at:
-            now["at"] = list(at)
+        if fault and fault.at:
+            now["at"] = list(fault.at)
+        if fault:
+            now["measured"] = round(float(fault.measured), 3)
         now["state"] = state if keep and why else "open"
         now["why"] = why
+        if fault and now["state"] == "waived":
+            accepted = item.get("accepted", item.get("measured", now["measured"]))
+            if isinstance(accepted, int | float) and _worse(fault, accepted):
+                now["state"] = "open"
+                now["says"] += f"; worse than what was accepted ({accepted:g})"
+            else:
+                now["accepted"] = accepted
         if by == "agent" and now["state"] != "open":
-            now["model"] = item.get("model") or model
-        items.append(now)
+            now["model"] = item.get("model") or given
+        items.append(now | {k: v for k, v in item.items() if k not in OURS})
 
     for title, ask in SECTIONS.items():
         answer = brief.get(title.lower(), "")
         if not answer or (title == "World" and not world(brief)):
             add(f"brief:{title.lower()}", "script", f"{BRIEF} does not say: {ask}")
     for fault in check(maps):
-        add(fault.id, "script", f"{fault.what}: {fault.says}", fault.at)
+        add(fault.id, "script", f"{fault.what}: {fault.says}", fault)
     for name, ask in JUDGED.items():
         add(name, "agent", ask)
     for item in known.values():
-        if item.get("by") == "agent":  # a question somebody added
-            items.append(_own(item, model))
+        if item.get("by") != "script":  # a question somebody added
+            items.append(_own(item, given))
         else:  # not there any more
             items.append(item if item.get("state") == "waived" else {**item, "state": "fixed"})
     relaxed = world(brief) == "fantasy"
     for item in items:
-        if relaxed and item["id"].split(":")[0] in RELAXED:
-            item["optional"] = True
+        if str(item["id"]).split(":")[0] in RELAXED:
+            item.pop("optional", None)
+            if relaxed:
+                item["optional"] = True
     waiting = [i for i in items if i["state"] == "open" and not i.get("optional")]
-    return {"version": 1, "model": model, "open_items": len(waiting), "items": items}
+    now = {"version": 1, "model": model, "open_items": len(waiting), "items": items}
+    return now | {k: v for k, v in old.items() if k not in now}
 
 
-def _own(item: dict[str, Any], model: str) -> dict[str, Any]:
+def _own(item: dict[str, Any], given: str) -> dict[str, Any]:
+    item = {"by": "person", "says": "", **item}
     if item.get("state") not in STATES or not str(item.get("why", "")).strip():
         item["state"] = "open"
-    elif item["state"] != "open":
-        item.setdefault("model", model)
+    if item["state"] == "open":
+        item.pop("model", None)
+    else:
+        item.setdefault("model", given)
     return item
 
 
@@ -520,6 +595,9 @@ def read_review(path: Path) -> dict[str, Any]:
     items = raw.get("items") if isinstance(raw, dict) else None
     if not isinstance(items, list) or not all(isinstance(i, dict) and "id" in i for i in items):
         raise GuidedError(f"{path}: must hold a list of items, each with an id")
+    ids = [str(i["id"]) for i in items]
+    if twice := sorted({i for i in ids if ids.count(i) > 1}):
+        raise GuidedError(f"{path}: two items have the same id: {', '.join(twice)}")
     return dict(raw)
 
 

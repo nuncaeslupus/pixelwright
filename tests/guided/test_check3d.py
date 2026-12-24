@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,7 @@ import numpy as np
 import pytest
 
 from pixelwright.cli import main
-from pixelwright.guided import check3d
+from pixelwright.guided import GuidedError, check3d
 from pixelwright.guided.maps import Camera, Maps, SceneLight, Thing, load_maps
 
 W, H, K, FOCAL, HORIZON, EYE = 320, 180, 2, 230.0, 80.0, 1.6
@@ -124,6 +125,92 @@ def test_answers_stay_and_faults_are_measured_again() -> None:
     assert check3d.review(faulty, brief, third, "one")["open_items"] == 1
 
 
+def test_open_questions_and_extra_words_stay() -> None:
+    mine = [{"id": "window", "says": "what is outside?", "state": "open"},
+            {"id": "moon", "by": "owner", "says": "is it full?", "state": "pass", "why": "yes"},
+            {"id": "people", "by": "agent", "state": "pass", "why": "fine",
+             "source": "a book"}]  # fmt: skip
+    old = {"model": "one", "items": mine, "notes": "ask again"}
+    result = check3d.review(seen(), {}, old, "two")
+    items = {i["id"]: i for i in result["items"]}
+    assert items["window"]["state"] == "open" and items["moon"]["state"] == "pass"
+    assert items["people"]["source"] == "a book" and result["notes"] == "ask again"
+    # answered while the file was of model one, and read after the model changed
+    assert items["moon"]["model"] == items["people"]["model"] == "one"
+    assert check3d.older(result) == 2
+
+
+def test_waiver_ends_when_the_fault_gets_worse() -> None:
+    def low(z: float, old: dict[str, Any]) -> dict[str, Any]:
+        room = seen(thing("top", (-4, 5, z), (4, 9.2, z + 0.1), "board"))
+        result = check3d.review(room, {}, old, "one")
+        item = next(i for i in result["items"] if i["id"] == "headroom:top")
+        return {"items": [item]}
+
+    first = low(1.95, {})
+    first["items"][0] |= {"state": "waived", "why": "a low cellar"}
+    same = low(1.93, first)
+    assert same["items"][0]["state"] == "waived"
+    worse = low(1.3, same)
+    assert worse["items"][0]["state"] == "open"
+    assert "worse than what was accepted (1.95)" in worse["items"][0]["says"]
+    worse["items"][0]["state"] = "waived"
+    assert low(1.3, low(1.3, worse))["items"][0]["state"] == "waived"
+
+
+def test_two_rows_are_one_item() -> None:
+    cups = [thing(f"cup.{n + 5 * row}", (-1.9 + n / 4, 6.1 + row / 3, 0.8),
+                  (-1.8 + n / 4, 6.2 + row / 3, 0.9), "prop")
+            for n in range(5) for row in (0, 1)]  # fmt: skip
+    ids = [f.id for f in check3d.check(seen(*cups))]
+    assert ids == ["aligned:cup"]
+
+
+def test_stack_of_plates_is_fine() -> None:
+    plates = [thing(f"plate.{n}", (-1.9, 6.1, 0.8 + n / 33), (-1.7, 6.3, 0.83 + n / 33), "prop")
+              for n in range(5)]  # fmt: skip
+    assert check3d.check(seen(*plates)) == []
+
+
+def with_floor(*changes: dict[str, Any], without: str = "") -> Maps:
+    """The same, with the `floor` map that Blender writes."""
+    maps = seen(*changes, without=without)
+    on = [i for i, t in maps.things.items() if t.role == "paving"]
+    floor = np.isin(maps["object"], on).astype(np.uint8)
+    return replace(maps, arrays={**maps.arrays, "floor": floor})
+
+
+@pytest.mark.parametrize("height", [1.0, 0.5, -1.0, 2.7])
+def test_every_level_is_measured(height: float) -> None:
+    """Half of the room higher or lower: the faults of both halves are found, and no other."""
+    halves = [thing("ground", (-4, 1, -0.1), (0, 9, 0), "paving"),
+              thing("other", (0, 1, height - 0.1), (4, 9, height), "paving"),
+              thing("top", (-4, 1, 6), (4, 9.2, 6.1)),
+              thing("back", (-4, 9, -1), (4, 9.2, 6), "wall"),
+              thing("exit", (1, 8.94, height), (1.9, 9, height + 2.1), "board", use="door"),
+              thing("way", (-3, 8.94, 0), (-2.1, 9, 2.1), "board", use="door")]  # fmt: skip
+    assert not [f for f in check3d.check(with_floor(*halves)) if f.kind in ("passage", "door")]
+    crates = [thing("crate", (1.2, 8.3, height), (1.6, 8.6, height + 0.5)),
+              thing("chest", (-2.8, 8.3, 0), (-2.4, 8.6, 0.5))]  # fmt: skip
+    found = {f.id for f in check3d.check(with_floor(*halves, *crates))}
+    assert {"door:exit", "door:way"} <= found
+
+
+def test_kilometre_of_ground_is_measured_near_the_things() -> None:
+    wide = thing("ground", (-1000, 1, -0.1), (1000, 1000, 0), "paving")
+    assert check3d.check(with_floor(wide)) == []
+    crate = FAULTS["blocked door"][1]
+    assert [f.id for f in check3d.check(with_floor(wide, *crate))] == ["door:exit"]
+
+
+def test_model_without_boxes_is_said() -> None:
+    maps = seen()
+    bare = {i: Thing(id=i, name=t.name, role=t.role) for i, t in maps.things.items()}
+    empty = Maps(maps.scene_size, maps.camera, bare, maps.lights, maps.arrays)
+    with pytest.raises(GuidedError, match="nothing to measure"):
+        check3d.check(empty)
+
+
 def test_fantasy_relaxes_but_still_tells() -> None:
     brief = {title.lower(): "yes" for title in check3d.SECTIONS} | {"world": "Fantasy: it floats."}
     result = check3d.review(seen(*FAULTS["floating jug"][1]), brief, {}, "one")
@@ -153,6 +240,8 @@ def test_check3d_command_writes_brief_and_review(
     assert "1500" in (folder / "brief.md").read_text("utf-8")
     (folder / "review.json").write_text('{"items": [3]}', encoding="utf-8")
     assert "list of items" in run()["error"]["message"]
+    (folder / "review.json").write_text('{"items": [{"id": "a"}, {"id": "a"}]}', encoding="utf-8")
+    assert "two items have the same id: a" in run()["error"]["message"]
 
 
 def test_tavern_floor_and_ways() -> None:
