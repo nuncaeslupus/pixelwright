@@ -30,6 +30,7 @@ from pixelwright.scene import (
 )
 
 RGBA = npt.NDArray[np.uint8]
+BRIGHT = 98  # percentile of a mask from the 3D that counts as fully lit
 DEFAULT_PERIODS = (48, 60)  # frames at 10 fps: two lights never move in step
 DEFAULTS: dict[str, Any] = {
     "fps": 10,
@@ -133,7 +134,8 @@ def floor_mask(scene: Scene, shape: tuple[int, int]) -> npt.NDArray[np.float64]:
 
 
 def mask_from_3d(scene: Scene, group: str, shape: tuple[int, int]) -> npt.NDArray[np.float64]:
-    """How far a light of the 3D model reaches (0-1), as `pw scene export` wrote it."""
+    """How far a light of the 3D model reaches (0-1), as `pw scene export` wrote it. The few
+    pixels beside the flame are far brighter than the rest, so they do not set the scale."""
     path = scene.path.with_suffix("") / "export" / f"light_{group}.png"
     try:
         with Image.open(path) as image:
@@ -144,7 +146,7 @@ def mask_from_3d(scene: Scene, group: str, shape: tuple[int, int]) -> npt.NDArra
         raise SceneError(f"{path}: not a readable picture ({exc})") from exc
     if mask.shape != shape:
         raise SceneError(f"{path} is {mask.shape[1]}x{mask.shape[0]}, not {shape[1]}x{shape[0]}")
-    return mask
+    return np.clip(mask / max(float(np.percentile(mask, BRIGHT)), 1 / 255), 0, 1)
 
 
 def split(scene: Scene, project: Project) -> Split:

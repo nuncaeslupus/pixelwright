@@ -52,6 +52,7 @@ height = 14                  # height of the flame drawn in its place (default: 
 
 A `[[light]]` of a scene with a 3D model can say `mask = "<light group>"`: its reach, shadows
 included, then comes from `scenes/<name>/export/light_<group>.png` (`pw scene export`).
+The brightest 2 % of the pixels, beside the flame, count as fully lit.
 
 ## How each part is made
 

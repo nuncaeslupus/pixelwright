@@ -14,7 +14,7 @@ from PIL import Image
 
 from pixelwright.cli import main
 from pixelwright.guided import GuidedError
-from pixelwright.guided.export import Export, export, nearest, save_export, settings_from
+from pixelwright.guided.export import NOTHING, Export, export, nearest, save_export, settings_from
 from pixelwright.guided.finish import FinishSettings, GroupLight, finish, finish_light
 from pixelwright.guided.maps import Maps, load_maps
 from pixelwright.guided.raster import Raster
@@ -82,8 +82,8 @@ def test_export_takes_the_flames_out_and_gives_them_their_light(
     fire = scene[2]["fire"]
     assert still[fire].mean() > result.background[fire].mean() + 20
     groups = {s.name.split("-")[0]: s.group for s in result.sprites}
-    assert groups == {"candle": "candles", "fire": "fire"}
-    assert len(result.sprites) == 9
+    assert groups == {"candle": "candles", "fire": "fire", "lamp": "candles"}
+    assert len(result.sprites) == 11  # two lamps on the wall are too small to move
     swing = {g: np.ptp(c) for g, c in result.curves.items()}
     assert set(swing) == {"fire", "candles"}  # the moon does not flicker
     assert swing["fire"] > 3 * swing["candles"]
@@ -149,6 +149,20 @@ def test_export_command_and_scene_layers_with_its_masks(
     assert answer["data"]["flames"] == 0 and answer["data"]["lights"] == ["lamp"]
     assert all(Path(path).is_file() for path in answer["outputs"])
     assert (scenes / "shed/export/palette.gpl").is_file()
+    # a light that changed after the still, and files of an earlier export
+    shed = scenes / "shed.toml"
+    old = scenes / "shed/export/light_old.png"
+    old.write_bytes(b"")
+    listed = scenes / "shed/export/manifest.json"
+    listed.write_text(listed.read_text("utf-8").replace("light_lamp.png", "light_old.png"), "utf-8")
+    before = shed.read_text("utf-8")
+    shed.write_text(before + "[guided.finish.lights]\nlamp = { weight = 3 }\n", encoding="utf-8")
+    assert "pw scene finish" in run("export", "shed")[1]["error"]["message"]
+    assert run("finish", "shed")[0] == 0 and run("export", "shed")[0] == 0
+    assert not old.exists()
+    told = json.loads((scenes / "shed/export/manifest.json").read_text("utf-8"))
+    assert told["lights"][0]["weight"] == 3
+    assert set(told["light_curve"]) == {"dark", "bright", "floor", "gain", "tint", "props"}
     # the same masks, for a scene in layers
     still = str(scenes / "shed/finish/still.png")
     add = ["add", "scenes/bg", "--from", still, "--as-version"]
@@ -167,7 +181,9 @@ def test_export_command_and_scene_layers_with_its_masks(
     code, answer = run("layers", "hut")
     assert code == 0, answer
     written = next(p for p in answer["outputs"] if p.endswith("light-0.png"))
-    assert (np.asarray(Image.open(written)) == np.asarray(mask)).all()
+    shown = np.asarray(Image.open(written)).astype(int)
+    assert shown.max() == 255 and (np.diff(shown, axis=1) >= 0).all()
+    assert (shown >= np.asarray(mask)).all()
     layered.write_text(text.replace('"lamp"', '"../lamp"'), encoding="utf-8")
     assert "must be a light group" in run("layers", "hut")[1]["error"]["message"]
 
@@ -179,3 +195,16 @@ def test_export_command_and_scene_layers_with_its_masks(
 def test_wrong_preview_settings_are_refused(raw: dict[str, Any], says: str) -> None:
     with pytest.raises(GuidedError, match=says):
         settings_from(raw)
+
+
+def test_open_sky_is_the_farthest(small_scene: Callable[..., Path], tmp_path: Path) -> None:
+    folder = small_scene(tmp_path) / "shed"
+    with np.load(folder / "maps/maps.npz") as saved:
+        arrays = dict(saved)
+    sky = np.s_[: 6 * 4]
+    arrays["object"][sky], arrays["distance"][sky], arrays["normal"][sky] = 0, 0, 0
+    np.savez_compressed(folder / "maps/maps.npz", **arrays)
+    for phase in ("pixels", "finish", "export"):
+        assert main(["scene", phase, "shed", "--workspace", str(tmp_path)]) == 0
+    distance = np.asarray(Image.open(folder / "export/distance.png"))
+    assert (distance[:5] == NOTHING).all() and distance[8:].max() < NOTHING
