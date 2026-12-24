@@ -176,7 +176,7 @@ class Relight:
         self.flat: Mask = np.isin(owner, raster.role("paving", "board"))
         self.props: Mask = np.isin(owner, raster.select(lambda t: t.role == "prop" or bool(t.icon)))
         lamps = {lamp.group: lamp for lamp in reversed(raster.maps.lights)}
-        self.suns = [_colour(lamp) for lamp in lamps.values() if lamp.kind == "sun"]
+        self.suns = [lamp_colour(lamp) for lamp in lamps.values() if lamp.kind == "sun"]
         self.strengths: dict[str, Floats] = {}
         self.total = np.full(raster.shape, 1e-4)
         self.tint = np.zeros((*raster.shape, 2))  # what each lamp adds to Lab a and b
@@ -186,7 +186,7 @@ class Relight:
                 raster.maps, names[0]
             )
             self.total += strength
-            self.tint += strength[..., None] * _colour(lamps[group]) * chosen.tint
+            self.tint += strength[..., None] * lamp_colour(lamps[group]) * chosen.tint
         self.tint /= self.total[..., None]
 
     def on(self, picture: Floats) -> Floats:
@@ -209,7 +209,7 @@ class Relight:
     def level(self, picture: Floats) -> tuple[Floats, Floats]:
         """From 0 (dark) to 1 (beside a lamp), and where the painter already laid sun or moon."""
         s = self.settings
-        t = _smooth(np.log(self.total / s.dark) / np.log(s.bright / s.dark))
+        t = smooth(np.log(self.total / s.dark) / np.log(s.bright / s.dark))
         t = np.maximum(t, np.where(self.props, s.props, 0))
         patch = self._painted_patch(_lab(picture))
         return np.maximum(t, 0.85 * patch), patch
@@ -231,7 +231,7 @@ def light_at_scene_size(maps: Maps, name: str) -> Floats:
     return out
 
 
-def _colour(lamp: SceneLight) -> Floats:
+def lamp_colour(lamp: SceneLight) -> Floats:
     rgb = np.array([[[int(lamp.colour[c : c + 2], 16) / 255 for c in (0, 2, 4)]]], np.float32)
     out: Floats = TINT * cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)[0, 0, 1:].astype(float)
     return out
@@ -242,7 +242,7 @@ def _lab(rgb: Floats) -> npt.NDArray[Any]:
     return np.asarray(out)
 
 
-def _smooth(t: Floats) -> Floats:
+def smooth(t: Floats) -> Floats:
     t = np.clip(t, 0, 1)
     return t * t * (3 - 2 * t)
 

@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 ACTIONS = (
     "new", "show", "analyze", "scale", "sizes", "prompt", "compose", "layers", "maps", "pixels",
     "finish", "export", "build", "check3d",
-    "style", "learn",
+    "style", "learn", "paint-prompt",
 )  # fmt: skip
 
 
@@ -177,6 +177,28 @@ def _waiting(folder: Path) -> list[str]:
     return out
 
 
+def _paint_prompt(scene: sc.Scene, root: Path) -> Outcome:
+    """Phase 3 is done by an image model or a person: this makes all they need."""
+    if scene.guided is None:
+        raise PwError("invalid", f"{scene.name}: only a scene with a [guided] table is painted")
+    guided.require_extra()
+    from pixelwright.guided import finish as gf
+    from pixelwright.guided import prompt as gp
+    from pixelwright.guided.check3d import BRIEF, read_brief
+    from pixelwright.guided.maps import load_maps
+
+    folder = scene.path.with_suffix("")
+    maps = load_maps(folder / "maps")
+    raw = sc.table(scene.guided.get("finish", {}), "guided.finish")
+    light = gf.settings_from(raw, set(maps.light_groups()))
+    style = styles.text(root, scene.guided.get("style", styles.DEFAULT), styles.PROMPT)
+    said = gp.text(maps, style, read_brief(folder / BRIEF), light)
+    paths = gp.save(folder, said, maps, light)
+    order = [found.group for found in gp.lights(maps, light)]
+    return Outcome(outputs=[str(p) for p in paths], data={"lights": order},
+                   text=f"{folder.name}: {paths[0]}, to send with one of the renders")  # fmt: skip
+
+
 def _check3d(scene: sc.Scene) -> Outcome:
     """The coherence review: measures the model, and keeps what was answered."""
     if scene.guided is None:
@@ -272,6 +294,7 @@ def _build(scene: sc.Scene, start: str | None) -> Outcome:
     "scenes in layers: new, show, analyze, scale --at Y, sizes, prompt --at Y, compose, layers; "
     "from a 3D model: maps (runs Blender), pixels, finish, export, "
     "or build, which runs those that are out of date; check3d reviews the model; "
+    "paint-prompt writes what the painter gets; "
     "style <name> starts a style, learn <scene> adds the ramps of an approved scene to its style",
     Param("action", positional=True, required=True, choices=ACTIONS),
     Param("name", help="scene name: scenes/<name>.toml", positional=True),
@@ -372,6 +395,8 @@ def cmd_scene(root: Path, a: dict[str, Any]) -> Outcome:
                        text=text)  # fmt: skip
     if action in gd.PHASES:
         return _phase(scene, action, a["compare"])
+    if action == "paint-prompt":
+        return _paint_prompt(scene, project.root)
     if action == "check3d":
         return _check3d(scene)
     if action == "build":

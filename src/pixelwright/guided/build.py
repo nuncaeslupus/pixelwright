@@ -186,7 +186,17 @@ class Record:
 
 def _beside_the_model(folder: Path) -> tuple[str, ...]:
     """What `model.py` may use: code, pictures and data in its folder, but not our own files."""
-    ours = {"maps", "plan", "finish", "export", "__pycache__", RECORD, "review.json", "scene.glb"}
+    ours = {
+        "maps",
+        "to-paint",
+        "plan",
+        "finish",
+        "export",
+        "__pycache__",
+        RECORD,
+        "review.json",
+        "scene.glb",
+    }
     names = [
         path.relative_to(folder).as_posix()
         for path in folder.rglob("*")

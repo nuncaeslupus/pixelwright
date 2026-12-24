@@ -60,7 +60,10 @@ def main(job: dict[str, Any]) -> None:
         "objects": [_thing(i, o) for i, o in enumerate(meshes, 1)],
     }
     (out / "objects.json").write_text(json.dumps(described), encoding="utf-8")
+    world, seen_through = scene.world, scene.render.film_transparent
     np.savez_compressed(out / "maps.npz", **_maps(scene, meshes, lamps, job))
+    scene.world, scene.render.film_transparent = world, seen_through
+    _plain(scene, out / "render.png", job)
     _simplified(out / "scene.glb", meshes)
 
 
@@ -218,6 +221,17 @@ def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) 
     scene.view_layers[0].material_override = None
     file.unlink()
     return maps
+
+
+def _plain(scene: Any, file: Path, job: dict[str, Any]) -> None:
+    """The scene as the model made it, with its materials and all its lamps, to paint over."""
+    render, cycles, clean = scene.render, scene.cycles, _denoises()
+    cycles.samples, cycles.use_denoising = job["plain_samples"] * (1 if clean else 4), clean
+    render.resolution_x, render.resolution_y = job["size"]
+    render.image_settings.file_format, render.image_settings.color_depth = "PNG", "8"
+    render.image_settings.color_mode = "RGB"
+    render.filepath = str(file)
+    bpy.ops.render.render(write_still=True)
 
 
 def _denoises() -> bool:

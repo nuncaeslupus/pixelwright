@@ -20,7 +20,9 @@ ENV_BINARY = "PW_BLENDER"
 DRIVER = Path(__file__).with_name("blender_driver.py")
 EDGES, CONTACT, LIGHT = 6, 4, 3  # samples per pixel of the scene, along each side
 LIGHT_SAMPLES = 48
+PLAIN_SAMPLES = 24
 FILES = ("objects.json", "maps.npz")
+RENDER = "render.png"  # to paint over
 LINES = 12  # of what Blender said, when it fails
 
 
@@ -59,6 +61,7 @@ def render_maps(model: Path, folder: Path, scene_size: tuple[int, int]) -> Maps:
             "contact_size": [CONTACT * n for n in scene_size],
             "light_size": [LIGHT * n for n in scene_size],
             "light_samples": LIGHT_SAMPLES,
+            "plain_samples": PLAIN_SAMPLES,
         }
         (out / "job.json").write_text(json.dumps(job), encoding="utf-8")
         _run(program, out / "job.json")
@@ -67,6 +70,8 @@ def render_maps(model: Path, folder: Path, scene_size: tuple[int, int]) -> Maps:
         for name in FILES:
             (out / name).replace(folder / "maps" / name)
         (out / "scene.glb").replace(folder / "scene.glb")
+        if (out / RENDER).is_file():
+            (out / RENDER).replace(folder / "maps" / RENDER)
     return maps
 
 
