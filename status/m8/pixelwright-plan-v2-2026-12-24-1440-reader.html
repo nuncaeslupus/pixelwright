@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="arsenal-source-sha256" content="e9ee497adf25016333e9ecdef388ef108e161e4c562a3fe72edf76f7989d6996">
+<meta name="arsenal-source-sha256" content="452e73b7c637ef83241e9ea75533af40c03c72d2f691e80d51d8cdeaa2d88c5d">
 <title>Plan: scenes guided by a 3D model — (M8) (annotatable)</title>
 <style>:root{
   --bg:#fbfaf7;--fg:#1d1c1a;--muted:#5f5c56;--line:#e3ded4;
@@ -389,7 +389,7 @@ the painting back.</p></div>
 <tbody>
 <tr>
 <td>T83</td>
-<td>Freeze the tavern: model, painting, maps, output of each phase, lessons. Source: the owner's project files, folder <code>3d-taberna/</code>: painting <code>gemini/14-geometria-v5.jpg</code>, maps <code>masks-v5/</code>, scripts and approved still in <code>equilibrio-v16/</code> (<code>16-luz3-320.png</code>). Other versions there are history. The model is <code>tavern-v5c.py</code>: object names, parts and materials are identical to those maps, only the uneven edges of the stones differ, because the maps were rendered before its noise had a fixed seed. The still needs these settings of <code>finish.py</code>, kept with the fixture: <code>drama=3.6,.65,.45,.017,.25,.42,.4 gone=102,71</code>. To save space, light may go down to 640x360 and the painting stays a JPEG</td>
+<td>Freeze the tavern: model, painting, maps, output of each phase, lessons. Source: the owner's project files, folder <code>3d-taberna/</code>: painting <code>gemini/14-geometria-v5.jpg</code>, maps <code>masks-v5/</code>, scripts and approved still in <code>equilibrio-v16/</code> (<code>16-luz3-320.png</code>). Other versions there are history. The model is <code>tavern-v5c.py</code>: object names, parts and materials are identical to those maps, only the uneven edges of the stones differ, because the maps were rendered before its noise had a fixed seed. The still needs these settings of <code>finish.py</code>, kept with the fixture: <code>drama=3.6,.65,.45,.017,.25,.42,.4 gone=102,71</code>. Light stays at 960x540 in float16 (smaller light moves the still by more than 1); distance may lose its last bits, and the painting stays a JPEG</td>
 <td>tests</td>
 <td>S</td>
 <td>—</td>
@@ -525,7 +525,7 @@ the painting back.</p></div>
 <td>T92, T93, T95</td>
 <td>—</td>
 <td><code>code_changes == 0</code></td>
-<td>owner compares it with the tavern; <code>test_square_builds_from_settings</code> in <code>tests/guided/test_square.py</code>: builds with settings only. The gate also runs <code>git diff --exit-code origin/main -- src</code>: nothing in <code>src/</code> changes</td>
+<td>owner compares it with the tavern; <code>test_square_builds_from_settings</code> in <code>tests/guided/test_square.py</code>: builds with settings only. The gate also runs <code>git diff --exit-code origin/main...HEAD -- src</code>: nothing in <code>src/</code> changes</td>
 </tr>
 <tr>
 <td>T97</td>
@@ -1101,7 +1101,7 @@ and T93 needs Godot on the machine that runs it.</p></div>
     // Which picture files belong to which note. Its own block, so a reader or
     // seeder from before pictures reads the notes and ignores it.
     if(files.length){lines.push('<!-- SPEC-NOTES-PICTURES');lines.push(JSON.stringify(picmap));lines.push('-->');}
-    lines.push(reviewNotesBlock({v:1,page:'pixelwright-plan-v2',built:'2026-12-24T14:34Z',source:'e9ee497adf25016333e9ecdef388ef108e161e4c562a3fe72edf76f7989d6996',items:items}));
+    lines.push(reviewNotesBlock({v:1,page:'pixelwright-plan-v2',built:'2026-12-24T14:40Z',source:'452e73b7c637ef83241e9ea75533af40c03c72d2f691e80d51d8cdeaa2d88c5d',items:items}));
     lines.push('<!-- SPEC-NOTES-DATA');
     lines.push(JSON.stringify(data));
     lines.push('-->');
