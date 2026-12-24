@@ -77,6 +77,21 @@ def test_a_wrong_choice_of_painting_is_explained(shed: Path, raw: object, says: 
         Mixer(load_maps(shed / "maps"), paint, some)
 
 
+def test_a_thing_goes_over_its_material_in_any_order(shed: Path) -> None:
+    """`Mixer` walked a set: the winner changed with the hash seed of the process."""
+    maps = load_maps(shed / "maps")
+    names = ("painting", *"abcdefgh")
+    paintings = {name: Image.new("RGB", (960, 540)) for name in names}
+    pictures = {name: flat(maps, 20 * i) for i, name in enumerate(names, 1)}
+    owner = Raster.build(maps, paintings["painting"]).most(maps["object"].astype(int))
+    for thing, value in zip("abcdefgh", range(40, 181, 20), strict=True):
+        for material in set("abcdefgh") - {thing}:
+            parts = {"crate": thing, "material:oak": material}
+            for order in (parts, dict(reversed(parts.items()))):
+                out = Mixer(maps, Paint(parts=order), paintings).picture(pictures)
+                assert abs(out[owner == 3] - value).max() < 1
+
+
 def test_paintings_need_a_plain_name(shed: Path) -> None:
     assert list(others(shed)) == ["blue"]
     (shed / "paintings/My Painting.png").write_bytes(b"")
@@ -133,7 +148,28 @@ def test_desk_page_and_the_look_that_comes_back(
     capsys.readouterr()
     assert pw(shed, "desk", "shed", "--look", '{"gian": 2}') != 0
     assert "a look has no gian" in "".join(capsys.readouterr())
+    for wrong, says in (
+        ({"paint": {"base": "nope"}}, "no painting nope"),
+        ({"paint": {"parts": {"piano": "blue"}}}, "nothing is called 'piano'"),
+    ):
+        assert pw(shed, "desk", "shed", "--look", json.dumps(wrong)) != 0
+        assert says in "".join(capsys.readouterr())
     assert json.loads((shed / "look.json").read_text(encoding="utf-8")) == look
+
+
+def test_a_look_that_went_bad_is_told_and_replaced(
+    shed: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    kept = shed / "look.json"
+    assert pw(shed, "pixels", "shed") == 0
+    for bad in ('{"paint": {"base": "gone"}}', '{"lights": {"neon": {"weight": 1}}}', "{"):
+        for command in ("desk", "finish"):
+            kept.write_text(bad, encoding="utf-8")
+            capsys.readouterr()
+            assert pw(shed, command, "shed") != 0
+            assert "look.json" in "".join(capsys.readouterr()), (command, bad)
+        assert pw(shed, "desk", "shed", "--look", '{"gain": 1.2}') == 0
+        assert json.loads(kept.read_text(encoding="utf-8")) == {"gain": 1.2}
 
 
 def test_finish_names_the_groups_of_a_style_that_the_scene_lacks(
@@ -155,6 +191,8 @@ def test_finish_names_the_groups_of_a_style_that_the_scene_lacks(
 def test_neutral_settings_change_nothing(shed: Path) -> None:
     assert FinishSettings().paint.plain
     assert settings_from({"paint": {"base": "painting"}}, set()).paint.plain
+    # the page always writes the second painting, also when nothing of it is used
+    assert Paint(second="blue").plain and not Paint(second="blue", amount=0.1).plain
 
 
 def test_desk_shows_what_the_finish_will_make(shed: Path, browser: Any) -> None:
@@ -181,5 +219,14 @@ def test_desk_shows_what_the_finish_will_make(shed: Path, browser: Any) -> None:
             shown = np.array(drawn, float).reshape(36, 64, 4)[..., :3]
             made = Relight(raster, settings_from(look, {"lamp"})).on(np.asarray(picture, float))
             assert abs(shown - made).max() < 4
+        # a thing that is out of sight has no pixels: it must not take those of the open sky
+        mixed = (
+            "p => Array.from(desk.render({...desk.D.scene, paint: p}, new Uint8ClampedArray(9216)))"
+        )
+        paint = {"base": "painting", "with": "", "amount": 0, "parts": {}, "ground": ""}
+        page.evaluate("() => desk.kinds.fill(0, 0, 64)")
+        as_is = page.evaluate(mixed, paint)
+        assert page.evaluate(mixed, {**paint, "parts": {"cellar": "blue"}}) == as_is
+        assert page.evaluate(mixed, {**paint, "parts": {"crate": "blue"}}) != as_is
     finally:
         page.close()

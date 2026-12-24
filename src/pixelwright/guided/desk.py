@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image
 
 from pixelwright.guided import GuidedError
-from pixelwright.guided.blend import MAIN, MATERIAL, kind, open_painting, others
+from pixelwright.guided.blend import MAIN, MATERIAL, check_paint, kind, open_painting, others
 from pixelwright.guided.finish import (
     MIDDLE,
     FinishSettings,
@@ -47,7 +47,7 @@ def look_of(settings: FinishSettings, groups: list[str]) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def check_look(text: str, maps: Maps) -> dict[str, Any]:
+def check_look(text: str, maps: Maps, folder: Path) -> dict[str, Any]:
     """A look from the page. Refuses what `[guided.finish]` would refuse."""
     try:
         raw = json.loads(text)
@@ -57,7 +57,7 @@ def check_look(text: str, maps: Maps) -> dict[str, Any]:
         raise GuidedError("the look must be a table of settings, as the desk copies it")
     if unknown := set(raw) - {"lights", "paint", *SLIDERS}:
         raise GuidedError(f"a look has no {', '.join(sorted(unknown))}")
-    settings_from(raw, set(maps.light_groups()))
+    check_paint(maps, settings_from(raw, set(maps.light_groups())).paint, [MAIN, *others(folder)])
     return raw
 
 
@@ -66,6 +66,7 @@ def page(
 ) -> str:
     """One file with nothing beside it. `scene`: the settings of the scene without its look."""
     names, w, h = [MAIN, *others(folder)], *maps.scene_size
+    check_paint(maps, now.paint, names)
     paintings = {name: open_painting(path) for name, path in others(folder).items()}
     paintings[MAIN] = painting
     pictures = {}

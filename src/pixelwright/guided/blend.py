@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -36,7 +36,8 @@ class Paint:
 
     @property
     def names(self) -> set[str]:
-        return {self.base, self.second, self.ground, *self.parts.values()} - {""}
+        second = self.second if self.amount else ""
+        return {self.base, second, self.ground, *self.parts.values()} - {""}
 
     @property
     def plain(self) -> bool:
@@ -109,41 +110,42 @@ def ground_of(raster: Raster) -> Mask:
     return np.asarray(np.isin(raster.most(raster.ids), raster.role("paving", "board")))
 
 
+def check_paint(maps: Maps, paint: Paint, paintings: Collection[str]) -> None:
+    """Refuses a painting or a part that is not there."""
+    if missing := paint.names - set(paintings):
+        raise GuidedError(
+            f"[guided.finish.paint] no painting {', '.join(sorted(missing))}: "
+            f"there is {', '.join(sorted(paintings))}"
+        )
+    for part in paint.parts:
+        if not _named(maps, part)[1]:
+            kinds = ", ".join(sorted({kind(t) for t in maps.things.values()}))
+            raise GuidedError(f"[guided.finish.paint] nothing is called {part!r}: {kinds}")
+
+
+def _named(maps: Maps, part: str) -> tuple[int, list[int]]:
+    """The things that a part speaks of, and how closely: a material, a kind, a group, a name."""
+    called = {t.id: (MATERIAL + t.material, kind(t), t.group, t.name) for t in maps.things.values()}
+    for close in range(4):
+        if ids := [i for i, names in called.items() if names[close] == part]:
+            return close, ids
+    return 0, []
+
+
 class Mixer:
     """The same choice for the paintings and for what phase 4 made of each."""
 
     def __init__(self, maps: Maps, paint: Paint, paintings: Mapping[str, Image.Image]) -> None:
-        if missing := paint.names - set(paintings):
-            raise GuidedError(
-                f"[guided.finish.paint] no painting {', '.join(sorted(missing))}: "
-                f"there is {', '.join(sorted(paintings))}"
-            )
+        check_paint(maps, paint, paintings)
         self.paint = paint
         self.rasters = {n: Raster.build(maps, paintings[n]) for n in paint.names | {paint.base}}
         some = self.rasters[paint.base]
         self.k, ids, owner = some.k, some.ids, some.most(some.ids)
-        self.taken = {
-            name: self._taken(maps, [part for part, n in paint.parts.items() if n == name])
-            for name in set(paint.parts.values())
-        }
-        self.fine = {name: np.isin(ids, taken) for name, taken in self.taken.items()}
-        self.coarse = {name: np.isin(owner, taken) for name, taken in self.taken.items()}
+        # what is said of one thing goes over what is said of all its material
+        parts = sorted((*_named(maps, part), name) for part, name in paint.parts.items())
+        self.fine = [(name, np.isin(ids, taken)) for _, taken, name in parts]
+        self.coarse = [(name, np.isin(owner, taken)) for _, taken, name in parts]
         self.ground = ground_of(some)
-
-    @staticmethod
-    def _taken(maps: Maps, parts: list[str]) -> list[int]:
-        found: list[int] = []
-        for part in parts:
-            ids = [
-                t.id
-                for t in maps.things.values()
-                if part in (kind(t), t.group, t.name, MATERIAL + t.material)
-            ]
-            if not ids:
-                kinds = ", ".join(sorted({kind(t) for t in maps.things.values()}))
-                raise GuidedError(f"[guided.finish.paint] nothing is called {part!r}: {kinds}")
-            found += ids
-        return found
 
     def picture(self, pictures: Mapping[str, npt.NDArray[Any]]) -> Floats:
         """Of phase 4, at the size of the scene."""
@@ -164,12 +166,12 @@ class Mixer:
             out = self._ground(out, labs[self.paint.ground], full)
         return Image.fromarray(to_rgb(out).round().astype(np.uint8))
 
-    def _mix(self, labs: Mapping[str, Floats], masks: Mapping[str, Mask]) -> Floats:
+    def _mix(self, labs: Mapping[str, Floats], masks: list[tuple[str, Mask]]) -> Floats:
         p = self.paint
         out = labs[p.base].copy()
         if p.amount:
             out += p.amount * (labs[p.second] - out)
-        for name, mask in masks.items():
+        for name, mask in masks:
             out[mask] = labs[name][mask]
         return out
 

@@ -520,10 +520,11 @@ The page copies its settings as text, which are those of `[guided.finish]`:
 - `patch`, `brightness`, `contrast`, `saturation` and `warmth` come after the light;
 - `[guided.finish.paint]` has `base`, `with` and `amount` (0 to 1), `parts` (`door = "day"`, or
   `"material:oak" = "day"`) and `ground`, the painting that gives the sun or moon on the ground.
-  The main painting is called `painting`.
+  The main painting is called `painting`. What is said of a thing goes over what is said of its material.
 
 `pw scene desk <name> --look <text or file>` keeps them in `look.json`. The next build makes the finish
-and the export again. The desk chooses a still picture; light that changes while playing belongs to the
+and the export again. A look holds every setting that the page has, so a later change of one of those in the
+scene file or its style shows only when the look is made again or deleted. The desk chooses a still picture; light that changes while playing belongs to the
 engine (D-M8-18).
 
 `review.html` is one file with the still, the preview, the painting, the plan and the maps at whole zoom.

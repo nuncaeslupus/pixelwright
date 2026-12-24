@@ -77,7 +77,12 @@ def _guided(
             picture = image.convert("RGB")
     except (OSError, Image.DecompressionBombError) as exc:
         raise PwError("invalid", f"{painting}: not a readable picture ({exc})") from exc
-    return work(folder, maps, picture, settings)
+    try:
+        return work(folder, maps, picture, settings)
+    except guided.GuidedError as exc:
+        if "[guided.finish" in str(exc) and (folder / LOOK).is_file():
+            raise PwError("invalid", f"{exc} (look for it in {folder / LOOK} too)") from exc
+        raise
 
 
 def _maps(scene: sc.Scene, older: str | None) -> Outcome:
@@ -157,7 +162,7 @@ def _desk(scene: sc.Scene, before: Mapping[str, Any], look: str | None) -> Outco
             text = look if look.lstrip().startswith("{") else Path(look).read_text(encoding="utf-8")
             kept = folder / LOOK
             kept.write_text(
-                json.dumps(gk.check_look(text, maps), indent=1) + "\n", encoding="utf-8"
+                json.dumps(gk.check_look(text, maps, folder), indent=1) + "\n", encoding="utf-8"
             )
             return Outcome(outputs=[str(kept)], text=f"{folder.name}: {kept}; now `pw scene build`")
         plain = gf.settings_from(before.get("finish", {}), groups)
@@ -261,6 +266,8 @@ def _paint_prompt(scene: sc.Scene, root: Path) -> Outcome:
     style = styles.text(root, scene.guided.get("style", styles.DEFAULT), styles.PROMPT)
     said = gp.text(maps, style, read_brief(folder / BRIEF), light)
     out = folder / gp.FOLDER
+    out.mkdir(exist_ok=True)
+    (out / gp.TEXT).write_text(said, encoding="utf-8")
     paths = [out / gp.TEXT, *(out / name for name in gb.TO_PAINT)]
     model = folder / "model.py"
     made = min((p.stat().st_mtime for p in paths[1:] if p.is_file()), default=0.0)
@@ -269,9 +276,7 @@ def _paint_prompt(scene: sc.Scene, root: Path) -> Outcome:
         try:
             gb.render_to_paint(model, out, (scene.width, scene.viewport[1]))
         except gb.BlenderMissing as exc:
-            raise PwError("missing", str(exc)) from exc
-    out.mkdir(exist_ok=True)
-    paths[0].write_text(said, encoding="utf-8")
+            raise PwError("missing", f"{paths[0]} is written, its renders not: {exc}") from exc
     order = [found.group for found in gp.lights(maps, light)]
     return Outcome(outputs=[str(p) for p in paths], data={"lights": order},
                    text=f"{folder.name}: {paths[0]}, to send with one of the renders")  # fmt: skip
@@ -416,7 +421,9 @@ def cmd_scene(root: Path, a: dict[str, Any]) -> Outcome:
     scene = sc.load_scene(project, name)
     if scene.guided is not None:
         before = styles.resolve(project.root, scene.guided)
-        scene = replace(scene, guided=_with_look(scene, before))
+        # a new look takes the place of the old one, whatever that one says
+        now = before if action == "desk" and a["look"] is not None else _with_look(scene, before)
+        scene = replace(scene, guided=now)
         if action == "desk":
             return _desk(scene, before, a["look"])
     if action == "desk":

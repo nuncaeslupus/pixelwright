@@ -64,7 +64,7 @@ const light=(()=>{const b=atob(D.light),n=new Uint16Array(b.length/2);for(let i=
 let P={},PATCHES={},kinds,stuff,flag,st,hot=null,picked=null,wide=false,past=[],next=[],busy=false,cmp=false;
 const png=async b=>{const im=new Image;im.src='data:image/png;base64,'+b;await im.decode();const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);return x.getImageData(0,0,W,H).data};
 function mixed(p){const lab=Float32Array.from(P[p.base]);if(p.amount&&p.with){const B=P[p.with];for(let i=0;i<N*3;i++)lab[i]+=p.amount*(B[i]-lab[i])}
-const by=[new Map,new Map];for(const[k,s]of Object.entries(p.parts)){const m=k.startsWith(D.material);by[+m].set((m?D.materials:D.kinds).indexOf(m?k.slice(D.material.length):k)+1,P[s])}
+const by=[new Map,new Map];for(const[k,s]of Object.entries(p.parts)){const m=k.startsWith(D.material);const n=(m?D.materials:D.kinds).indexOf(m?k.slice(D.material.length):k);if(n>=0)by[+m].set(n+1,P[s])}
 if(by[0].size||by[1].size)for(let i=0;i<N;i++){const s=by[0].get(kinds[i])||by[1].get(stuff[i]);if(s)for(let c=0;c<3;c++)lab[i*3+c]=s[i*3+c]}
 if(p.ground){const E=P[p.ground],a=PATCHES[p.ground],b=patchOf(lab);for(let i=0;i<N;i++)if(flag[i]&2){const m=Math.max(a[i],b[i]);if(m>.04){const u=Math.min(1,1.3*m);for(let c=0;c<3;c++)lab[i*3+c]+=(E[i*3+c]-lab[i*3+c])*u}}}return lab}
 function render(q,out){const lab=mixed(q.paint),patch=patchOf(lab),span=Math.log(q.bright/q.dark),sun=SUN?SUN.tint:[0,0],more=q.patch-1,L3=LAMPS.map((l,n)=>[q.lights[l.name].weight,l.tint[0]*q.lights[l.name].tint,l.tint[1]*q.lights[l.name].tint,n*N]);
@@ -86,7 +86,7 @@ const el=(t,on,p)=>{const b=document.createElement('button');b.textContent=t;b.o
 const seg=(id,v,list,on)=>$(id).replaceChildren(...list.map(s=>el(say(s),()=>on(s),v===s)));
 const taken=k=>k===GROUND?st.paint.ground:st.paint.parts[k]||'',take=(k,s)=>change(()=>{if(k===GROUND)st.paint.ground=s;else if(s)st.paint.parts[k]=s;else delete st.paint.parts[k]});
 function sync(){const p=st.paint;for(const s of ALL){const v=Math.round(s.get(st));$(s.id).value=v;$(s.id+'-o').textContent=(v>0&&!s.unit?'+':'')+v+(s.unit?' '+s.unit:'')}
-if(SRC.length>1){if(!p.with||p.with===p.base){p.with=SRC.find(s=>s!==p.base);p.amount=0}$('mix').value=Math.round(p.amount*100);$('mix-o').textContent=Math.round(p.amount*100)+' %';$('mixname').textContent=say(p.with).toLowerCase();
+if(SRC.length>1){if(!SRC.includes(p.with)||p.with===p.base){p.with=SRC.find(s=>s!==p.base);p.amount=0}$('mix').value=Math.round(p.amount*100);$('mix-o').textContent=Math.round(p.amount*100)+' %';$('mixname').textContent=say(p.with).toLowerCase();
 seg('base',p.base,SRC,s=>change(()=>p===st.paint&&(p.base=s)));seg('second',p.with,SRC.filter(s=>s!==p.base),s=>change(()=>st.paint.with=s))}
 $('looks').replaceChildren(...Object.entries({...LOOKS,...kept}).map(([n,l])=>el(n,()=>change(()=>st=copy(l)),same(l,st))));
 const pk=$('pick'),own=[...Object.keys(p.parts),...(p.ground?[GROUND]:[])];if(SRC.length<2)pk.replaceChildren();else if(picked){const b=document.createElement('b'),k=hot;b.textContent=say(k);
@@ -104,9 +104,9 @@ onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&e.target!==$
 const show=v=>{cmp=v;draw()},C=$('cmp');C.onpointerdown=()=>show(true);C.onpointerup=C.onpointerleave=C.onpointercancel=C.onblur=()=>show(false);C.onkeydown=e=>{if(e.key===' '||e.key==='Enter')show(true)};C.onkeyup=()=>show(false);C.oncontextmenu=e=>e.preventDefault();
 $('keep').onclick=()=>{kept['Look '+(Object.keys(kept).length+1)]=copy(st);disk('kept',kept);sync()};
 $('copy').onclick=async()=>{const t=JSON.stringify(st);try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{$('text').value=t;$('text').focus();$('text').select();$('copy').textContent='Select and copy'}setTimeout(()=>$('copy').textContent='Copy settings',1800)};
-const ok=q=>{try{const o={...copy(D.scene),...q,lights:{...copy(D.scene.lights)},paint:{...copy(D.scene.paint),parts:{},...q.paint}};for(const[n,l]of Object.entries(q.lights||{}))if(o.lights[n])o.lights[n]={...o.lights[n],...l};const p=o.paint,names=[p.base,p.with||p.base,p.ground||p.base,...Object.values(p.parts)];render(o,new Uint8ClampedArray(N*4));return names.every(s=>SRC.includes(s))&&ALL.every(s=>Number.isFinite(s.get(o)))?o:null}catch{return null}};
+const ok=q=>{try{const o={...copy(D.scene),...q,lights:{...copy(D.scene.lights)},paint:{...copy(D.scene.paint),parts:{},...q.paint}};for(const[n,l]of Object.entries(q.lights||{}))if(o.lights[n])o.lights[n]={...o.lights[n],...l};const p=o.paint,names=[p.base,p.amount&&p.with||p.base,p.ground||p.base,...Object.values(p.parts)];render(o,new Uint8ClampedArray(N*4));return names.every(s=>SRC.includes(s))&&ALL.every(s=>Number.isFinite(s.get(o)))?o:null}catch{return null}};
 $('use').onclick=()=>{let q=null;try{q=JSON.parse($('text').value)}catch{}q=q&&ok(q);$('told').textContent=q?'':'These are not settings for this scene.';if(q)change(()=>st=q)};
 const start=async d=>{const m=await png(D.parts);kinds=new Uint8Array(N);stuff=new Uint8Array(N);flag=new Uint8Array(N);for(let i=0;i<N;i++){kinds[i]=m[i*4];stuff[i]=m[i*4+1];flag[i]=m[i*4+2]}
-for(const s of SRC){P[s]=toLab(await png(D.paintings[s]));PATCHES[s]=patchOf(P[s])}kept=disk('kept')||{};const was=disk('now');st=(d?.st&&ok(d.st))||(was&&same(was.of,D.scene)&&same(D.now,D.scene)&&ok(was.st))||copy(D.now);past=d?.past||[];sync();window.desk={render,D,N}};
+for(const s of SRC){P[s]=toLab(await png(D.paintings[s]));PATCHES[s]=patchOf(P[s])}kept=disk('kept')||{};const was=disk('now');st=(d?.st&&ok(d.st))||(was&&same(was.of,D.scene)&&same(D.now,D.scene)&&ok(was.st))||copy(D.now);past=d?.past||[];sync();window.desk={render,D,N,kinds}};
 const h=window.claude?.hot;h?.snapshot?.(()=>({st,past}));h?.ready?h.ready(start):start(h?.data);
 }</script></body></html>

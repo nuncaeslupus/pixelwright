@@ -114,6 +114,10 @@ def test_paint_prompt_command_renders_only_when_the_model_changes(
         assert answer["ok"], answer
         return answer
 
+    monkeypatch.setenv(blender.ENV_BINARY, "no-such-program")
+    assert main(["scene", "paint-prompt", "shed", "--workspace", str(tmp_path)]) != 0
+    assert "prompt.md is written" in "".join(capsys.readouterr())
+    assert (folder / "to-paint/prompt.md").is_file()
     monkeypatch.setenv(blender.ENV_BINARY, sys.executable)
     monkeypatch.setattr(subprocess, "run", blender_makes)
     assert run()["data"] == {"lights": ["lamp"]}

@@ -40,7 +40,7 @@ def find_blender() -> Path:
         )
         raise BlenderMissing(
             f"Blender: {where}. Install it (blender.org) or set {ENV_BINARY} to its program; "
-            "only `pw scene maps` needs it, the other phases read saved maps"
+            "only `pw scene maps` and the renders of `pw scene paint-prompt` need it"
         )
     return Path(found)
 
