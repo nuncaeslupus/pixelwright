@@ -128,6 +128,8 @@ def _thing(number: int, o: Any) -> dict[str, Any]:
         thing["round"] = True
     if o.get("icon"):
         thing["icon"] = str(o["icon"])
+    if o.get("use"):
+        thing["use"] = str(o["use"])
     return thing
 
 

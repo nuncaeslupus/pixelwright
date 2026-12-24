@@ -34,6 +34,7 @@ OPTIONAL = {"contact", "floor"}
 LIGHT = "light_"
 SHARP, SMOOTH = 4, 2  # smallest multiple of the scene's size: maps with edges, and light
 KINDS = ("point", "sun")
+USES = ("", "door", "place")
 Point = tuple[float, float, float]
 
 
@@ -76,6 +77,7 @@ class Thing:
     width: tuple[float, float] | None = None  # metres: across the axis, and up
     round: bool = False
     icon: str = ""  # "mug.body": this part of the thing is drawn as an icon
+    use: str = ""  # a door, or a place where a person has something to do
 
 
 @dataclass(frozen=True)
@@ -280,6 +282,9 @@ def _thing(raw: dict[str, Any], where: str) -> Thing:
     turned = raw.get("round", False)
     if not isinstance(turned, bool):
         raise MapsError(f"objects.json: {where}.round must be true or false")
+    use = str(raw.get("use", ""))
+    if use not in USES:
+        raise MapsError(f"objects.json: {where}.use must be door or place, got {use!r}")
     width = _numbers(raw["width"], 2, f"{where}.width") if "width" in raw else None
     return Thing(
         int(number),
@@ -293,4 +298,5 @@ def _thing(raw: dict[str, Any], where: str) -> Thing:
         cast("tuple[float, float] | None", width),
         turned,
         str(raw.get("icon", "")),
+        use,
     )
