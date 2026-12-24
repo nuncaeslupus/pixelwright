@@ -4,6 +4,7 @@ title: "T94: Measure the classics"
 label: "T94: measure the classics"
 priority: 5
 tags: [m8]
+status: merged
 touches: [benchmarks/classics.py]
 ---
 
