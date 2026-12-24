@@ -17,6 +17,7 @@
   with the 3D scene underneath (D-M8-15); D-M8-18 marks where the engine starts. Approved the same day; sections 5 and 6 added with the plan
 - r5: the owner agreed in chat, without annotations, on what a style is, and asked for camera distance to count (D-M8-19)
 - r6: section 5, `export/`: what the test in Godot (T93) found missing: `shade.png`, `falls` and `no_shadow`
+- r7: mist (`air_<group>`, `mist`, `haze`) and the chain icon, asked for by the owner on seeing the crypt
 
 ---
 
@@ -243,7 +244,7 @@ freezes the approved tavern as test data, so that every later step is measured a
     25 % stronger (2.2 to 2.3), so it is chosen from the still. The export lists the ramps, and an engine can do the same. A ramp
     with too few steps is what made whole patches change colour at once in the first flicker tests.
 - **D-M8-8 Icons.** Props too small to survive a reduction (a beer mug) are drawn from a small
-  set of shapes in their painted colours. The set starts with candle (phase 4) and mug (phase 5); the crypt added the skull (phase 5).
+  set of shapes in their painted colours. The set starts with candle (phase 4) and mug (phase 5); the crypt added the skull and the chain (phase 5).
 - **D-M8-9 A model is reviewed before anyone sees it.** The model starts from a brief: place, period,
   who lives or works there and how many, what is outside each opening, what gives light, and how
   real the world is (`real`, `stylised` or `fantasy`). The owner chooses where to begin: from the
@@ -395,6 +396,7 @@ and `normal`; light, which is smooth, may be any whole multiple from 2. `contact
 | `contact` | uint8 | 0 open, 255 in a closed corner |
 | `floor` | uint8 | 1 where a character can stand |
 | `light_<group>` | float16 x 3 | Light of one group alone on white surfaces, shadows included |
+| `air_<group>` | float32 | Optional. Metres of air lit by the sun or moon of that group along each line of sight, up to what is seen; same sizes as light. The driver writes it for lamps of type SUN |
 
 ```json
 {"version": 1, "size": [1920, 1080], "scene_size": [320, 180],
@@ -410,7 +412,7 @@ For now `tilt` must be 0: phase 4 refuses another angle until a scene needs it (
 A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
 names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. `width` is
 measured across the axis and then up; `power` compares the lamps with each other (10 if left out); for an upright axis, along x and then y. `box`, `axis`, `width`, `round` and `icon` are optional. `icon` says which part of an
-icon (D-M8-8) an object is: `mug.body`, `mug.hoop`, `mug.foam` or `mug.handle`, and `skull.bone` or `skull.eye`, all in one `group`. `use` is `door`, or `place` for
+icon (D-M8-8) an object is: `mug.body`, `mug.hoop`, `mug.foam` or `mug.handle`, `skull.bone` or `skull.eye`, and `chain.link` for all of a hanging chain, all in one `group`. `use` is `door`, or `place` for
 what a person comes to (a bar, a bed); only the review reads it. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
 
@@ -519,6 +521,9 @@ from another one. It works out the light in the browser as phase 5 does, and a t
 The page copies its settings as text, which are those of `[guided.finish]`:
 
 - `patch`, `brightness`, `contrast`, `saturation` and `warmth` come after the light;
+- `haze` (0 to 1) is damp air over what is far, and `mist` (0 to 1) in the settings of a light shows its beam
+  from the window to the ground. Both come after the light, in flat bands, in the colour of the sun or moon.
+  Nobody has to paint them, and the painter must not: mist in the painting cannot be moved or taken away;
 - `[guided.finish.paint]` has `base`, `with` and `amount` (0 to 1), `parts` (`door = "day"`, or
   `"material:oak" = "day"`) and `ground`, the painting that gives the sun or moon on the ground.
   The main painting is called `painting`. What is said of a thing goes over what is said of its material.
@@ -586,6 +591,8 @@ checks on its frames hold both. What it taught:
 - A lamp of `power` p gives a pale surface about `0.55 * p / (4 * pi^2 * d^2)` at d metres, in the units of the
   light maps, before its `weight`.
 - `light_<group>.png` of a painted sun or moon does not show the painted patch: use `shade.png` for it.
+- Mist and haze are already in `background.png`. A character walks in front of them, not through them, until
+  the export has them apart.
 - Light from behind reaches only the edge of a drawing. Bars show wide across a body only when the window
   is on the camera's side of it, which is decided in the 3D model.
 

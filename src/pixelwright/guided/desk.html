@@ -45,12 +45,14 @@ const D=JSON.parse(document.getElementById('data').textContent),[W,H]=D.size,N=W
 const say=s=>{s=s.replace(D.material,'all ').replace(/[_-]/g,' ');return s[0].toUpperCase()+s.slice(1)},copy=o=>JSON.parse(JSON.stringify(o)),round=(v,n=4)=>+v.toFixed(n);
 // --- what can be moved: a setting of the scene, shown as a person would say it
 const plain=(id,text,lo,hi,k,times,unit)=>({id,text,lo,hi,unit,get:q=>q[k]*times,set:(q,v)=>q[k]=round(v/times)});
+const bytes=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0)),FAR=bytes(D.haze.steps),BEAMS=Object.fromEntries(LAMPS.map(l=>[l.name,l.beam&&bytes(l.beam)]));
 const S=[['Lights',LAMPS.flatMap(({name:g})=>{const one=D.scene.lights[g].weight||1;return[
 {id:'weight-'+g,text:say(g),lo:0,hi:400,unit:'%',lamp:g,get:q=>q.lights[g].weight/one*100,set:(q,v)=>q.lights[g].weight=round(v/100*one)},
-{id:'tint-'+g,text:say(g)+', colour',lo:0,hi:250,unit:'%',lamp:g,get:q=>q.lights[g].tint*100,set:(q,v)=>q.lights[g].tint=round(v/100)}]})],
+{id:'tint-'+g,text:say(g)+', colour',lo:0,hi:250,unit:'%',lamp:g,get:q=>q.lights[g].tint*100,set:(q,v)=>q.lights[g].tint=round(v/100)},
+...(BEAMS[g]?[{id:'mist-'+g,text:say(g)+', beam in the mist',lo:0,hi:100,unit:'%',lamp:g,get:q=>q.lights[g].mist*100,set:(q,v)=>q.lights[g].mist=round(v/100)}]:[])]})],
 ['Shadows',[{id:'depth',text:'How dark they get',lo:0,hi:95,unit:'%',get:q=>100-q.floor*100,set:(q,v)=>q.floor=round(1-v/100)},
 {id:'reach',text:'How far light reaches',lo:25,hi:400,unit:'%',get:q=>D.scene.dark/q.dark*100,set:(q,v)=>{q.dark=round(D.scene.dark*100/v,6);q.bright=round(D.scene.bright*100/v,6)}},
-plain('gain','Brightness beside a lamp',80,150,'gain',100,'%'),...(LAMPS.some(l=>l.sun)?[plain('patch','Painted '+GROUND.toLowerCase(),0,200,'patch',100,'%')]:[])]],
+plain('haze','Damp air over what is far',0,100,'haze',100,'%'),plain('gain','Brightness beside a lamp',80,150,'gain',100,'%'),...(LAMPS.some(l=>l.sun)?[plain('patch','Painted '+GROUND.toLowerCase(),0,200,'patch',100,'%')]:[])]],
 ['Colour',[plain('brightness','Brightness',-25,25,'brightness',1,''),plain('contrast','Contrast',-50,50,'contrast',100,''),plain('saturation','Saturation',0,200,'saturation',100,'%'),plain('warmth','Cooler or warmer',-20,20,'warmth',1,'')]]];
 const ALL=S.flatMap(s=>s[1]),LOOKS={'As in the scene file':D.scene};if(JSON.stringify(D.now)!==JSON.stringify(D.scene))LOOKS['Kept look']=D.now;
 for(const s of SRC)if(s!==D.scene.paint.base)LOOKS['Painting: '+say(s)]={...copy(D.scene),paint:{...copy(D.scene.paint),base:s,with:'',amount:0}};
@@ -67,14 +69,17 @@ function mixed(p){const lab=Float32Array.from(P[p.base]);if(p.amount&&p.with){co
 const by=[new Map,new Map];for(const[k,s]of Object.entries(p.parts)){const m=k.startsWith(D.material);const n=(m?D.materials:D.kinds).indexOf(m?k.slice(D.material.length):k);if(n>=0)by[+m].set(n+1,P[s])}
 if(by[0].size||by[1].size)for(let i=0;i<N;i++){const s=by[0].get(kinds[i])||by[1].get(stuff[i]);if(s)for(let c=0;c<3;c++)lab[i*3+c]=s[i*3+c]}
 if(p.ground){const E=P[p.ground],a=PATCHES[p.ground],b=patchOf(lab);for(let i=0;i<N;i++)if(flag[i]&2){const m=Math.max(a[i],b[i]);if(m>.04){const u=Math.min(1,1.3*m);for(let c=0;c<3;c++)lab[i*3+c]+=(E[i*3+c]-lab[i*3+c])*u}}}return lab}
-function render(q,out){const lab=mixed(q.paint),patch=patchOf(lab),span=Math.log(q.bright/q.dark),sun=SUN?SUN.tint:[0,0],more=q.patch-1,L3=LAMPS.map((l,n)=>[q.lights[l.name].weight,l.tint[0]*q.lights[l.name].tint,l.tint[1]*q.lights[l.name].tint,n*N]);
+function render(q,out){const lab=mixed(q.paint),patch=patchOf(lab),span=Math.log(q.bright/q.dark),sun=SUN?SUN.tint:[0,0],MIST=LAMPS.filter(l=>BEAMS[l.name]&&q.lights[l.name].mist).map(l=>[BEAMS[l.name],l.mist.map(c=>c/255*q.lights[l.name].mist/D.haze.beam)]),more=q.patch-1,L3=LAMPS.map((l,n)=>[q.lights[l.name].weight,l.tint[0]*q.lights[l.name].tint,l.tint[1]*q.lights[l.name].tint,n*N]);
 for(let i=0;i<N;i++){const j=i*3,o=i*4,pa=patch[i],own=flag[i]&1;let tot=1e-4,ta=0,tb=0;for(const[w,a,b,n]of L3){const e=light[n+i]*w;tot+=e;ta+=e*a;tb+=e*b}ta/=tot;tb/=tot;
 let t=smooth(Math.log(tot/q.dark)/span);if(flag[i]&4&&t<F.props)t=F.props;if(t<.85*pa)t=.85*pa;
 let L=Math.min(97,lab[j]*(own?1:q.floor+(q.gain-q.floor)*t));const ch=own?1:1-.35*(1-t)*(1-t)+.08*t,am=own?0:(.5+.5*t)*F.tint*Math.min(1,L/30);
 let x=lab[j+1]*ch+am*(ta*(1-pa)+.25*pa*sun[0]),y=lab[j+2]*ch+am*(tb*(1-pa)+.25*pa*sun[1]);
 if(more<0){L*=1+.4*more*pa;y-=14*more*pa}else if(more>0&&pa>0)L=Math.min(97,L+6*more*pa);
 if(q.contrast||q.brightness){L=(L-F.middle)*(1+q.contrast)+F.middle;L+=q.brightness*clip(L/25,0,1)}L=clip(L,0,100);const m=q.warmth*Math.min(1,L/30);x=x*q.saturation+.35*m;y=y*q.saturation+m;
-const Y=L>7.9996?fi((L+16)/116):L/903.3,fy=f(Y),X=fi(fy+x/500)*.950456,Z=fi(fy-y/200)*1.088754;out[o]=g(3.240479*X-1.53715*Y-.498535*Z)+.5|0;out[o+1]=g(-.969256*X+1.875991*Y+.041556*Z)+.5|0;out[o+2]=g(.055648*X-.204043*Y+1.057311*Z)+.5|0;out[o+3]=255}return out}
+const Y=L>7.9996?fi((L+16)/116):L/903.3,fy=f(Y),X=fi(fy+x/500)*.950456,Z=fi(fy-y/200)*1.088754;c3=[g(3.240479*X-1.53715*Y-.498535*Z),g(-.969256*X+1.875991*Y+.041556*Z),g(.055648*X-.204043*Y+1.057311*Z)];
+if(q.haze){const v=q.haze*FAR[i]/D.haze.of*(1-.75*clip((c3[0]-c3[2])/90,0,1));for(let c=0;c<3;c++)c3[c]+=(D.haze.colour[c]-c3[c])*v}
+for(const[e,k]of MIST)if(e[i])for(let c=0;c<3;c++)c3[c]=255-(255-c3[c])*(1-e[i]*k[c]);
+for(let c=0;c<3;c++)out[o+c]=c3[c]+.5|0;out[o+3]=255}return out}
 // --- the page
 $('view').width=W;$('view').height=H;$('view').style.aspectRatio=W+'/'+H;const cx=$('view').getContext('2d'),im=cx.createImageData(W,H);
 const onGround=i=>!!(flag[i]&2)&&SRC.some(s=>PATCHES[s][i]>.4),isHot=i=>hot===GROUND?onGround(i):hot.startsWith(D.material)?D.materials[stuff[i]-1]===hot.slice(D.material.length):D.kinds[kinds[i]-1]===hot;

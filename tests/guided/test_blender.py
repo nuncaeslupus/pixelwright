@@ -200,6 +200,23 @@ def test_real_sun_has_a_direction_and_no_place(tmp_path: Path) -> None:
     assert sun.direction is not None and np.allclose(sun.direction, (0, 0, -1))
 
 
+def test_real_sun_lights_the_air_under_a_gap(tmp_path: Path) -> None:
+    maps = rendered(
+        tmp_path,
+        "box('roof', (-3.5, 8, 3), (6, 14, 0.1)); box('roof', (3.5, 8, 3), (6, 14, 0.1))\n"
+        "bpy.ops.object.light_add(type='SUN')\n"
+        "bpy.context.object['group'] = 'sun'",
+    )
+    assert "air_fire" not in maps.arrays
+    m, focal = maps.multiple("air_sun"), maps.camera.focal_px
+    lit = maps["air_sun"][30 * m].reshape(64, m).mean(1)  # looks at the floor before the crate
+    floor = float(maps["distance"][30 * maps.multiple("distance"), 0])
+    x = np.abs(np.arange(64) + 0.5 - 32) / focal
+    leaves = np.minimum(0.5 / x, floor)  # where each line of sight goes out of the gap
+    assert (leaves < floor - 0.5).sum() > 10
+    assert np.allclose(lit, leaves, atol=0.3)  # one step of 0.2 m; nothing covers the camera
+
+
 def test_real_blender_makes_the_pictures_to_paint(tmp_path: Path) -> None:
     try:
         blender.find_blender()

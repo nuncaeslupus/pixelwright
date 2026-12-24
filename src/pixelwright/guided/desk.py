@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -14,12 +15,17 @@ from PIL import Image
 from pixelwright.guided import GuidedError
 from pixelwright.guided.blend import MAIN, MATERIAL, check_paint, kind, open_painting, others
 from pixelwright.guided.finish import (
+    BEAM,
+    BEAM_STEPS,
+    HAZE_STEPS,
     MIDDLE,
     FinishSettings,
     GroupLight,
     Relight,
+    haze_steps,
     lamp_colour,
     light_at_scene_size,
+    rgb_of,
     settings_from,
 )
 from pixelwright.guided.icons import draw_icons
@@ -29,7 +35,7 @@ from pixelwright.guided.raster import Raster
 
 PAGE = "desk.html"
 FAINT = 1e-5  # light that counts as none, in the picture that holds the lights
-SLIDERS = ("dark", "bright", "floor", "gain", "patch",
+SLIDERS = ("dark", "bright", "floor", "gain", "patch", "haze",
            "brightness", "contrast", "saturation", "warmth")  # fmt: skip
 
 
@@ -38,7 +44,7 @@ def look_of(settings: FinishSettings, groups: list[str]) -> dict[str, Any]:
     lights = {name: settings.lights.get(name, GroupLight()) for name in groups}
     paint = settings.paint
     return {
-        "lights": {name: {"weight": x.weight, "tint": x.tint} for name, x in lights.items()},
+        "lights": {name: asdict(light) for name, light in lights.items()},
         **{name: getattr(settings, name) for name in SLIDERS},
         "paint": {
             "base": paint.base, "with": paint.second, "amount": paint.amount,
@@ -90,11 +96,15 @@ def page(
         "size": [w, h],
         "lamps": [
             {"name": g, "tint": lamp_colour(lamps[g]).tolist(), "colour": lamps[g].colour,
-             "sun": lamps[g].kind == "sun"}
+             "sun": lamps[g].kind == "sun",
+             "beam": _steps(light.beams[g][0]) if g in light.beams else None,
+             "mist": (rgb_of(lamps[g].colour) * BEAM).tolist()}
             for g in groups_of
         ],
         "light": base64.b64encode(coded.round().astype("<u2").tobytes()).decode(),
         "range": [FAINT, top],
+        "haze": {"steps": _steps(haze_steps(maps)), "colour": light.damp.tolist(),
+                 "of": HAZE_STEPS, "beam": BEAM_STEPS},
         "paintings": {name: _png(picture) for name, picture in pictures.items()},
         "kinds": kinds,
         "materials": materials,
@@ -125,6 +135,10 @@ def _parts(raster: Raster) -> tuple[list[str], list[str], Any]:
             if name in lists[layer]:
                 out[owner == i, layer] = lists[layer].index(name) + 1
     return lists[0], lists[1], out
+
+
+def _steps(some: Any) -> str:
+    return base64.b64encode(some.astype(np.uint8).tobytes()).decode()
 
 
 def _png(picture: Any) -> str:

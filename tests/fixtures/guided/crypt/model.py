@@ -423,14 +423,14 @@ for y, z, a, b in ((5.35, 2.02, 0.5, 0.13), (5.2, 1.75, 0.2, 0.34), (5.6, 1.62, 
 
 for i, x in enumerate((-2.15, 2.15), 1):  # the hoist that lowers the coffins hangs from the beam
     g = f"chain.{i}"
-    lathe([(0.06, 0), (0.06, 0.08)], (x, 6.6, 3.2), "iron", "chain ring", group=g)
+    lathe([(0.06, 0), (0.06, 0.08)], (x, 6.6, 3.2), "iron", "chain ring", group=g, icon="chain.link")
     z, k = 3.2, 0
     while z > 2.2 + 0.2 * i:
         wide = 0.1 if k % 2 else 0.055
-        box((x, 6.6, z - 0.06), (wide, 0.05, 0.11), "iron", "chain", "plain", None, 0.015, 0, group=g)
+        box((x, 6.6, z - 0.06), (wide, 0.05, 0.11), "iron", "chain", "plain", None, 0.015, 0, group=g, icon="chain.link")
         z, k = z - 0.11, k + 1
-    beam((x, 6.6, z), (x, 6.6, z - 0.14), 0.06, 0.06, "iron", "hook", "plain", 0, group=g)
-    beam((x - 0.02, 6.6, z - 0.14), (x + 0.12, 6.6, z - 0.14), 0.06, 0.06, "iron", "hook", "plain", 0, group=g)
+    beam((x, 6.6, z), (x, 6.6, z - 0.14), 0.06, 0.06, "iron", "hook", "plain", 0, group=g, icon="chain.link")
+    beam((x - 0.02, 6.6, z - 0.14), (x + 0.12, 6.6, z - 0.14), 0.06, 0.06, "iron", "hook", "plain", 0, group=g, icon="chain.link")
 
 # --- fire -----------------------------------------------------------------------------------
 

@@ -12,8 +12,21 @@ import numpy as np
 from pixelwright.guided import GuidedError
 from pixelwright.guided.raster import Floats, Mask, Raster, luma
 
-SHAPES = {"mug": ("body", "hoop", "foam", "handle"), "skull": ("bone", "eye")}
+SHAPES = {"mug": ("body", "hoop", "foam", "handle"), "skull": ("bone", "eye"),
+          "chain": ("link",)}  # fmt: skip
 SMALLEST_PX = 20  # a mug that covers less than this stays as painted
+CHAIN_LIGHT = 105  # 0-255: worn iron catches some light, or its links cannot be told apart
+CHAIN_PX = (1, 6)  # px wide
+LINK = (  # one seen from the front, then one from its side
+    "211",
+    "2#1",
+    "2#1",
+    "111",
+    ".2.",
+    ".1.",
+)
+HOOK = (".2..", ".1..", ".1.2", ".121")
+CHAIN_TONES = {"2": 1.0, "1": 0.58, "#": 0.13}
 SKULL = (  # turned to its left, lit from its upper left; # is a hole
     "..2332...",
     ".233322..",
@@ -47,6 +60,7 @@ def draw_icons(raster: Raster, out: Floats, hide: list[str]) -> None:
     _check(raster)
     _mugs(raster, out, hide)
     _skulls(raster, out, hide)
+    _chains(raster, out, hide)
 
 
 def _mugs(raster: Raster, out: Floats, hide: list[str]) -> None:
@@ -103,6 +117,10 @@ def _skulls(raster: Raster, out: Floats, hide: list[str]) -> None:
             continue
         high, across = len(SKULL), len(SKULL[0])
         top = round((ys.max() + 1) / k) - high
+        below = nearer[min(top + high, rows - 1), xs.min() // k : xs.max() // k + 1]
+        cut = np.ptp(ys) / k < high - 1.5  # what it stands on may be nearer too, and cover nothing
+        if cut and below.mean() > 0.5:  # something covers its lower part
+            top = round(ys.min() / k)
         left = round((xs.min() + xs.max() + 1) / k / 2 - across / 2)
         turned = eye.any() and np.nonzero(eye)[1].mean() > np.nonzero(bone)[1].mean()
         for y, row in enumerate(SKULL, top):
@@ -110,6 +128,38 @@ def _skulls(raster: Raster, out: Floats, hide: list[str]) -> None:
                 inside = 0 <= y < rows and 0 <= x < columns
                 if tone != "." and inside and not nearer[y, x] and not lit[y, x]:
                     out[y, x] = np.clip(colour * SKULL_TONES[tone], 0, 250)
+
+
+def _chains(raster: Raster, out: Floats, hide: list[str]) -> None:
+    """Links one by one, and a hook at the end: a chain is too thin to survive as it was painted."""
+    lit = raster.share(np.isin(raster.ids, raster.role("flame", "candle"))) > 0.1
+    k, (rows, columns) = raster.k, raster.shape
+    for group in _groups(raster, "chain"):
+        whole = _part(raster, group, "chain.link")
+        if not whole.any():
+            continue
+        ys, xs = np.nonzero(whole)
+        top, bottom, middle = (
+            round(ys.min() / k),
+            round((ys.max() + 1) / k),
+            int(np.median(xs)) // k,
+        )
+        wide = np.median(np.bincount(ys)[np.unique(ys)]) / k
+        if not CHAIN_PX[0] <= wide <= CHAIN_PX[1] or bottom - top < len(LINK) + len(HOOK):
+            continue
+        colour = _tone(raster, whole, 0.6)
+        colour = (colour + luma(colour)) / 2  # made lighter, a dark blue would shout
+        colour = colour * np.clip(CHAIN_LIGHT / max(float(luma(colour)), 1), 1, 4)
+        nearer = raster.share(raster.inverse > 1.01 * np.median(raster.inverse[whole])) > 0.5
+        _paint_out(raster, out, _wider(raster.share(whole) > 0.05) & ~nearer & ~lit, lit)
+        if group in hide:
+            continue
+        links = (bottom - top - len(HOOK)) // len(LINK)
+        for y, row in enumerate(LINK * links + HOOK, top):
+            for x, tone in enumerate(row, middle - 1):
+                inside = 0 <= y < rows and 0 <= x < columns
+                if tone != "." and inside and not nearer[y, x] and not lit[y, x]:
+                    out[y, x] = np.clip(colour * CHAIN_TONES[tone], 0, 250)
 
 
 def _check(raster: Raster) -> None:

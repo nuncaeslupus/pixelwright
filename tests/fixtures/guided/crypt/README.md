@@ -21,3 +21,6 @@ light, other things and other colours than the tavern. It is a test, not part of
 - Raise a door on steps when something stands in front of it.
 - A painter draws a candle wider than the model. Its dark outline has to go with it.
 - A skull of 9 pixels is an icon: painted eyes come out as torn dark patches.
+- Mist is not asked of the painter. The maps know which air the moon crosses, so the finish adds as much as is
+  wanted, and it can be taken away. The model only has to put the window where the beam looks good.
+- A chain is 2 or 3 pixels wide: painted links come out as a dotted line, so it is an icon too.

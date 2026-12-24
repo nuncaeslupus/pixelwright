@@ -23,7 +23,7 @@ from pixelwright.core.ramps import ramps_in_use
 from pixelwright.guided import GuidedError
 from pixelwright.guided.blend import Paint, ground_of, paint_from, painted_patch, to_lab, to_rgb
 from pixelwright.guided.icons import draw_icons
-from pixelwright.guided.maps import Maps, SceneLight
+from pixelwright.guided.maps import AIR, Maps, SceneLight
 from pixelwright.guided.raster import GLOWING, Floats, Ints, Mask, Raster, luma
 from pixelwright.io.palette_io import write_palette
 
@@ -34,6 +34,9 @@ STEPS = 8  # of a ramp in the library
 ENOUGH = 150  # px of a material to learn its ramp
 SIGNED = {"brightness": 50.0, "contrast": 1.0, "warmth": 50.0}  # may be below 0, up to this
 MIDDLE = 38.0  # lightness that contrast leaves alone: these scenes are dark
+BEAM, DAMP = 0.84, 0.41  # how bright mist is in a beam, and haze, of the sun's own colour
+BEAM_STEPS, HAZE_STEPS = 7, 6  # flat bands, as a painter of few colours lays them
+GREY = "9aa4b4"  # haze where there is no sun or moon
 IN_PATCH = 0.25  # share of that tint where the painter already laid sun or moon
 
 
@@ -41,6 +44,7 @@ IN_PATCH = 0.25  # share of that tint where the painter already laid sun or moon
 class GroupLight:
     weight: float = 1.0
     tint: float = 1.0  # 0: it lights without colouring
+    mist: float = 0.0  # 0-1: how much the beam of a sun or moon shows in the air
 
 
 @dataclass(frozen=True)
@@ -58,6 +62,7 @@ class FinishSettings:
     contrast: float = 0  # -1 to 1: 0.1 is 10 % more
     saturation: float = 1
     warmth: float = 0  # above 0 warmer, below 0 cooler
+    haze: float = 0  # 0-1: damp air over what is far
     colours: int = 256
     paint: Paint = field(default_factory=Paint)  # from which painting, when there are several
     lights: Mapping[str, GroupLight] = field(default_factory=dict)  # by light group
@@ -99,6 +104,8 @@ def settings_from(raw: Mapping[str, object], groups: set[str]) -> FinishSettings
             values[key] = tuple(value)
         elif key == "paint":
             values[key] = paint_from(value)
+        elif key == "haze":
+            values[key] = _share(value, where)
         elif key in SIGNED:
             values[key] = _number(value, where, SIGNED[key])
         elif key == "shared":
@@ -137,9 +144,20 @@ def _light(name: str, table: object, groups: set[str]) -> GroupLight:
     where = f"[guided.finish.lights.{name}]"
     if name not in groups:
         raise GuidedError(f"{where}: the scene has no such light ({', '.join(sorted(groups))})")
-    if not isinstance(table, Mapping) or set(table) - {"weight", "tint"}:
-        raise GuidedError(f"{where} takes weight and tint")
-    return GroupLight(**{key: _number(value, f"{where} {key}") for key, value in table.items()})
+    if not isinstance(table, Mapping) or set(table) - {"weight", "tint", "mist"}:
+        raise GuidedError(f"{where} takes weight, tint and mist")
+    return GroupLight(
+        **{
+            key: (_share if key == "mist" else _number)(value, f"{where} {key}")
+            for key, value in table.items()
+        }
+    )
+
+
+def _share(value: object, where: str) -> float:
+    if (number := _number(value, where)) > 1:
+        raise GuidedError(f"{where} must be from 0 to 1, got {value!r}")
+    return number
 
 
 def _number(value: object, where: str, either: float = 0) -> float:
@@ -210,6 +228,20 @@ class Relight:
             self.total += strength
             self.tint += strength[..., None] * lamp_colour(lamps[group]) * chosen.tint
         self.tint /= self.total[..., None]
+        for group, light in settings.lights.items():
+            if light.mist and group in self.strengths and f"{AIR}{group}" not in raster.maps.arrays:
+                raise GuidedError(
+                    f"[guided.finish.lights.{group}] mist: the maps have no beam of it. It takes a "
+                    "lamp of type SUN in the model, and `pw scene maps` run by this version of pw"
+                )
+        self.beams = {
+            group: (beam_steps(raster.maps, group), rgb_of(lamps[group].colour) * BEAM)
+            for group in self.strengths
+            if f"{AIR}{group}" in raster.maps.arrays
+        }
+        sun = next((lamp.colour for lamp in lamps.values() if lamp.kind == "sun"), GREY)
+        self.damp = rgb_of(sun) * DAMP
+        self.far = haze_steps(raster.maps) if settings.haze else np.zeros(raster.shape)
 
     def on(self, picture: Floats) -> Floats:
         """Lighter or darker along what was painted; its colours move little."""
@@ -225,7 +257,19 @@ class Relight:
             tint = tint + IN_PATCH * patch[..., None] * self.suns[0]
         lab[..., 0] = light
         lab[..., 1:] = lab[..., 1:] * chroma[..., None] + amount[..., None] * tint
-        return to_rgb(self._graded(lab, patch))
+        return self._in_air(to_rgb(self._graded(lab, patch)))
+
+    def _in_air(self, picture: Floats) -> Floats:
+        """Haze over what is far, then the beams, which only add light."""
+        if self.settings.haze:
+            warm = np.clip((picture[..., 0] - picture[..., 2]) / 90, 0, 1)
+            veil = self.settings.haze * self.far / HAZE_STEPS * (1 - 0.75 * warm)  # fire cuts it
+            picture = picture + (self.damp - picture) * veil[..., None]
+        for group, (steps, colour) in self.beams.items():
+            if mist := self.settings.lights.get(group, GroupLight()).mist:
+                veil = mist * steps[..., None] / BEAM_STEPS * colour / 255
+                picture = 255 - (255 - picture) * (1 - veil)
+        return picture
 
     def _graded(self, lab: Floats, patch: Floats) -> Floats:
         """What a person set by eye, over the light."""
@@ -263,6 +307,31 @@ def light_at_scene_size(maps: Maps, name: str) -> Floats:
     light = nd.gaussian_filter(luma(maps[name].astype(float)), 0.4 * m)
     out: Floats = light.reshape(h, m, w, m).mean((1, 3))
     return out
+
+
+def beam_steps(maps: Maps, group: str) -> Floats:
+    """How thick the beam of a sun or moon is before each pixel, from 0 to `BEAM_STEPS`."""
+    name, (w, h) = f"{AIR}{group}", maps.scene_size
+    m = maps.multiple(name)
+    air = nd.gaussian_filter(maps[name].astype(float).reshape(h, m, w, m).mean((1, 3)), 0.8)
+    out: Floats = np.rint((air / max(float(air.max()), 1e-6)) ** 0.8 * BEAM_STEPS)
+    return out
+
+
+def haze_steps(maps: Maps) -> Floats:
+    """From 0 (near) to `HAZE_STEPS`: more where it is far, and low, where damp air stays."""
+    m, h = maps.multiple("distance"), maps.scene_size[1]
+    far = maps["distance"][m // 2 :: m, m // 2 :: m].astype(float)
+    if not far.any():
+        return far
+    near, end = np.quantile(far[far > 0], (0.05, 0.95))
+    t = np.where(far > 0, np.clip((far - near) / max(end - near, 1e-6), 0, 1), 1)
+    out: Floats = np.rint(t * (0.55 + 0.45 * np.arange(h)[:, None] / h) * HAZE_STEPS)
+    return out
+
+
+def rgb_of(colour: str) -> Floats:
+    return np.array([int(colour[c : c + 2], 16) for c in (0, 2, 4)], float)
 
 
 def lamp_colour(lamp: SceneLight) -> Floats:
