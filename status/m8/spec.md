@@ -243,7 +243,7 @@ freezes the approved tavern as test data, so that every later step is measured a
     25 % stronger (2.2 to 2.3), so it is chosen from the still. The export lists the ramps, and an engine can do the same. A ramp
     with too few steps is what made whole patches change colour at once in the first flicker tests.
 - **D-M8-8 Icons.** Props too small to survive a reduction (a beer mug) are drawn from a small
-  set of shapes in their painted colours. The set starts with candle (phase 4) and mug (phase 5).
+  set of shapes in their painted colours. The set starts with candle (phase 4) and mug (phase 5); the crypt added the skull (phase 5).
 - **D-M8-9 A model is reviewed before anyone sees it.** The model starts from a brief: place, period,
   who lives or works there and how many, what is outside each opening, what gives light, and how
   real the world is (`real`, `stylised` or `fantasy`). The owner chooses where to begin: from the
@@ -410,7 +410,7 @@ For now `tilt` must be 0: phase 4 refuses another angle until a scene needs it (
 A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
 names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. `width` is
 measured across the axis and then up; `power` compares the lamps with each other (10 if left out); for an upright axis, along x and then y. `box`, `axis`, `width`, `round` and `icon` are optional. `icon` says which part of an
-icon (D-M8-8) an object is: `mug.body`, `mug.hoop`, `mug.foam` or `mug.handle`, all in one `group`. `use` is `door`, or `place` for
+icon (D-M8-8) an object is: `mug.body`, `mug.hoop`, `mug.foam` or `mug.handle`, and `skull.bone` or `skull.eye`, all in one `group`. `use` is `door`, or `place` for
 what a person comes to (a bar, a bed); only the review reads it. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
 

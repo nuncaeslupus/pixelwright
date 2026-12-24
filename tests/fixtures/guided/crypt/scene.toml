@@ -1,0 +1,7 @@
+[scene]
+horizon = 80
+scale = { person = { y = 170, height = 60 } }
+[guided]
+type = "interior"
+[guided.finish]
+props = 0.5  # the crypt is dark: the skulls and the urn must still be read

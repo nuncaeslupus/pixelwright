@@ -12,8 +12,22 @@ import numpy as np
 from pixelwright.guided import GuidedError
 from pixelwright.guided.raster import Floats, Mask, Raster, luma
 
-SHAPES = {"mug": ("body", "hoop", "foam", "handle")}
+SHAPES = {"mug": ("body", "hoop", "foam", "handle"), "skull": ("bone", "eye")}
 SMALLEST_PX = 20  # a mug that covers less than this stays as painted
+SKULL = (  # turned to its left, lit from its upper left; # is a hole
+    "..2332...",
+    ".233322..",
+    "23333221.",
+    "333332211",
+    "3##3##211",
+    "2##2##21.",
+    ".22#2221.",
+    ".1212121.",
+    "..21211..",
+)
+SKULL_TONES = {"3": 1.15, "2": 0.95, "1": 0.68, "#": 0.2}
+SKULL_LIGHT = 185  # 0-255: bone is pale, also where the painter left it in the shade
+SKULL_PX = (7, 12)  # px wide: one much smaller or larger stays as painted
 
 
 @dataclass(frozen=True)
@@ -31,6 +45,11 @@ class Mug:
 def draw_icons(raster: Raster, out: Floats, hide: list[str]) -> None:
     """Paint out what the painter made of them, then draw them. `hide`: groups to leave out."""
     _check(raster)
+    _mugs(raster, out, hide)
+    _skulls(raster, out, hide)
+
+
+def _mugs(raster: Raster, out: Floats, hide: list[str]) -> None:
     h, w = raster.shape
     mugs = []
     old = np.zeros((h, w), bool)
@@ -61,6 +80,36 @@ def draw_icons(raster: Raster, out: Floats, hide: list[str]) -> None:
         if not mug.hidden:
             after = [other.x for other in mugs if other.x > mug.x]
             _draw_mug(out, mug, room=min(after, default=mug.x + mug.width + 9) - mug.x - mug.width)
+
+
+def _skulls(raster: Raster, out: Floats, hide: list[str]) -> None:
+    lit = raster.share(np.isin(raster.ids, raster.role("flame", "candle"))) > 0.1
+    k, (rows, columns) = raster.k, raster.shape
+    for group in _groups(raster, "skull"):
+        bone, eye = (_part(raster, group, f"skull.{p}") for p in SHAPES["skull"])
+        whole = bone | eye
+        if not bone.any():
+            continue
+        ys, xs = np.nonzero(whole)
+        wide = (np.ptp(xs) + 1) / k
+        if not SKULL_PX[0] <= wide <= SKULL_PX[1]:
+            continue
+        colour, distance = _tone(raster, bone, 0.75), 1 / np.median(raster.inverse[whole])
+        colour = colour * np.clip(SKULL_LIGHT / max(float(luma(colour)), 1), 1, 1.4)
+        nearer = raster.share(raster.inverse > 1.01 / distance) > 0.5
+        place = _wider(raster.share(whole) > 0.08) & ~nearer & ~lit
+        _paint_out(raster, out, place, lit)
+        if group in hide:
+            continue
+        high, across = len(SKULL), len(SKULL[0])
+        top = round((ys.max() + 1) / k) - high
+        left = round((xs.min() + xs.max() + 1) / k / 2 - across / 2)
+        turned = eye.any() and np.nonzero(eye)[1].mean() > np.nonzero(bone)[1].mean()
+        for y, row in enumerate(SKULL, top):
+            for x, tone in enumerate(row[::-1] if turned else row, left):
+                inside = 0 <= y < rows and 0 <= x < columns
+                if tone != "." and inside and not nearer[y, x] and not lit[y, x]:
+                    out[y, x] = np.clip(colour * SKULL_TONES[tone], 0, 250)
 
 
 def _check(raster: Raster) -> None:
