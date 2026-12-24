@@ -26,6 +26,10 @@ class CandleShape:
     wax: tuple[float, float, float]
 
 
+INK = 0.75  # darker than this beside a candle, compared with what is behind it, is its old outline
+INK_REACH = 2  # px: how far from the shape of the 3D that outline can be
+
+
 # --- stone walls ------------------------------------------------------------------------
 
 
@@ -245,6 +249,8 @@ def redraw(
         _outline(out, shape, job, hidden, ring)
         return None
     candle = _candle_of(raster, out, shape, job) if job.fire else None
+    if candle:
+        _clear_ink(raster, out, shape, hidden, own)
     dark_and_round = middle < 80 and on.sum() >= 20 and job.amount < 0.9
     if dark_and_round and not job.fire and not job.symmetric:
         # one light dot in the middle of a dark pot looks like a camera: light it from the left
@@ -400,6 +406,23 @@ def _candle_of(raster: Raster, out: Floats, shape: _Shape, job: Job) -> CandleSh
             out[y, x] = np.median(out[a][free], axis=0)
     on &= ~rubbed
     return candle
+
+
+def _clear_ink(raster: Raster, out: Floats, shape: _Shape, hidden: Mask, own: Ints) -> None:
+    """The painter draws a candle wider than the 3D does: its dark outline must not stay as specks
+    beside the slim one. Other small things nearby keep their own dark parts."""
+    ours: Mask = nd.binary_dilation(shape.old | shape.on, np.ones((3, INK_REACH * 2 + 1)))
+    small = np.isin(own, raster.role("prop", "candle", "flame", "glass"))
+    source, light = out.copy(), luma(out)
+    for y, x in np.argwhere(ours & ~shape.on & ~hidden & ~small):
+        a = np.s_[max(0, y - 2) : y + 3, max(0, x - 7) : x + 8]
+        free = ~(small | hidden)[a] & (own[a] == own[y, x])  # with some of the outline in it...
+        tones = light[a][free]
+        behind = np.median(
+            source[a][free][tones >= np.median(tones)], axis=0
+        )  # ...so its light half
+        if light[y, x] < INK * luma(behind):
+            out[y, x] = behind
 
 
 def _inner_edge(out: Floats, shape: _Shape, job: Job, hidden: Mask, middle: float) -> None:

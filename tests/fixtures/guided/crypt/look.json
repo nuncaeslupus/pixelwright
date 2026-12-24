@@ -1,0 +1,32 @@
+{
+ "lights": {
+  "candles": {
+   "weight": 0.715,
+   "tint": 1.18
+  },
+  "fire": {
+   "weight": 2.7,
+   "tint": 0.62
+  },
+  "moon": {
+   "weight": 1.368,
+   "tint": 1.28
+  }
+ },
+ "dark": 0.05,
+ "bright": 0.735294,
+ "floor": 0.08,
+ "gain": 0.89,
+ "patch": 0.44,
+ "brightness": 0,
+ "contrast": 0.09,
+ "saturation": 1.14,
+ "warmth": -18,
+ "paint": {
+  "base": "lit",
+  "with": "painting",
+  "amount": 0,
+  "parts": {},
+  "ground": ""
+ }
+}
