@@ -13,6 +13,9 @@ from PIL import Image
 TAVERN = Path(__file__).resolve().parents[1] / "fixtures/guided/tavern"
 SCENE = (180, 320)
 CHECKSUMS = {
+    "maps/maps.npz": "9be34c228acdac7d7f3165bb02c9cea122d9b2eee889510f1121302b251fddb4",
+    "plan/pixels.png": "5f0aed6fad66ec89ec3a10a838cc82139afb83beb3bafe329e43a85a42c5869d",
+    "plan/plan.npz": "5e27fc44e3a0c19c5afdb3f1de95b32ac898c066c04003ba26223491b5ddd47e",
     "painting.jpg": "f31d78b34a661b6578040c18c60e6585eef216786597efa772261c0c558b9d76",
     "finish/still.png": "14e5ec85525787b099bb0e1575be3509842f34609b27c15ee0be7ac377c40baf",
 }

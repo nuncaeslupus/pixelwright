@@ -190,19 +190,19 @@ def spread(rows: list[dict[str, float]]) -> dict[str, list[float]]:
     }
 
 
-def report(paths: list[Path]) -> tuple[dict[str, object], list[Path]]:
+def report(paths: list[Path], source: str = "") -> tuple[dict[str, object], list[Path]]:
     with ProcessPoolExecutor() as pool:
-        thumbs = list(pool.map(thumbnail, paths, chunksize=8))
-        again = repeated(paths, thumbs)
-        left_out = {"repeated": len(again)}
-        paths = [p for p in paths if p not in again]
-        results = list(pool.map(measure_file, paths, chunksize=8))
+        results = dict(zip(paths, pool.map(measure_file, paths, chunksize=8), strict=True))
+        # only among good screens: an altered copy must not push out the intact one after it
+        good = [p for p in paths if not isinstance(results[p], str)]
+        again = repeated(good, list(pool.map(thumbnail, good, chunksize=8)))
+    left_out = {"repeated": len(again)}
     games: dict[str, list[dict[str, float]]] = {}
     kept = []
-    for path, result in zip(paths, results, strict=True):
+    for path, result in results.items():
         if isinstance(result, str):
             left_out[result] = left_out.get(result, 0) + 1
-        else:
+        elif path not in again:
             games.setdefault(game_of(path), []).append(result)
             kept.append(path)
     if not kept:
@@ -215,6 +215,7 @@ def report(paths: list[Path]) -> tuple[dict[str, object], list[Path]]:
         for key in next(iter(numbers.values()))
     }
     return {
+        "source": source,
         "screens_measured": len(kept),
         "screens_left_out": dict(sorted(left_out.items())),
         "values": ["p10", "median", "p90"],
@@ -240,8 +241,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("screens", type=Path)
     parser.add_argument("--json", type=Path, help="write the numbers here (default: print them)")
     parser.add_argument("--sheet", type=Path, help="contact sheet, outside the repository")
+    parser.add_argument(
+        "--source", default="", help="where the screens come from, kept in the report"
+    )
     args = parser.parse_args(argv)
-    numbers, kept = report(sorted(args.screens.glob("*.png")))
+    numbers, kept = report(sorted(args.screens.glob("*.png")), args.source)
     text = json.dumps(numbers, indent=1) + "\n"
     if args.json:
         args.json.write_text(text, encoding="utf-8")

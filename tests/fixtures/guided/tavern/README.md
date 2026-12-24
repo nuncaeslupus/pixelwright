@@ -14,7 +14,7 @@ It is a test, not part of any game.
 | `prototype/` | The scripts that made it and their own description of the objects. Reference for porting each phase, never imported |
 
 The prototype scripts, fed with these files, give `pixels.png` with a mean colour difference (Lab) of 0.01
-and the still with 0.21, 0.5 % of the pixels over 5. Do not store the light smaller: at 640x360 the
+and the still with 0.2, 0.6 % of the pixels over 5. Do not store the light smaller: at 640x360 the
 still already moves by more than 1.
 
 ## Lessons

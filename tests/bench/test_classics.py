@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SPEC = importlib.util.spec_from_file_location("classics", ROOT / "benchmarks/classics.py")
 assert SPEC and SPEC.loader
 classics = importlib.util.module_from_spec(SPEC)
+sys.modules["classics"] = classics  # so that its worker processes find it by name
 SPEC.loader.exec_module(classics)
 
 
@@ -62,6 +64,21 @@ def test_repeated_room_counts_once_per_game(tmp_path: Path) -> None:
     paths = [tmp_path / n for n in names]
     again = classics.repeated(paths, [classics.thumbnail(p) for p in paths])
     assert again == {tmp_path / "A-2.png"}
+
+
+def test_altered_copy_does_not_push_out_the_intact_one(tmp_path: Path) -> None:
+    lab = np.stack(np.meshgrid(np.linspace(0.2, 0.9, 16), np.linspace(-0.05, 0.05, 6)), -1)
+    colours = oklab_to_srgb8(np.concatenate([lab, np.zeros((6, 16, 1))], axis=2))
+    intact = np.repeat(np.repeat(colours, 20, axis=0), 20, axis=1)
+    altered = intact.copy()
+    altered[:20, :20] = np.arange(400).reshape(20, 20, 1) % 251 // np.array([1, 2, 3])
+    altered[20:40, :20] = np.arange(400).reshape(20, 20, 1) % 241 // np.array([3, 1, 2])
+    Image.fromarray(altered).save(tmp_path / "Game-1.png")
+    Image.fromarray(intact).save(tmp_path / "Game-2.png")
+    assert classics.measure_file(tmp_path / "Game-1.png") == "altered"
+    paths = [tmp_path / "Game-1.png", tmp_path / "Game-2.png"]
+    _, kept = classics.report(paths)
+    assert kept == paths[1:]
 
 
 def test_black_frame_is_trimmed() -> None:
