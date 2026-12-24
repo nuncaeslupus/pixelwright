@@ -355,6 +355,8 @@ scenes/<name>/brief.md       place, period, people, openings, light, how real (D
 scenes/<name>/model.py       the 3D model, run by Blender, never by pixelwright itself
 scenes/<name>/review.json    coherence review: one entry per item
 scenes/<name>/maps/          phase 2: maps.npz and objects.json
+scenes/<name>/to-paint/      phase 3, what the painter gets: prompt.md, render.png (plain colours in
+                             an even daylight), render-lit.png (the same colours in the scene's light)
 scenes/<name>/painting.png   phase 3
 scenes/<name>/plan/          phase 4: plan.npz, pixels.png (the picture so far), plan.png (what each pixel is), base.png
 scenes/<name>/finish/        phase 5: still.png, palette.gpl, ramps.json, finish.npz (lit background for phase 6)
@@ -468,7 +470,7 @@ style makes `pw scene build` run the phases it touches. Icons are still drawn by
 | `pw scene style <name>` | the default style | `styles/<name>/`, with every value commented out |
 | `pw scene learn <name>` | a finished scene that the owner approved | `ramps.json` of its style; a material that is there stays |
 | `pw scene maps <name>` | `model.py` | `maps/` and `scene.glb` (starts Blender; clear message when it is missing) |
-| `pw scene paint-prompt <name>` | maps, style | prompt text and the render to upload |
+| `pw scene paint-prompt <name>` | maps, style, `brief.md`, `model.py` | `to-paint/`: the text and the two renders to choose from (starts Blender when a script beside the model is newer than them) |
 | `pw scene pixels <name>` | maps, painting | `plan/`, and a warning for each thing that clearly moved (none does not prove that nothing did) |
 | `pw scene finish <name>` | maps, plan, painting (colours of the icons) | `finish/` |
 | `pw scene export <name>` | all of the above | `export/` |

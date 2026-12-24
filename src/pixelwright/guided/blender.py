@@ -20,9 +20,9 @@ ENV_BINARY = "PW_BLENDER"
 DRIVER = Path(__file__).with_name("blender_driver.py")
 EDGES, CONTACT, LIGHT = 6, 4, 3  # samples per pixel of the scene, along each side
 LIGHT_SAMPLES = 48
-PLAIN_SAMPLES = 24
 FILES = ("objects.json", "maps.npz")
-RENDER = "render.png"  # to paint over
+TO_PAINT = ("render.png", "render-lit.png")  # plain, and in the light of the model
+PAINT_SAMPLES = 8
 LINES = 12  # of what Blender said, when it fails
 
 
@@ -61,21 +61,39 @@ def render_maps(model: Path, folder: Path, scene_size: tuple[int, int]) -> Maps:
             "contact_size": [CONTACT * n for n in scene_size],
             "light_size": [LIGHT * n for n in scene_size],
             "light_samples": LIGHT_SAMPLES,
-            "plain_samples": PLAIN_SAMPLES,
         }
         (out / "job.json").write_text(json.dumps(job), encoding="utf-8")
-        _run(program, out / "job.json")
+        _run(program, out / "job.json", (*FILES, "scene.glb"))
         maps = load_maps(out)  # refuse what the next phases could not read
         (folder / "maps").mkdir(exist_ok=True)
         for name in FILES:
             (out / name).replace(folder / "maps" / name)
         (out / "scene.glb").replace(folder / "scene.glb")
-        if (out / RENDER).is_file():
-            (out / RENDER).replace(folder / "maps" / RENDER)
     return maps
 
 
-def _run(program: Path, job: Path) -> None:
+def render_to_paint(model: Path, folder: Path, scene_size: tuple[int, int]) -> None:
+    """The pictures that the painter works over, in `folder`; old ones stay if it fails."""
+    program = find_blender()
+    if not model.is_file():
+        raise GuidedError(f"{model} not found: the 3D model of the scene, a script for Blender")
+    folder.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder, prefix=".paint-") as made:
+        out = Path(made)
+        job = {
+            "to_paint": True,
+            "model": str(model.resolve()),
+            "out": str(out.resolve()),
+            "size": [EDGES * n for n in scene_size],
+            "samples": PAINT_SAMPLES,
+        }
+        (out / "job.json").write_text(json.dumps(job), encoding="utf-8")
+        _run(program, out / "job.json", TO_PAINT)
+        for name in TO_PAINT:
+            (out / name).replace(folder / name)
+
+
+def _run(program: Path, job: Path, makes: tuple[str, ...]) -> None:
     command = [str(program)]
     if not program.name.lower().startswith("python"):
         command += ["--background", "--factory-startup", "--python-exit-code", "1", "--python"]
@@ -85,7 +103,7 @@ def _run(program: Path, job: Path) -> None:
     done = subprocess.run(
         [*command, str(job)], capture_output=True, text=True, encoding="utf-8", errors="replace"
     )
-    made = all((job.parent / name).is_file() for name in (*FILES, "scene.glb"))
+    made = all((job.parent / name).is_file() for name in makes)
     if done.returncode or not made:
         said = "\n".join((done.stdout + done.stderr).strip().splitlines()[-LINES:])
         raise GuidedError(f"Blender stopped (exit {done.returncode}) on this model:\n{said}")

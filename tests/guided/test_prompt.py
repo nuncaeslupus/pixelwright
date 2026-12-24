@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
 import pytest
-from PIL import Image
 
 from pixelwright.cli import main
-from pixelwright.guided import prompt
+from pixelwright.guided import blender, prompt
 from pixelwright.guided.finish import FinishSettings, GroupLight, settings_from
 from pixelwright.guided.maps import Camera, Maps, SceneLight, Thing
 
@@ -87,36 +89,44 @@ def test_text_joins_style_brief_and_lights() -> None:
     assert "1. Torch: the strongest, colour #ff8636. Its main shadow of the post" in said
 
 
-def test_lit_render_is_dark_in_the_shadow_only() -> None:
-    maps = room(torch=(RIGHT, 4.0))
-    plain = Image.new("RGB", (W * K, H * K), (150, 140, 130))
-    out = np.asarray(prompt.lit(plain, maps, FinishSettings())).astype(float).mean(-1)
-    ground = maps["object"] == 1
-    light = maps["light_torch"][..., 0]
-    assert out[ground & (light > 0.1)].min() > 1.5 * np.median(out[ground & (light < 0.003)])
-
-
-def test_paint_prompt_command(
-    small_scene: Callable[..., Path], tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_paint_prompt_command_renders_only_when_the_model_changes(
+    small_scene: Callable[..., Path],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     folder = small_scene(tmp_path) / "shed"
     (folder / "painting.png").unlink()  # it comes after this step
+    model = folder / "model.py"
+    model.write_text("import bpy\n", encoding="utf-8")
+    jobs = []
+
+    def blender_makes(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:
+        jobs.append(json.loads(Path(command[-1]).read_text(encoding="utf-8")))
+        for name in blender.TO_PAINT:
+            (Path(command[-1]).parent / name).write_bytes(b"png")
+        return subprocess.CompletedProcess(command, 0, "", "")
 
     def run() -> dict[str, object]:
         capsys.readouterr()
         main(["scene", "paint-prompt", "shed", "--workspace", str(tmp_path), "--json"])
         answer: dict[str, object] = json.loads(capsys.readouterr().out)
+        assert answer["ok"], answer
         return answer
 
-    assert "run `pw scene maps` again" in str(run()["error"])
-    Image.new("RGB", (384, 216), (150, 140, 130)).save(folder / "maps/render.png")
-    answer = run()
-    assert answer["ok"], answer
-    assert {p.name for p in (folder / "to-paint").iterdir()} == set(prompt.FILES)
+    monkeypatch.setenv(blender.ENV_BINARY, sys.executable)
+    monkeypatch.setattr(subprocess, "run", blender_makes)
+    assert run()["data"] == {"lights": ["lamp"]}
+    made = {p.name for p in (folder / "to-paint").iterdir()}
+    assert made == {"prompt.md", *blender.TO_PAINT}
     said = (folder / "to-paint/prompt.md").read_text(encoding="utf-8")
     assert "1990s VGA adventure background" in said and "1. Lamp: the strongest" in said
-    Image.new("RGB", (100, 100)).save(folder / "maps/render.png")
-    assert "has not the shape" in str(run()["error"])
+    run()
+    assert len(jobs) == 1 and jobs[0]["to_paint"]
+    later = (folder / "to-paint/render.png").stat().st_mtime + 5
+    os.utime(model, (later, later))
+    run()
+    assert len(jobs) == 2
 
 
 def test_approved_weights_put_the_fire_first() -> None:

@@ -182,6 +182,7 @@ def _paint_prompt(scene: sc.Scene, root: Path) -> Outcome:
     if scene.guided is None:
         raise PwError("invalid", f"{scene.name}: only a scene with a [guided] table is painted")
     guided.require_extra()
+    from pixelwright.guided import blender as gb
     from pixelwright.guided import finish as gf
     from pixelwright.guided import prompt as gp
     from pixelwright.guided.check3d import BRIEF, read_brief
@@ -193,7 +194,18 @@ def _paint_prompt(scene: sc.Scene, root: Path) -> Outcome:
     light = gf.settings_from(raw, set(maps.light_groups()))
     style = styles.text(root, scene.guided.get("style", styles.DEFAULT), styles.PROMPT)
     said = gp.text(maps, style, read_brief(folder / BRIEF), light)
-    paths = gp.save(folder, said, maps, light)
+    out = folder / gp.FOLDER
+    paths = [out / gp.TEXT, *(out / name for name in gb.TO_PAINT)]
+    model = folder / "model.py"
+    made = min((p.stat().st_mtime for p in paths[1:] if p.is_file()), default=0.0)
+    beside = [p.stat().st_mtime for p in folder.rglob("*.py")]
+    if not all(p.is_file() for p in paths[1:]) or made < max(beside, default=0.0):
+        try:
+            gb.render_to_paint(model, out, (scene.width, scene.viewport[1]))
+        except gb.BlenderMissing as exc:
+            raise PwError("missing", str(exc)) from exc
+    out.mkdir(exist_ok=True)
+    paths[0].write_text(said, encoding="utf-8")
     order = [found.group for found in gp.lights(maps, light)]
     return Outcome(outputs=[str(p) for p in paths], data={"lights": order},
                    text=f"{folder.name}: {paths[0]}, to send with one of the renders")  # fmt: skip

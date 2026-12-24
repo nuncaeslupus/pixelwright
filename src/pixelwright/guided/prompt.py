@@ -9,27 +9,21 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
 
 import cv2
 import numpy as np
 import numpy.typing as npt
-from PIL import Image
 
-from pixelwright.guided import GuidedError
-from pixelwright.guided.blender import RENDER
-from pixelwright.guided.finish import FinishSettings, GroupLight, lamp_colour, smooth
+from pixelwright.guided.finish import FinishSettings, GroupLight
 from pixelwright.guided.maps import Maps, SceneLight, Thing
 from pixelwright.guided.raster import GLOWING, Floats, Mask, luma
 
 FOLDER = "to-paint"
-FILES = ("prompt.md", "render.png", "render-lit.png")
+TEXT = "prompt.md"
 MATTERS = 0.5  # importance from which the text names a thing
 FACES = 0.15  # cosine: a surface turned further away has no shadow, it is just dark
 SHADED = 0.35  # of what the lamp would give there if nothing were in the way
 SMALL = 0.25  # share of the picture that a lamp must reach before its shadows are the news
-DEEP = 0.25  # how much of the plain render is left in the dark, for the painter to see it
-SUN = 0.6  # how far the patch of a sun or moon stands out in the lit render
 SPECK = 0.0005  # share of the picture: a smaller shadow is not worth a sentence
 
 
@@ -200,7 +194,9 @@ def text(maps: Maps, style: str, brief: Mapping[str, str], settings: FinishSetti
     if lines:
         parts.append(
             "## Lights of this scene, strongest first\n" + "\n".join(lines) + "\n\n"
-            "There is no other light. Paint each shadow where it is said here, and nowhere else."
+            "There is no other light. If the attached layout is already lit, keep its light "
+            "and its shadows where they are; if it is in plain daylight, paint them as "
+            "they are said here."
         )
     return "\n\n".join(parts) + "\n"
 
@@ -239,62 +235,3 @@ def _things(maps: Maps) -> list[str]:
         f"- {name}: " + ", ".join(at if n == 1 else f"{at} ({n})" for at, n in here.items())
         for name, here in places.items()
     ]
-
-
-# --- the pictures -------------------------------------------------------------------------
-
-
-def lit(render: Image.Image, maps: Maps, settings: FinishSettings) -> Image.Image:
-    """The plain render in the light that the finished scene will have, with its shadows."""
-    rgb = np.asarray(render.convert("RGB"))
-    size = rgb.shape[1], rgb.shape[0]
-    total: Floats = np.full(size[::-1], 1e-4)
-    tint: Floats = np.zeros((*size[::-1], 2))
-    colours = {lamp.group: lamp for lamp in reversed(maps.lights)}
-    for group, names in maps.light_groups().items():
-        chosen = settings.lights.get(group, GroupLight())
-        light = luma(maps[names[0]].astype(float))
-        strength = chosen.weight * cv2.resize(light, size, interpolation=cv2.INTER_LINEAR)
-        total += strength
-        if group in colours:
-            tint += strength[..., None] * lamp_colour(colours[group]) * chosen.tint
-    t = smooth(np.log(total / settings.dark) / np.log(settings.bright / settings.dark))
-    for group, names in maps.light_groups().items():  # small patches that the mean would drown
-        if group in colours and colours[group].kind == "sun":
-            light = luma(maps[names[0]].astype(float))
-            patch = np.clip(light / _peak(light), 0, 1) * SUN
-            patch = np.asarray(cv2.resize(patch, size, interpolation=cv2.INTER_LINEAR), float)
-            t = np.maximum(t, patch)
-            tint += (patch * total)[..., None] * lamp_colour(colours[group])
-    glows = [i for i, thing in maps.things.items() if thing.role in GLOWING]
-    small = np.isin(maps["object"], [0, *glows]).astype(np.uint8)
-    glow = cv2.resize(small, size, interpolation=cv2.INTER_NEAREST) > 0
-    lab = cv2.cvtColor(rgb.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
-    gain = np.where(glow, 1, DEEP + (settings.gain - DEEP) * t)
-    lab[..., 0] = np.minimum(lab[..., 0] * gain, 97)
-    much = np.where(glow, 0, (0.5 + 0.5 * t) * settings.tint)
-    lab[..., 1:] = lab[..., 1:] + much[..., None] * tint / total[..., None]
-    out = np.clip(cv2.cvtColor(lab, cv2.COLOR_LAB2RGB) * 255, 0, 255).round().astype(np.uint8)
-    return Image.fromarray(out)
-
-
-def save(folder: Path, said: str, maps: Maps, settings: FinishSettings) -> list[Path]:
-    """`to-paint/`: the text and the two renders; one of them is uploaded with the text."""
-    source = folder / "maps" / RENDER
-    try:
-        with Image.open(source) as image:
-            render = image.convert("RGB")
-    except FileNotFoundError as exc:
-        raise GuidedError(f"{source} not found: run `pw scene maps` again to make it") from exc
-    except (OSError, Image.DecompressionBombError) as exc:
-        raise GuidedError(f"{source}: not a readable picture ({exc})") from exc
-    w, h = maps.scene_size
-    if render.width * h != render.height * w:
-        raise GuidedError(f"{source}: {render.size} has not the shape of a scene of {w}x{h}")
-    out = folder / FOLDER
-    out.mkdir(exist_ok=True)
-    paths = [out / name for name in FILES]
-    paths[0].write_text(said, encoding="utf-8")
-    render.save(paths[1])
-    lit(render, maps, settings).save(paths[2])
-    return paths

@@ -40,6 +40,9 @@ def main(job: dict[str, Any]) -> None:
         if o.type in DRAWN and not o.hide_render:
             raise SystemExit(f"{o.name}: only meshes are numbered; convert it to a mesh or hide it")
     out = Path(job["out"])
+    if job.get("to_paint"):
+        _to_paint(scene, out, job)
+        return
     meshes = [o for o in scene.objects if o.type == "MESH" and not o.hide_render]
     lamps = [o for o in scene.objects if o.type == "LIGHT" and o.get("group") and not o.hide_render]
     if not meshes or not lamps:
@@ -60,10 +63,7 @@ def main(job: dict[str, Any]) -> None:
         "objects": [_thing(i, o) for i, o in enumerate(meshes, 1)],
     }
     (out / "objects.json").write_text(json.dumps(described), encoding="utf-8")
-    world, seen_through = scene.world, scene.render.film_transparent
     np.savez_compressed(out / "maps.npz", **_maps(scene, meshes, lamps, job))
-    scene.world, scene.render.film_transparent = world, seen_through
-    _plain(scene, out / "render.png", job)
     _simplified(out / "scene.glb", meshes)
 
 
@@ -150,7 +150,8 @@ def _srgb(c: float) -> float:
 # --- maps -------------------------------------------------------------------------------
 
 
-def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) -> dict[str, Any]:
+def _ready(scene: Any) -> None:
+    """Whatever the model did for its own renders must not change ours."""
     render, cycles = scene.render, scene.cycles
     render.engine, cycles.device = "CYCLES", "CPU"
     render.resolution_percentage, render.use_persistent_data = 100, True
@@ -158,6 +159,11 @@ def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) 
     render.use_border = render.use_motion_blur = render.use_simplify = False
     render.use_compositing = render.use_sequencer = False
     scene.camera.data.dof.use_dof = False
+
+
+def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) -> dict[str, Any]:
+    render, cycles = scene.render, scene.cycles
+    _ready(scene)
     render.film_transparent, cycles.seed = True, 0
     render.image_settings.file_format, render.image_settings.color_depth = "OPEN_EXR", "32"
     render.image_settings.color_mode = "RGBA"
@@ -223,15 +229,55 @@ def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) 
     return maps
 
 
-def _plain(scene: Any, file: Path, job: dict[str, Any]) -> None:
-    """The scene as the model made it, with its materials and all its lamps, to paint over."""
+def _to_paint(scene: Any, out: Path, job: dict[str, Any]) -> None:
+    """Two pictures to paint over, both in plain colours, so that only their light differs: that
+    of the model with its shadows, and an even daylight."""
+    _ready(scene)
     render, cycles, clean = scene.render, scene.cycles, _denoises()
-    cycles.samples, cycles.use_denoising = job["plain_samples"] * (1 if clean else 4), clean
+    cycles.samples, cycles.use_denoising = job["samples"] * (1 if clean else 4), clean
+    cycles.use_adaptive_sampling, cycles.adaptive_threshold = True, 0.05
+    cycles.max_bounces, cycles.sample_clamp_indirect = 3, 4
     render.resolution_x, render.resolution_y = job["size"]
     render.image_settings.file_format, render.image_settings.color_depth = "PNG", "8"
-    render.image_settings.color_mode = "RGB"
-    render.filepath = str(file)
-    bpy.ops.render.render(write_still=True)
+    render.image_settings.color_mode, render.film_transparent = "RGB", False
+
+    def shot(name: str) -> None:
+        render.filepath = str(out / name)
+        bpy.ops.render.render(write_still=True)
+
+    for o in scene.objects:
+        if o.type == "MESH" and o.material_slots and o.material_slots[0].material:
+            glows = o.get("role") in GLOWING
+            o.color = (*o.material_slots[0].material.diffuse_color[:3], 0 if glows else 1)
+            o.visible_shadow = not glows
+    flat = bpy.data.materials.new("flat")
+    flat.use_nodes = True
+    nodes, link = flat.node_tree.nodes, flat.node_tree.links.new
+    solid, thing = nodes["Principled BSDF"], nodes.new("ShaderNodeObjectInfo")
+    solid.inputs["Roughness"].default_value = 1
+    glow, either = nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeMixShader")
+    link(thing.outputs["Color"], solid.inputs["Base Color"])
+    link(thing.outputs["Color"], glow.inputs["Color"])
+    link(thing.outputs["Alpha"], either.inputs[0])  # 0 = it glows in its own colour
+    link(glow.outputs[0], either.inputs[1])
+    link(solid.outputs[0], either.inputs[2])
+    link(either.outputs[0], nodes["Material Output"].inputs["Surface"])
+    scene.view_layers[0].material_override = flat
+    shot("render-lit.png")
+    for o in scene.objects:
+        if o.type == "LIGHT":
+            o.hide_render = True
+    scene.world = bpy.data.worlds.new("day")
+    scene.world.use_nodes = True
+    sky = scene.world.node_tree.nodes["Background"].inputs
+    sky["Color"].default_value, sky["Strength"].default_value = (1, 1, 1, 1), 1.2
+    sun = bpy.data.objects.new("day", bpy.data.lights.new("day", "SUN"))
+    sun.data.energy, sun.data.angle, sun.data.use_shadow = 1.5, 0.5, False  # it shows the shapes
+    sun.rotation_euler = (math.radians(50), 0, math.radians(-25))
+    scene.collection.objects.link(sun)
+    scene.view_settings.view_transform, scene.view_settings.look = "Standard", "None"
+    scene.view_settings.exposure, scene.view_settings.gamma = 0, 1
+    shot("render.png")
 
 
 def _denoises() -> bool:
