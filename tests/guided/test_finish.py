@@ -14,6 +14,7 @@ from PIL import Image
 
 from pixelwright.cli import main
 from pixelwright.guided import GuidedError
+from pixelwright.guided.blend import MAIN, blended, open_painting
 from pixelwright.guided.finish import (
     Finish,
     FinishSettings,
@@ -22,7 +23,9 @@ from pixelwright.guided.finish import (
     save_finish,
     settings_from,
 )
+from pixelwright.guided.look import LOOK, with_look
 from pixelwright.guided.maps import Maps, load_maps
+from pixelwright.guided.pixels import make_plan
 from pixelwright.io.palette_io import read_palette
 from pixelwright.project import init_project
 
@@ -155,3 +158,26 @@ def test_wrong_icon_in_the_maps_is_refused(
 def test_unknown_icon_is_refused(inputs: tuple[Maps, Image.Image, Any, Any]) -> None:
     with pytest.raises(GuidedError, match=r"no icon in group mug\.99"):
         finish(*inputs, FinishSettings(hide=("mug.99",)))
+
+
+def test_look_of_the_light_desk_gives_its_approved_still(
+    inputs: tuple[Maps, Image.Image, Any, Any],
+) -> None:
+    maps, painting, picture, background = inputs
+    folder = TAVERN / "look"
+    look = json.loads((folder / LOOK).read_text(encoding="utf-8"))
+    settings = settings_from(with_look({"finish": APPROVED}, look)["finish"], GROUPS)
+    second = make_plan(maps, open_painting(folder / "paintings/lit.jpg"))
+    plans = {MAIN: (picture, background), "lit": (second.picture, second.background)}
+    mixed, (picture, background) = blended(folder, maps, painting, settings.paint, plans)
+    ours = finish(maps, mixed, picture, background, settings)
+    approved = rgb(folder / "still.png")
+    colours = np.unique(approved.reshape(-1, 3), axis=0)
+    seen = lab(ours.picture)
+    nearest = np.stack([((seen - c) ** 2).sum(-1) for c in lab(colours[None])[0]], -1).argmin(-1)
+    off = away(colours[nearest], approved)
+    assert off.mean() <= 0.6  # measured 0.43: the second painting is stored smaller
+    assert (off > 5).mean() <= 0.03
+    assert away(rgb(TAVERN / "finish/still.png"), approved).mean() > 2, (
+        "another look, not the first"
+    )
