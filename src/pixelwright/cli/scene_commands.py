@@ -180,7 +180,10 @@ def _finish(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]
     result = gf.finish(maps, painting, picture, background, settings)
     paths = gf.save_finish(result, folder / "finish")
     data = {"colours": len(result.still.palette), "ramps": len(result.ramps)}
-    return Outcome(outputs=[str(p) for p in paths], data=data,
+    here = set(maps.light_groups()) | {t.group for t in maps.things.values()}
+    lacks = sorted(set(settings.optional) - here)
+    warnings = [f"the style speaks of {', '.join(lacks)}: not in this scene"] if lacks else []
+    return Outcome(outputs=[str(p) for p in paths], data=data, warnings=warnings,
                    text=f"{folder.name}: {data['colours']} colours, {data['ramps']} ramps: "
                    f"{paths[0]}")  # fmt: skip
 

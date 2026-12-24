@@ -136,6 +136,22 @@ def test_desk_page_and_the_look_that_comes_back(
     assert json.loads((shed / "look.json").read_text(encoding="utf-8")) == look
 
 
+def test_finish_names_the_groups_of_a_style_that_the_scene_lacks(
+    shed: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = shed.parents[1]
+    (root / "styles/mine").mkdir(parents=True)
+    (root / "styles/mine/style.toml").write_text("[finish.lights]\nneon = { weight = 2 }\n")
+    scene = shed.with_suffix(".toml")
+    scene.write_text(scene.read_text("utf-8") + 'style = "mine"\n', encoding="utf-8")
+    assert pw(shed, "pixels", "shed") == 0
+    capsys.readouterr()
+    assert pw(shed, "finish", "shed", "--json") == 0
+    assert json.loads(capsys.readouterr().out)["warnings"] == [
+        "the style speaks of neon: not in this scene"
+    ]
+
+
 def test_neutral_settings_change_nothing(shed: Path) -> None:
     assert FinishSettings().paint.plain
     assert settings_from({"paint": {"base": "painting"}}, set()).paint.plain
