@@ -87,7 +87,7 @@ def check(maps: Maps) -> list[Fault]:
         raise GuidedError("objects.json: no object has a box or an axis: nothing to measure")
     model = _Model(maps)
     walks = _walks(model)
-    found = [*_thin(model), *_hidden(model)]
+    found = [*_thin(model), *_hidden(model), *_outside(model)]
     for part in (_Walk.passages, _Walk.doors, _Walk.headroom):
         for walk in walks:
             found += part(walk)
@@ -117,6 +117,8 @@ class _Model:
         self.pieces = {t.id: _pieces(t) for t in self.things}
         ids = maps["object"].astype(np.int64)
         solid = [t for t in self.things if t.role not in ("paving", "board")] or self.things
+        # far houses must not pull the plan away from where people walk
+        solid = [t for t in self.things if t.use] or solid
         middles = [self.pieces[t.id].mean((0, 1))[:2] for t in solid]
         middle = np.median(np.array(middles), axis=0)
         self.reach = middle - AROUND, middle + AROUND  # an open ground can be a kilometre
@@ -374,6 +376,18 @@ class _Walk:
             if item[0].id not in lowest or item[1] < lowest[item[0].id][1]:
                 lowest[item[0].id] = item
         return _families(list(lowest.values()), "headroom", self.model)
+
+
+def _outside(model: _Model) -> list[Fault]:
+    """What people use so far from the rest that no plan has it: said, and not taken as good."""
+    out = []
+    for name, some in model.units().items():
+        away = np.concatenate([model.pieces[t.id] for t in some])[..., :2]
+        inside = (away >= model.reach[0]).all(-1) & (away <= model.reach[1]).all(-1)
+        if any(t.use for t in some) and not inside.all():
+            says = f"more than {AROUND:.0f} m from the middle of the scene: its way is not checked"
+            out.append(Fault("passage", name, says, model.at(some)))
+    return out
 
 
 def _walks(model: _Model) -> list[_Walk]:

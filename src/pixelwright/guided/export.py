@@ -390,6 +390,7 @@ def _manifest(
         "camera": asdict(maps.camera),
         "background": "background.png",
         "palette": "palette.gpl",
+        "shared_colours": len(dict.fromkeys(lit.shared)),
         "ramps": "ramps.json",
         "object": "object.png",
         "distance": {"file": "distance.png", "metres_per_step": scales["distance"],
@@ -398,7 +399,7 @@ def _manifest(
         "light_is": "most * (value / 255) ** 2",
         "lights": lights,
         "light_curve": {k: v for k, v in asdict(lit).items()
-                        if k not in ("lights", "hide", "colours")},
+                        if k not in ("lights", "hide", "colours", "shared", "ramps", "optional")},
         "flames": [
             {"name": s.name, "group": s.group, "file": f"flames/{s.name}.png", "at": list(s.at),
              "size": [s.frames[0].shape[1], s.frames[0].shape[0]], "frames": len(s.frames),
