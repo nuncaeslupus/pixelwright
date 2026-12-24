@@ -183,12 +183,14 @@ def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) 
         "normal": np.rint(np.clip(normal, -1, 1) * 127).astype(np.int8),
         "floor": (np.array(can)[ids] * (normal[..., 2] > UPWARDS)).astype(np.uint8),
     }
-    cycles.samples, cycles.use_denoising, cycles.filter_width = 16, True, 1.5
+    clean = _denoises()
+    more = 1 if clean else 4  # samples, where this Blender has no denoiser
+    cycles.samples, cycles.use_denoising, cycles.filter_width = 16 * more, clean, 1.5
     open_ = shot(_shows("contact"), job["contact_size"])[..., 0]
     seen = shot(_shows("what"), job["contact_size"])[..., 0] > 0
     maps["contact"] = np.rint(np.where(seen, 1 - np.clip(open_, 0, 1), 0) * 255).astype(np.uint8)
 
-    cycles.samples, cycles.max_bounces = job["light_samples"], 5
+    cycles.samples, cycles.max_bounces = job["light_samples"] * more, 5
     cycles.sample_clamp_indirect = 4
     for o in meshes:
         if o.get("role") in GLOWING:
@@ -208,6 +210,15 @@ def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) 
     scene.view_layers[0].material_override = None
     file.unlink()
     return maps
+
+
+def _denoises() -> bool:
+    """Some builds, like the one of Debian and Ubuntu, come without the denoiser."""
+    try:
+        import _cycles
+    except ImportError:
+        return True
+    return bool(getattr(_cycles, "with_openimagedenoise", True))
 
 
 def _pixels(file: Path) -> Any:
