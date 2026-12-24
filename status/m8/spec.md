@@ -374,7 +374,9 @@ scenes/<name>/maps/          phase 2: maps.npz and objects.json
 scenes/<name>/to-paint/      phase 3, what the painter gets: prompt.md, render.png (plain colours in
                              an even daylight), render-lit.png (the same colours in the scene's light)
 scenes/<name>/painting.png   phase 3
-scenes/<name>/plan/          phase 4: plan.npz, pixels.png (the picture so far), plan.png (what each pixel is), base.png
+scenes/<name>/paintings/     other paintings of the same render, if any: <painting>.png or .jpg
+scenes/<name>/look.json      what a person set on the light desk; it goes over [guided.finish]
+scenes/<name>/plan/          phase 4 (and plan/<painting>/ for each other one): plan.npz, pixels.png (the picture so far), plan.png (what each pixel is), base.png
 scenes/<name>/finish/        phase 5: still.png, palette.gpl, ramps.json, finish.npz (lit background for phase 6)
 scenes/<name>/export/        phase 6, see below
 ```
@@ -489,6 +491,7 @@ style makes `pw scene build` run the phases it touches. Icons are still drawn by
 | `pw scene paint-prompt <name>` | maps, style, `brief.md`, `model.py` | `to-paint/`: the text and the two renders to choose from (starts Blender when a script beside the model is newer than them) |
 | `pw scene pixels <name>` | maps, painting | `plan/`, and a warning for each thing that clearly moved (none does not prove that nothing did) |
 | `pw scene finish <name>` | maps, plan, painting (colours of the icons) | `finish/` |
+| `pw scene desk <name>` | maps, plans, paintings, `look.json` | `desk.html`; with `--look`, `look.json` |
 | `pw scene export <name>` | all of the above | `export/` |
 | `pw scene build <name> [--from P]` | the scene file | runs what changed, then `review.html` |
 
@@ -507,6 +510,21 @@ wrote, also when a phase ran as a command of its own. A phase runs again when wh
   serves to go on without Blender.
 - Maps that were there before the first build are taken as they are. Without a `.py` file beside
   them, they always are.
+
+**The light desk** (`pw scene desk <name>`) is one page, `desk.html`, with nothing beside it. It has sliders
+for the weight and colour of each light group, for the shadows and for the finished colour. With other
+paintings in `paintings/`, it also blends two of them, and a click takes a thing, or all of its material,
+from another one. It works out the light in the browser as phase 5 does, and a test holds the two together.
+The page copies its settings as text, which are those of `[guided.finish]`:
+
+- `patch`, `brightness`, `contrast`, `saturation` and `warmth` come after the light;
+- `[guided.finish.paint]` has `base`, `with` and `amount` (0 to 1), `parts` (`door = "day"`, or
+  `"material:oak" = "day"`) and `ground`, the painting that gives the sun or moon on the ground.
+  The main painting is called `painting`.
+
+`pw scene desk <name> --look <text or file>` keeps them in `look.json`. The next build makes the finish
+and the export again. The desk chooses a still picture; light that changes while playing belongs to the
+engine (D-M8-18).
 
 `review.html` is one file with the still, the preview, the painting, the plan and the maps at whole zoom.
 It names the object under the pointer, and lists the warnings and the items of `review.json`.

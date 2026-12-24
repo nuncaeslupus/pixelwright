@@ -21,6 +21,7 @@ from pixelwright.core.palette import Color, Palette
 from pixelwright.core.quantize import discover_palette
 from pixelwright.core.ramps import ramps_in_use
 from pixelwright.guided import GuidedError
+from pixelwright.guided.blend import Paint, ground_of, paint_from, painted_patch, to_lab, to_rgb
 from pixelwright.guided.icons import draw_icons
 from pixelwright.guided.maps import Maps, SceneLight
 from pixelwright.guided.raster import GLOWING, Floats, Ints, Mask, Raster, luma
@@ -31,6 +32,8 @@ ALIKE = 3.0  # CIELAB: two colours that nobody tells apart in a scene
 MOST = 0.6  # share of the steps of a ramp that a scene must nearly have to take it
 STEPS = 8  # of a ramp in the library
 ENOUGH = 150  # px of a material to learn its ramp
+SIGNED = {"brightness": 50.0, "contrast": 1.0, "warmth": 50.0}  # may be below 0, up to this
+MIDDLE = 38.0  # lightness that contrast leaves alone: these scenes are dark
 IN_PATCH = 0.25  # share of that tint where the painter already laid sun or moon
 
 
@@ -50,7 +53,13 @@ class FinishSettings:
     gain: float = 1.12  # how much lighter than painted beside a lamp
     tint: float = 0.4  # how much light and darkness change the colours
     props: float = 0.33  # what the player looks for is never darker than this (0-1)
+    patch: float = 1  # how strong the sun or moon that the painter laid on the ground stays
+    brightness: float = 0  # steps of lightness (0-100) more or less, in the finished picture
+    contrast: float = 0  # -1 to 1: 0.1 is 10 % more
+    saturation: float = 1
+    warmth: float = 0  # above 0 warmer, below 0 cooler
     colours: int = 256
+    paint: Paint = field(default_factory=Paint)  # from which painting, when there are several
     lights: Mapping[str, GroupLight] = field(default_factory=dict)  # by light group
     hide: tuple[str, ...] = ()  # groups of icons to paint out
     shared: tuple[str, ...] = ()  # rrggbb: first in the palette of every scene of the style
@@ -70,7 +79,7 @@ class Finish:
 def settings_from(raw: Mapping[str, object], groups: set[str]) -> FinishSettings:
     """`[guided.finish]` over the defaults; `groups` are the light groups of the scene."""
     values: dict[str, object] = {}
-    others = {"lights", "hide", "colours", "shared", "ramps", "optional"}
+    others = {"lights", "hide", "colours", "shared", "ramps", "optional", "paint"}
     plain = {f.name for f in fields(FinishSettings)} - others
     may_lack = raw.get("optional", ())
     may_lack = set(may_lack) if isinstance(may_lack, list | tuple) else set()
@@ -88,6 +97,10 @@ def settings_from(raw: Mapping[str, object], groups: set[str]) -> FinishSettings
             if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
                 raise GuidedError(f"{where} must be a list of groups")
             values[key] = tuple(value)
+        elif key == "paint":
+            values[key] = paint_from(value)
+        elif key in SIGNED:
+            values[key] = _number(value, where, SIGNED[key])
         elif key == "shared":
             values[key] = _colours(value, where)
         elif key == "ramps":
@@ -129,7 +142,16 @@ def _light(name: str, table: object, groups: set[str]) -> GroupLight:
     return GroupLight(**{key: _number(value, f"{where} {key}") for key, value in table.items()})
 
 
-def _number(value: object, where: str) -> float:
+def _number(value: object, where: str, either: float = 0) -> float:
+    """0 or more; or, with `either`, up to that far on both sides of 0."""
+    if either:
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, int | float)
+            or not abs(value) <= either
+        ):
+            raise GuidedError(f"{where} must be from {-either:g} to {either:g}, got {value!r}")
+        return float(value)
     if isinstance(value, bool) or not isinstance(value, int | float) or not 0 <= value < 1e6:
         raise GuidedError(f"{where} must be a number, 0 or more, got {value!r}")
     return float(value)
@@ -173,10 +195,10 @@ class Relight:
         owner = raster.most(raster.ids)
         # open sky (no object) stays as painted too
         self.glow: Mask = np.isin(owner, raster.role(*GLOWING)) | (owner == 0)
-        self.flat: Mask = np.isin(owner, raster.role("paving", "board"))
+        self.flat: Mask = ground_of(raster)
         self.props: Mask = np.isin(owner, raster.select(lambda t: t.role == "prop" or bool(t.icon)))
         lamps = {lamp.group: lamp for lamp in reversed(raster.maps.lights)}
-        self.suns = [_colour(lamp) for lamp in lamps.values() if lamp.kind == "sun"]
+        self.suns = [lamp_colour(lamp) for lamp in lamps.values() if lamp.kind == "sun"]
         self.strengths: dict[str, Floats] = {}
         self.total = np.full(raster.shape, 1e-4)
         self.tint = np.zeros((*raster.shape, 2))  # what each lamp adds to Lab a and b
@@ -186,13 +208,13 @@ class Relight:
                 raster.maps, names[0]
             )
             self.total += strength
-            self.tint += strength[..., None] * _colour(lamps[group]) * chosen.tint
+            self.tint += strength[..., None] * lamp_colour(lamps[group]) * chosen.tint
         self.tint /= self.total[..., None]
 
     def on(self, picture: Floats) -> Floats:
         """Lighter or darker along what was painted; its colours move little."""
         s = self.settings
-        lab = _lab(picture)
+        lab = to_lab(picture)
         t, patch = self.level(picture)
         gain = np.where(self.glow, 1, s.floor + (s.gain - s.floor) * t)
         light = np.minimum(lab[..., 0] * gain, 97)
@@ -203,24 +225,36 @@ class Relight:
             tint = tint + IN_PATCH * patch[..., None] * self.suns[0]
         lab[..., 0] = light
         lab[..., 1:] = lab[..., 1:] * chroma[..., None] + amount[..., None] * tint
-        out: Floats = np.clip(cv2.cvtColor(lab, cv2.COLOR_LAB2RGB) * 255, 0, 255).astype(float)
-        return out
+        return to_rgb(self._graded(lab, patch))
+
+    def _graded(self, lab: Floats, patch: Floats) -> Floats:
+        """What a person set by eye, over the light."""
+        s = self.settings
+        light, more = lab[..., 0], s.patch - 1
+        if more < 0:
+            light = light * (1 + 0.4 * more * patch)
+            lab[..., 2] -= 14 * more * patch
+        elif more > 0:
+            light = np.where(patch > 0, np.minimum(97, light + 6 * more * patch), light)
+        if s.contrast or s.brightness:
+            light = (light - MIDDLE) * (1 + s.contrast) + MIDDLE
+            light = light + s.brightness * np.clip(light / 25, 0, 1)
+        lab[..., 0] = np.clip(light, 0, 100)
+        lab[..., 1:] *= s.saturation
+        lab[..., 1:] += (
+            np.array([0.35, 1]) * (s.warmth * np.minimum(1, lab[..., 0] / 30))[..., None]
+        )
+        return lab
 
     def level(self, picture: Floats) -> tuple[Floats, Floats]:
         """From 0 (dark) to 1 (beside a lamp), and where the painter already laid sun or moon."""
         s = self.settings
         t = _smooth(np.log(self.total / s.dark) / np.log(s.bright / s.dark))
         t = np.maximum(t, np.where(self.props, s.props, 0))
-        patch = self._painted_patch(_lab(picture))
+        patch = (
+            painted_patch(to_lab(picture), self.flat) if self.suns else np.zeros(self.raster.shape)
+        )
         return np.maximum(t, 0.85 * patch), patch
-
-    def _painted_patch(self, lab: npt.NDArray[Any]) -> Floats:
-        """Sun or moon that the painter laid on the ground: it is already lit."""
-        if not self.suns:
-            return np.zeros(lab.shape[:2])
-        cold = (lab[..., 2] < -8) & (lab[..., 0] > 50) & self.flat
-        out: Floats = np.clip(1.6 * nd.gaussian_filter(cold.astype(float), 1.2), 0, 1)
-        return out
 
 
 def light_at_scene_size(maps: Maps, name: str) -> Floats:
@@ -231,15 +265,10 @@ def light_at_scene_size(maps: Maps, name: str) -> Floats:
     return out
 
 
-def _colour(lamp: SceneLight) -> Floats:
+def lamp_colour(lamp: SceneLight) -> Floats:
     rgb = np.array([[[int(lamp.colour[c : c + 2], 16) / 255 for c in (0, 2, 4)]]], np.float32)
     out: Floats = TINT * cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)[0, 0, 1:].astype(float)
     return out
-
-
-def _lab(rgb: Floats) -> npt.NDArray[Any]:
-    out = cv2.cvtColor((np.clip(rgb, 0, 255) / 255).astype(np.float32), cv2.COLOR_RGB2LAB)
-    return np.asarray(out)
 
 
 def _smooth(t: Floats) -> Floats:
