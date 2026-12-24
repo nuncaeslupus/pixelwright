@@ -161,8 +161,14 @@ def _desk(scene: sc.Scene, before: Mapping[str, Any], look: str | None) -> Outco
         if look is not None:
             text = look
             if not look.lstrip().startswith("{"):
-                if not Path(look).is_file():
-                    raise PwError("missing", f"--look takes the settings or a file, not {look!r}")
+                try:
+                    there = Path(look).is_file()
+                except (OSError, ValueError):  # a text too long to be the name of a file
+                    there = False
+                if not there:
+                    raise PwError(
+                        "missing", f"--look takes the settings or a file, not {look[:80]!r}"
+                    )
                 text = Path(look).read_text(encoding="utf-8")
             kept = folder / LOOK
             kept.write_text(

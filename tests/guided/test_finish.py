@@ -178,6 +178,13 @@ def test_look_of_the_light_desk_gives_its_approved_still(
     off = away(colours[nearest], approved)
     assert off.mean() <= 0.6  # measured 0.43: the second painting is stored smaller
     assert (off > 5).mean() <= 0.03
+    # the moon on the floor is small in the whole picture, so it has a limit of its own
+    moonlit = (lab(approved)[..., 2] < -8) & (lab(approved)[..., 0] > 50)
+    moonlit[:120] = False
+    assert moonlit.sum() > 300
+    assert off[moonlit].mean() <= 0.3  # measured 0.18; the patch 10 % stronger gives 0.49
+    lighter = (seen - lab(approved))[..., 0][moonlit].mean()
+    assert abs(lighter) <= 0.11  # measured 0.09; the moon 10 % stronger gives 0.13
     assert away(rgb(TAVERN / "finish/still.png"), approved).mean() > 2, (
         "another look, not the first"
     )

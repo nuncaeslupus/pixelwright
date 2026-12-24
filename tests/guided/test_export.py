@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,16 @@ from PIL import Image
 
 from pixelwright.cli import main
 from pixelwright.guided import GuidedError
-from pixelwright.guided.export import NOTHING, Export, export, nearest, save_export, settings_from
+from pixelwright.guided.export import (
+    NOTHING,
+    Export,
+    _falls,
+    _shade,
+    export,
+    nearest,
+    save_export,
+    settings_from,
+)
 from pixelwright.guided.finish import FinishSettings, GroupLight, finish, finish_light
 from pixelwright.guided.maps import Maps, load_maps
 from pixelwright.guided.raster import Raster
@@ -113,6 +123,76 @@ def test_export_maps_can_be_read_back(
     assert fire["weight"] == 3.6 and fire["flicker"]
 
 
+def test_export_says_what_a_shadow_in_the_moonlight_needs(
+    still_and_export: tuple[Any, Export],
+    scene: tuple[Maps, Image.Image, dict[str, Any]],
+    tmp_path: Path,
+) -> None:
+    """The painter moved the moonlight, and drew it into the floor."""
+    maps, _, _ = scene
+    result = still_and_export[1]
+    save_export(result, tmp_path)
+    told = json.loads((tmp_path / "export/manifest.json").read_text("utf-8"))
+    ways = {light["group"]: light["falls"] for light in told["lights"]}
+    assert ways["fire"] is None and ways["candles"] is None
+    # from the middle of the window, that way, one lands in the light on the floor
+    lamp = next(lamp for lamp in maps.lights if lamp.group == "moon")
+    assert lamp.position is not None
+    way = np.array(ways["moon"])
+    lands = np.array(lamp.position) - way * lamp.position[2] / way[2]
+    column, row = (int(v) for v in Raster.build(maps, scene[1]).project(lands))
+    assert 30 <= column <= 100 and 125 <= row <= 160
+    # the floor without it: neither light nor cold there, the same elsewhere, no new colour
+    shade = rgb(tmp_path / "export" / told["shade"])
+    before, after = (
+        cv2.cvtColor(p.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
+        for p in (result.background, shade)
+    )
+    moonlit = (before[..., 2] < -8) & (before[..., 0] > 50)
+    moonlit[:120] = False  # the window and its plants
+    assert moonlit.sum() > 300
+    assert (after - before)[moonlit][:, 0].mean() < -15
+    assert after[moonlit][:, 2].mean() > before[moonlit][:, 2].mean() + 10
+    changed = (shade != result.background).any(-1)
+    assert not changed[:120].any() and changed.mean() < 0.04
+    colours = {tuple(c) for c in result.palette.tolist()}
+    assert {tuple(c) for c in np.unique(shade.reshape(-1, 3), axis=0).tolist()} <= colours
+    # meshes of scene.glb that give light and stop none
+    assert {"night night_glass", "turned wax", "flame fire_red"} <= set(told["no_shadow"])
+    assert not {"beam dark_wood", "bench floor_wood"} & set(told["no_shadow"])
+
+
+def test_moonlight_through_two_windows_has_no_single_way(
+    scene: tuple[Maps, Image.Image, dict[str, Any]],
+) -> None:
+    maps, painting, _ = scene
+    patch = np.zeros((180, 320))
+    patch[135:145, 40:80] = 1
+    moon = next(lamp for lamp in maps.lights if lamp.group == "moon")
+    other = replace(moon, position=(5.05, 8.33, 2.05))
+    assert set(_falls(Raster.build(maps, painting), patch)) == {"moon"}
+    for lights in ([*maps.lights, other], [other, *maps.lights]):
+        two = Raster.build(replace(maps, lights=type(maps.lights)(lights)), painting)
+        assert _falls(two, patch) == {}
+    assert _falls(Raster.build(maps, painting), patch * 0.4) == {}  # too faint to say
+
+
+def test_floor_without_a_wide_moonlight_is_even() -> None:
+    """Also far from any ground out of that light; with none at all, nobody knows how it looks."""
+    colours = np.array([[v, v, v] for v in range(256)] + [[170, 200, 255]], np.uint8)
+    floor = np.full((180, 320, 3), 90, np.uint8)
+    ground = np.ones((180, 320), bool)
+    patch = np.zeros((180, 320))
+    patch[40:140, 60:260] = 1
+    floor[patch > 0] = (170, 200, 255)
+    shade = _shade(floor, patch, ground, colours)
+    assert shade is not None
+    light = cv2.cvtColor(shade.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)[..., 0]
+    inside = light[44:136, 64:256]  # its corners fade
+    assert np.ptp(inside) < 3 and abs(inside.mean() - light[0, 0]) < 12
+    assert _shade(floor, np.ones((180, 320)), ground, colours) is None
+
+
 @pytest.mark.parametrize("group", ["fire", "candles", "moon"])
 def test_still_palette_holds_one_light_moving_alone(
     group: str,
@@ -146,6 +226,8 @@ def test_export_command_and_scene_layers_with_its_masks(
     assert run("finish", "shed")[0] == 0
     code, answer = run("export", "shed")
     assert code == 0, answer
+    shed_told = json.loads((scenes / "shed/export/manifest.json").read_text("utf-8"))
+    assert "shade" not in shed_told and shed_told["lights"][0]["falls"] is None
     assert answer["data"]["flames"] == 0 and answer["data"]["lights"] == ["lamp"]
     assert all(Path(path).is_file() for path in answer["outputs"])
     assert (scenes / "shed/export/palette.gpl").is_file()

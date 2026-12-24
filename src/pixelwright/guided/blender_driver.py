@@ -96,13 +96,14 @@ def _camera(camera: Any, w: int, h: int) -> dict[str, Any]:
 def _lamp(o: Any) -> dict[str, Any]:
     sun = o.data.type == "SUN" or o.get("kind") == "sun"
     colour = "".join(f"{round(_srgb(c) * 255):02x}" for c in o.data.color)
-    lamp = {
+    lamp: dict[str, Any] = {
         "group": str(o["group"]),
         "kind": "sun" if sun else "point",
-        "position": _round(o.matrix_world.translation),
         "colour": colour,
         "power": round(float(o.data.energy), 4),
     }
+    if o.data.type != "SUN":  # a real sun is nowhere; one that stands for it is at its window
+        lamp["position"] = _round(o.matrix_world.translation)
     if sun:
         lamp["direction"] = _round(o.matrix_world.to_3x3() @ _vector(0, 0, -1))
     return lamp

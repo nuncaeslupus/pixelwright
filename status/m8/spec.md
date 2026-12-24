@@ -3,7 +3,7 @@
 **Date**: 2026-12-24
 **Ticket / PR**: none yet
 **Author**: nuncaeslupus, with Claude
-**Revision**: 5
+**Revision**: 6
 **Status**: approved (2026-12-24, revision 5) — without annotations
 **Revision log**:
 - r1: first draft
@@ -16,6 +16,7 @@
   D-M8-17); a model may start from plan and section views; light never adds colours; the game is 2D
   with the 3D scene underneath (D-M8-15); D-M8-18 marks where the engine starts. Approved the same day; sections 5 and 6 added with the plan
 - r5: the owner agreed in chat, without annotations, on what a style is, and asked for camera distance to count (D-M8-19)
+- r6: section 5, `export/`: what the test in Godot (T93) found missing: `shade.png`, `falls` and `no_shadow`
 
 ---
 
@@ -423,7 +424,7 @@ count (modifiers included): a curve or a text is refused by name. What each thin
 - Meshes: `role`, `group`, `importance`, `icon`, `axis` (six numbers), `width` (two), `round`, all
   as in `objects.json`, `use`, and `floor`: a character can stand on it. `paving` can unless it says no.
 - Lamps: `group`, with no number after a `_`. A lamp without one only helps the plain render and enters no light map. An area
-  lamp that stands for the sun or the moon says `kind` = `sun`.
+  lamp that stands for the sun or the moon says `kind` = `sun`. It has a `position`, its window; a real sun has none.
 - Materials: the viewport colour is the plain colour of `scene.glb`.
 
 `PW_BLENDER` names the program when `blender` is not on the PATH; a Python that has `bpy` serves
@@ -532,7 +533,7 @@ It names the object under the pointer, and lists the warnings and the items of `
 
 ### `export/`, for a game engine
 
-`background.png`, `flames/`, `light_<group>.png`, `object.png`, `distance.png`, `normal.png`, `floor.png`,
+`background.png`, `shade.png`, `flames/`, `light_<group>.png`, `object.png`, `distance.png`, `normal.png`, `floor.png`,
 `palette.gpl`, `ramps.json`, `scene.glb` (simplified model and camera) and `manifest.json`, which
 also lists lights, importance and preview settings. `contact.png` and `plan.png` go along for later work on the picture.
 
@@ -540,6 +541,13 @@ All pictures are the size of the scene. `background.png` has no flames; each fil
 strip of frames, and the manifest gives its place, speed and light group. `object.png` (16 bits) holds
 the numbers that the manifest lists. `distance.png` (16 bits) times `metres_per_step` gives metres, and 65535
 means that there is nothing, such as open sky.
+`shade.png` is the background as if no sun or moon fell on the ground: a shadow there shows it, so it can
+never leave the light. It exists only when the painter laid sun or moon on the ground.
+`falls` of a light is the way its sun or moon goes *in the picture*, from the window to the painted patch.
+The painter may move it (42 degrees in the tavern), so shadows follow `falls`, not `direction`. It is null for lamps,
+for a model with a real sun (it has no place), for several windows, and where too little of it shows: then `direction` holds.
+Maps made before r6 gave a real sun a `position`: run `pw scene maps` again.
+`no_shadow` lists the meshes of `scene.glb` that give light or let it through, such as flames and window glass.
 `normal.png` is `(value - 128) / 127` per axis. `light_<group>.png` keeps the dark end:
 light = `most * (value / 255)^2`. `preview.gif` shows it together, only in the colours of the still:
 `[guided.preview]` sets `frames`, `fps`, `flicker` and `calm` (metres of near floor that stay still).
@@ -571,9 +579,15 @@ from its place.
 3. The answer moves the pixel along its colour ramp. The character's shadow on the floor is the same
    question asked from the floor.
 
-A quick proof on the tavern with a flat sprite kept the 256 colours and hid the legs behind the bench,
-but lit the side facing away from the window and let the shadow leave the moonlight. A real engine
-gets both right from the same data, which is one more reason to leave this part to it (D-M8-18).
+The test in Godot 4.7 (T93, `tests/fixtures/engine/`) does this with the engine's own lamps and shadows and
+keeps the 256 colours. An early proof lit the wrong side and let the shadow leave the moonlight; four
+checks on its frames hold both. What it taught:
+
+- A lamp of `power` p gives a pale surface about `0.55 * p / (4 * pi^2 * d^2)` at d metres, in the units of the
+  light maps, before its `weight`.
+- `light_<group>.png` of a painted sun or moon does not show the painted patch: use `shade.png` for it.
+- Light from behind reaches only the edge of a drawing. Bars show wide across a body only when the window
+  is on the camera's side of it, which is decided in the 3D model.
 
 ## 6. Risks & Validation
 
