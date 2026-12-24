@@ -427,7 +427,11 @@ Each prints the paths it wrote, and the same as JSON with `--json`, like the oth
 wrote, also when a phase ran as a command of its own. A phase runs again when what it reads changed.
 
 - A file changed by hand, such as a retouched `plan/pixels.png`, is kept and the later phases use it.
-  If its phase has to run again, `build` stops and says so; `--from <phase>` writes over it.
+  If its phase has to run again, `build` stops and says so; `--from <phase>` writes over it. It stops too
+  when a phase has files and `build.json` does not say who made them.
+- A phase that was cut short runs again, and so does one with a file missing.
+- The model is rendered again when any file beside it changes, in its folder or below: code, pictures, data.
+  Notes (`.md`, `.txt`) and files called `painting...` do not count, and files elsewhere are not watched.
 - `--from <phase>` runs that phase and all after it, and does not look at the earlier ones. So it also
   serves to go on without Blender.
 - Maps that were there before the first build are taken as they are. Without a `.py` file beside

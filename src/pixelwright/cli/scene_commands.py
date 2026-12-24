@@ -145,14 +145,15 @@ def _phase(scene: sc.Scene, phase: str, older: str | None = None) -> Outcome:
     """One phase, and a note of what it read and wrote for `pw scene build`."""
     folder, size = scene.path.with_suffix(""), (scene.width, scene.viewport[1])
     record = gd.Record.load(folder, scene.guided or {}, size)
-    read = record.reads(phase)
-    if phase == "maps":
-        done = _maps(scene, older)
-    else:
+    with record.running(phase) as finished:
+        if phase == "maps":
+            done = _maps(scene, older)
+            finished(done.outputs, done.warnings)
+            return done
         works: dict[str, Callable[[Path, Maps, Image.Image, dict[str, Any]], Outcome]]
         works = {"pixels": _pixels, "finish": _finish, "export": partial(_export, scene)}
         done = _guided(scene, works[phase], "finish" if phase == "export" else phase)
-    record.note(phase, read, done.warnings)
+        finished(done.outputs, done.warnings)
     return done
 
 

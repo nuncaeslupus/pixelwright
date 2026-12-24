@@ -153,6 +153,8 @@ def test_export_command_and_scene_layers_with_its_masks(
     shed = scenes / "shed.toml"
     old = scenes / "shed/export/light_old.png"
     old.write_bytes(b"")
+    listed = scenes / "shed/export/manifest.json"
+    listed.write_text(listed.read_text("utf-8").replace("light_lamp.png", "light_old.png"), "utf-8")
     before = shed.read_text("utf-8")
     shed.write_text(before + "[guided.finish.lights]\nlamp = { weight = 3 }\n", encoding="utf-8")
     assert "pw scene finish" in run("export", "shed")[1]["error"]["message"]

@@ -120,6 +120,90 @@ def test_build_runs_only_what_changed_and_never_writes_over_hand_work(
     assert "export" in run("build", "shed", "--from", "pixels")["data"]["ran"]
 
 
+@pytest.mark.parametrize("record", [None, b'{"pixels": {"re', b"\xff\xfe\x00"])
+def test_build_without_its_record_keeps_hand_work(
+    small_scene: Callable[..., Path], tmp_path: Path, run: Run, record: bytes | None
+) -> None:
+    folder = small_scene(tmp_path) / "shed"
+    assert run("build", "shed")["ok"]
+    retouched = folder / "plan/pixels.png"
+    Image.new("RGB", (64, 36), (200, 40, 40)).save(retouched)
+    (folder / "build.json").unlink()
+    if record is not None:
+        (folder / "build.json").write_bytes(record)
+    assert "--from pixels" in run("build", "shed")["error"]["message"]
+    assert Image.open(retouched).getpixel((5, 5)) == (200, 40, 40)
+    assert run("build", "shed", "--from", "pixels")["ok"]
+
+
+def test_interrupted_phase_and_lost_file_are_made_again(
+    small_scene: Callable[..., Path], tmp_path: Path, run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = small_scene(tmp_path) / "shed"
+    assert run("build", "shed")["ok"]
+    whole = (folder / "export/normal.png").read_bytes()
+
+    def cut_short(result: Any, scene: Path) -> list[Path]:
+        (scene / "export/normal.png").write_bytes(whole[:40])
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patched:
+        patched.setattr("pixelwright.guided.export.save_export", cut_short)
+        with contextlib.suppress(KeyboardInterrupt, SystemExit, ValueError):
+            run("build", "shed", "--from", "export")
+    assert (folder / "export/normal.png").read_bytes() != whole
+    assert run("build", "shed")["data"]["ran"] == ["export"]
+    assert (folder / "export/normal.png").read_bytes() == whole
+    (folder / "export/background.png").unlink()
+    assert run("build", "shed")["data"]["ran"] == ["export"]
+    assert (folder / "export/background.png").is_file()
+
+
+def test_refused_settings_do_not_forget_hand_work(
+    small_scene: Callable[..., Path], tmp_path: Path, run: Run
+) -> None:
+    folder = small_scene(tmp_path) / "shed"
+    scene = folder.with_suffix(".toml")
+    assert run("build", "shed")["ok"]
+    retouched = folder / "plan/pixels.png"
+    Image.new("RGB", (64, 36), (200, 40, 40)).save(retouched)
+    text = scene.read_text("utf-8")
+    scene.write_text(text + "[guided.pixels]\nnope = 1\n", encoding="utf-8")
+    assert not run("pixels", "shed")["ok"]
+    assert "--from pixels" in run("build", "shed")["error"]["message"]
+    scene.write_text(text, encoding="utf-8")
+    assert run("build", "shed")["data"]["ran"] == ["finish", "export"]
+
+
+def test_export_keeps_files_that_a_person_added(
+    small_scene: Callable[..., Path], tmp_path: Path, run: Run
+) -> None:
+    folder = small_scene(tmp_path) / "shed"
+    assert run("build", "shed")["ok"]
+    mine = [folder / "export/flames/mine.png", folder / "export/light_mine.png"]
+    for path in mine:
+        path.write_bytes(b"mine")
+    assert run("build", "shed")["data"]["ran"] == []
+    assert run("build", "shed", "--from", "export")["ok"]
+    assert all(path.read_bytes() == b"mine" for path in mine)
+
+
+def test_model_is_rendered_again_when_its_files_change(
+    small_scene: Callable[..., Path], tmp_path: Path, run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    folder = small_scene(tmp_path) / "shed"
+    monkeypatch.setenv("PW_BLENDER", str(tmp_path / "no-blender"))
+    (folder / "model.py").write_text("import bpy\n", encoding="utf-8")
+    (folder / "textures").mkdir()
+    (folder / "textures/oak.png").write_bytes(b"1")
+    assert run("build", "shed")["ok"]
+    (folder / "notes.md").write_text("later", encoding="utf-8")
+    (folder / "painting-old.png").write_bytes(b"1")
+    assert run("build", "shed")["data"]["ran"] == []
+    (folder / "textures/oak.png").write_bytes(b"2")
+    assert "PW_BLENDER" in run("build", "shed")["error"]["message"]
+
+
 def test_build_takes_maps_that_were_there_until_the_model_changes(
     small_scene: Callable[..., Path],
     tmp_path: Path,

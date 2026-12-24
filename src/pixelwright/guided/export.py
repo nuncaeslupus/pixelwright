@@ -7,6 +7,7 @@ picture without its flames, the flames apart, how far each light reaches, and wh
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import zipfile
 import zlib
@@ -413,15 +414,22 @@ def _manifest(
     }  # fmt: skip
 
 
+def _written_before(folder: Path) -> list[str]:
+    """Flames and masks that the last manifest lists; what a person added is not there."""
+    try:
+        text = (folder / "manifest.json").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return []
+    return re.findall(r'"((?:flames/[\w-]+|light_\w+|floor|contact)\.png)"', text)
+
+
 def save_export(result: Export, scene: Path) -> list[Path]:
     """`export/` in the folder of the scene, with what earlier phases already wrote."""
     folder = scene / "export"
     flames = folder / "flames"
-    if flames.is_dir():
-        shutil.rmtree(flames)  # an earlier export may have had more
-    flames.mkdir(parents=True)
-    for old in (*folder.glob("light_*.png"), folder / "floor.png", folder / "contact.png"):
-        old.unlink(missing_ok=True)
+    flames.mkdir(parents=True, exist_ok=True)
+    for name in _written_before(folder):  # an earlier export may have had more
+        (folder / name).unlink(missing_ok=True)
     manifest = dict(result.manifest)
     paths = [folder / "background.png"]
     Image.fromarray(result.background).save(paths[0])
