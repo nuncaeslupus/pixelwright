@@ -32,6 +32,7 @@ class Light:
     radius: float = 110.0
     strength: float = 0.15  # OKLab lightness added at the centre at full flicker
     period: int | None = None  # frames of its flicker loop in `pw scene layers`
+    mask: str | None = None  # `pw scene layers`: a light mask from the 3D, instead of a guess
 
     def __post_init__(self) -> None:
         if self.radius <= 0:

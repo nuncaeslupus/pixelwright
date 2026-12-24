@@ -50,6 +50,9 @@ height = 14                  # height of the flame drawn in its place (default: 
 # light = 0                  # the light it follows (default: the nearest)
 ```
 
+A `[[light]]` of a scene with a 3D model can say `mask = "<light group>"`: its reach, shadows
+included, then comes from `scenes/<name>/export/light_<group>.png` (`pw scene export`).
+
 ## How each part is made
 
 **One curve per light.** A light's level is

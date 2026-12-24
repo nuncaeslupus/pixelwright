@@ -236,9 +236,9 @@ freezes the approved tavern as test data, so that every later step is measured a
     masks, rendered with the lamp slightly moved, so that an engine can make a long shadow dance.
   - *Colours*: light and shadow move a colour up or down its own ramp and never add one to the 256.
     For that, the palette is chosen from the scene seen in all its lights, so that each ramp already
-    has its lit and shaded steps. *Measured in T87*: the palette of the still alone holds the scene
-    20 % darker (error 2.0, as at rest) and 13 % lighter (2.4), so it is chosen from the still.
-    One light moving alone is not measured yet; T88 does it on its preview frames. The export lists the ramps, and an engine can do the same. A ramp
+    has its lit and shaded steps. *Measured in T87 and T88*: the palette of the still alone holds the scene
+    20 % darker (error 2.0, as at rest), 13 % lighter (2.4), and with one light alone 20 % weaker or
+    25 % stronger (2.2 to 2.3), so it is chosen from the still. The export lists the ramps, and an engine can do the same. A ramp
     with too few steps is what made whole patches change colour at once in the first flicker tests.
 - **D-M8-8 Icons.** Props too small to survive a reduction (a beer mug) are drawn from a small
   set of shapes in their painted colours. The set starts with candle (phase 4) and mug (phase 5).
@@ -428,6 +428,16 @@ Each prints the paths it wrote, and the same as JSON with `--json`, like the oth
 `background.png`, `flames/`, `light_<group>.png`, `object.png`, `distance.png`, `normal.png`, `floor.png`,
 `palette.gpl`, `ramps.json`, `scene.glb` (simplified model and camera) and `manifest.json`, which
 also lists lights, importance and preview settings. `contact.png` and `plan.png` go along for later work on the picture.
+
+All pictures are the size of the scene. `background.png` has no flames; each file of `flames/` is a
+strip of frames, and the manifest gives its place, speed and light group. `object.png` (16 bits) holds
+the numbers that the manifest lists. `distance.png` (16 bits) times `metres_per_step` gives metres.
+`normal.png` is `(value - 128) / 127` per axis. `light_<group>.png` keeps the dark end:
+light = `most * (value / 255)^2`. `preview.gif` shows it together, only in the colours of the still:
+`[guided.preview]` sets `frames`, `fps`, `flicker` and `calm` (metres of near floor that stay still).
+
+`pw scene layers` can use these masks too: `mask = "fire"` in a `[[light]]` replaces the reach guessed
+from its place.
 
 **Light on a 2D character** needs only that export:
 

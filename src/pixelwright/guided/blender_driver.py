@@ -155,6 +155,7 @@ def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) 
     scene.camera.data.dof.use_dof = False
     render.film_transparent, cycles.seed = True, 0
     render.image_settings.file_format, render.image_settings.color_depth = "OPEN_EXR", "32"
+    render.image_settings.color_mode = "RGBA"
     scene.world = bpy.data.worlds.new("dark")
     scene.world.use_nodes = True
     scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0
@@ -174,7 +175,12 @@ def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) 
     cycles.filter_width, cycles.use_adaptive_sampling = 0.01, False
     what = shot(_shows("what"), job["size"])
     ids = np.rint(what[..., 0]).astype(np.uint16)
-    normal = shot(_shows("normal"), job["size"]) * 2 - 1
+    if ((ids == 0) & (what[..., 3] > 0)).any():
+        raise SystemExit(
+            "the picture shows something that is no object of the scene, such as an instance of a "
+            "collection kept out of it: link its meshes to the scene"
+        )
+    normal = shot(_shows("normal"), job["size"])[..., :3] * 2 - 1
     normal[ids == 0] = 0
     can = [0] + [int(o.get("floor", o.get("role") == "paving")) for o in meshes]
     maps = {
@@ -203,7 +209,7 @@ def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) 
     for group in dict.fromkeys(str(o["group"]) for o in lamps):
         for o in every:
             o.hide_render = str(o.get("group", "")) != group
-        light = np.maximum(shot(white, job["light_size"]), 0)
+        light = np.maximum(shot(white, job["light_size"])[..., :3], 0)
         maps[f"light_{group}"] = light.astype(np.float16)
     for o in every:
         o.hide_render = False
@@ -228,7 +234,7 @@ def _pixels(file: Path) -> Any:
     image.pixels.foreach_get(flat)
     w, h = image.size
     bpy.data.images.remove(image)
-    return flat.reshape(h, w, -1)[::-1, :, :3].copy()
+    return flat.reshape(h, w, -1)[::-1].copy()
 
 
 def _shows(what: str) -> Any:
