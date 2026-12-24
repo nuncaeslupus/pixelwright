@@ -54,16 +54,17 @@ def lit_from_the_window() -> bool:
 
 
 def bars_are_seen() -> bool:
-    """Down the lit side, light and shadow take turns: in several columns of the drawing a bar of
-    two rows or more parts the light."""
+    """Down the lit side, light and shadow take turns: in several columns of the drawing a bar
+    parts the light. The black lines of the drawing stay black in any light, so they are no bar."""
     lit, _, body = moonlight()
+    shows = body & (to_lab(frame("moon-off"))[..., 0] > 12)
     parted = 0
     for column in np.unique(np.nonzero(lit)[1]):
         rows = np.nonzero(lit[:, column])[0]
         bars = [
             (a, b)
             for a, b in itertools.pairwise(rows)
-            if b - a > 2 and body[a : b + 1, column].all()
+            if body[a : b + 1, column].all() and shows[a + 1 : b, column].sum() >= 2
         ]
         parted += bool(bars)
     return parted >= 4

@@ -545,7 +545,8 @@ means that there is nothing, such as open sky.
 never leave the light. It exists only when the painter laid sun or moon on the ground.
 `falls` of a light is the way its sun or moon goes *in the picture*, from the window to the painted patch.
 The painter may move it (42 degrees in the tavern), so shadows follow `falls`, not `direction`. It is null for lamps,
-for a model with a real sun (it has no place) or several, and where too little of it shows: then `direction` holds.
+for a model with a real sun (it has no place), for several windows, and where too little of it shows: then `direction` holds.
+Maps made before r6 gave a real sun a `position`: run `pw scene maps` again.
 `no_shadow` lists the meshes of `scene.glb` that give light or let it through, such as flames and window glass.
 `normal.png` is `(value - 128) / 127` per axis. `light_<group>.png` keeps the dark end:
 light = `most * (value / 255)^2`. `preview.gif` shows it together, only in the colours of the still:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,16 @@ from PIL import Image
 
 from pixelwright.cli import main
 from pixelwright.guided import GuidedError
-from pixelwright.guided.export import NOTHING, Export, export, nearest, save_export, settings_from
+from pixelwright.guided.export import (
+    NOTHING,
+    Export,
+    _falls,
+    _shade,
+    export,
+    nearest,
+    save_export,
+    settings_from,
+)
 from pixelwright.guided.finish import FinishSettings, GroupLight, finish, finish_light
 from pixelwright.guided.maps import Maps, load_maps
 from pixelwright.guided.raster import Raster
@@ -150,6 +160,37 @@ def test_export_says_what_a_shadow_in_the_moonlight_needs(
     # meshes of scene.glb that give light and stop none
     assert {"night night_glass", "turned wax", "flame fire_red"} <= set(told["no_shadow"])
     assert not {"beam dark_wood", "bench floor_wood"} & set(told["no_shadow"])
+
+
+def test_moonlight_through_two_windows_has_no_single_way(
+    scene: tuple[Maps, Image.Image, dict[str, Any]],
+) -> None:
+    maps, painting, _ = scene
+    patch = np.zeros((180, 320))
+    patch[135:145, 40:80] = 1
+    moon = next(lamp for lamp in maps.lights if lamp.group == "moon")
+    other = replace(moon, position=(5.05, 8.33, 2.05))
+    assert set(_falls(Raster.build(maps, painting), patch)) == {"moon"}
+    for lights in ([*maps.lights, other], [other, *maps.lights]):
+        two = Raster.build(replace(maps, lights=type(maps.lights)(lights)), painting)
+        assert _falls(two, patch) == {}
+    assert _falls(Raster.build(maps, painting), patch * 0.4) == {}  # too faint to say
+
+
+def test_floor_without_a_wide_moonlight_is_even() -> None:
+    """Also far from any ground out of that light; with none at all, nobody knows how it looks."""
+    colours = np.array([[v, v, v] for v in range(256)] + [[170, 200, 255]], np.uint8)
+    floor = np.full((180, 320, 3), 90, np.uint8)
+    ground = np.ones((180, 320), bool)
+    patch = np.zeros((180, 320))
+    patch[40:140, 60:260] = 1
+    floor[patch > 0] = (170, 200, 255)
+    shade = _shade(floor, patch, ground, colours)
+    assert shade is not None
+    light = cv2.cvtColor(shade.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)[..., 0]
+    inside = light[44:136, 64:256]  # its corners fade
+    assert np.ptp(inside) < 3 and abs(inside.mean() - light[0, 0]) < 12
+    assert _shade(floor, np.ones((180, 320)), ground, colours) is None
 
 
 @pytest.mark.parametrize("group", ["fire", "candles", "moon"])
