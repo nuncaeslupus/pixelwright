@@ -25,6 +25,8 @@ GLOWING = ("flame", "candle", "glass")  # they give light: they cast no shadow i
 REACH = 0.4  # metres within which another surface closes a corner
 WHITE = (0.55, 0.5, 0.45, 1.0)  # what the light maps are measured on
 DRAWN = ("CURVE", "CURVES", "FONT", "META", "POINTCLOUD", "SURFACE", "VOLUME")  # but not meshes
+SUNLIT = 2048  # px of the picture that a sun takes, to know which air it reaches
+AIR_STEPS, AIR_FAR = 200, 40.0  # samples along each line of sight, and metres at most
 UPWARDS = 0.3  # a worn edge is still floor, a side is not
 
 
@@ -225,9 +227,70 @@ def _maps(scene: Any, meshes: list[Any], lamps: list[Any], job: dict[str, Any]) 
         maps[f"light_{group}"] = light.astype(np.float16)
     for o in every:
         o.hide_render = False
+    cycles.samples, cycles.use_denoising, cycles.max_bounces, cycles.filter_width = (
+        1,
+        False,
+        0,
+        0.01,
+    )
+    for o in lamps:
+        if o.data.type == "SUN":
+            name = f"air_{o['group']}"
+            maps[name] = maps.get(name, 0) + _air(scene, meshes, o, maps["distance"], shot, job)
     scene.view_layers[0].material_override = None
     file.unlink()
     return maps
+
+
+def _air(
+    scene: Any, meshes: list[Any], sun: Any, distance: Any, shot: Any, job: dict[str, Any]
+) -> Any:
+    """Metres of sunlit air that each line of sight crosses. The sun takes a picture of how far its
+    light gets, and each bit of air is lit when it is nearer than that."""
+    w, h = job["scene_size"]
+    many = job["light_size"][0] // w
+    eye, view = np.array(scene.camera.matrix_world), _camera(scene.camera, w, h)
+    x = ((np.arange(w * many) + 0.5) / many - w / 2) / view["focal_px"]
+    y = (view["horizon"] - (np.arange(h * many) + 0.5) / many) / view["focal_px"]
+    sight = np.stack([*np.meshgrid(x, y), np.full((h * many, w * many), -1.0)], -1) @ eye[:3, :3].T
+    k = distance.shape[1] // (w * many)
+    far = distance[k // 2 :: k, k // 2 :: k][: h * many, : w * many]
+    # in the open sky, the air is counted as far as the farthest thing in sight
+    far = np.minimum(np.where(far > 0, far, far.max() or AIR_FAR), AIR_FAR)
+    ends = eye[:3, 3] + sight * far[..., None]
+    low, high = (np.minimum(eye[:3, 3], ends.min((0, 1))), np.maximum(eye[:3, 3], ends.max((0, 1))))
+    middle, wide = (low + high) / 2, float(np.linalg.norm(high - low)) + 0.1
+    corners = np.array([o.matrix_world @ _vector(*c) for o in meshes for c in o.bound_box])
+    turn = np.array(sun.matrix_world.to_quaternion().to_matrix())
+    back = max(wide, float(((corners - middle) @ turn[:, 2]).max())) + 1
+
+    data = bpy.data.cameras.new("sun")
+    data.type, data.ortho_scale, data.clip_start, data.clip_end = "ORTHO", wide, 0.01, back + wide
+    camera, before = bpy.data.objects.new("sun", data), scene.camera
+    scene.collection.objects.link(camera)
+    camera.rotation_mode = "QUATERNION"
+    camera.rotation_quaternion = sun.matrix_world.to_quaternion()
+    camera.location = middle + turn[:, 2] * back
+    glowing = [o for o in meshes if o.get("role") in GLOWING]
+    for o in glowing:
+        o.hide_render = True
+    scene.camera = camera
+    seen = shot(_shows("what"), [SUNLIT, SUNLIT])
+    reach = np.where(seen[..., 3] > 0, seen[..., 1], np.inf)
+    scene.camera = before
+    for o in glowing:
+        o.hide_render = False
+    bpy.data.objects.remove(camera)
+
+    step = float(far.max()) / AIR_STEPS
+    air = np.zeros(far.shape, np.float32)
+    for i in range(AIR_STEPS):
+        depth = (i + 0.5) * step
+        at = (eye[:3, 3] + sight * depth - middle) @ turn
+        column = np.clip((at[..., 0] / wide + 0.5) * SUNLIT, 0, SUNLIT - 1).astype(int)
+        row = np.clip((0.5 - at[..., 1] / wide) * SUNLIT, 0, SUNLIT - 1).astype(int)
+        air += (depth < far) & (back - at[..., 2] < reach[row, column])
+    return (air * step).astype(np.float32)
 
 
 def _to_paint(scene: Any, out: Path, job: dict[str, Any]) -> None:

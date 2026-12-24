@@ -12,8 +12,21 @@ import numpy as np
 from pixelwright.guided import GuidedError
 from pixelwright.guided.raster import Floats, Mask, Raster, luma
 
-SHAPES = {"mug": ("body", "hoop", "foam", "handle"), "skull": ("bone", "eye")}
+SHAPES = {"mug": ("body", "hoop", "foam", "handle"), "skull": ("bone", "eye"),
+          "chain": ("link",)}  # fmt: skip
 SMALLEST_PX = 20  # a mug that covers less than this stays as painted
+CHAIN_LIGHT = 105  # 0-255: worn iron catches some light, or its links cannot be told apart
+CHAIN_PX = (1, 6)  # px wide
+LINK = (  # one seen from the front, then one from its side
+    "211",
+    "2#1",
+    "2#1",
+    "111",
+    ".2.",
+    ".1.",
+)
+HOOK = (".2..", ".1..", ".1.2", ".121")
+CHAIN_TONES = {"2": 1.0, "1": 0.58, "#": 0.13}
 SKULL = (  # turned to its left, lit from its upper left; # is a hole
     "..2332...",
     ".233322..",
@@ -47,6 +60,7 @@ def draw_icons(raster: Raster, out: Floats, hide: list[str]) -> None:
     _check(raster)
     _mugs(raster, out, hide)
     _skulls(raster, out, hide)
+    _chains(raster, out, hide)
 
 
 def _mugs(raster: Raster, out: Floats, hide: list[str]) -> None:
@@ -103,6 +117,9 @@ def _skulls(raster: Raster, out: Floats, hide: list[str]) -> None:
             continue
         high, across = len(SKULL), len(SKULL[0])
         top = round((ys.max() + 1) / k) - high
+        ends = _lowest(raster, group)
+        if ends - (ys.max() + 1) / k > 1.5:  # something covers its lower part
+            top = round(ends) - high
         left = round((xs.min() + xs.max() + 1) / k / 2 - across / 2)
         turned = eye.any() and np.nonzero(eye)[1].mean() > np.nonzero(bone)[1].mean()
         for y, row in enumerate(SKULL, top):
@@ -110,6 +127,42 @@ def _skulls(raster: Raster, out: Floats, hide: list[str]) -> None:
                 inside = 0 <= y < rows and 0 <= x < columns
                 if tone != "." and inside and not nearer[y, x] and not lit[y, x]:
                     out[y, x] = np.clip(colour * SKULL_TONES[tone], 0, 250)
+
+
+def _chains(raster: Raster, out: Floats, hide: list[str]) -> None:
+    """Links one by one, and a hook at the end: a chain is too thin to survive as it was painted."""
+    lit = raster.share(np.isin(raster.ids, raster.role("flame", "candle"))) > 0.1
+    k, (rows, columns) = raster.k, raster.shape
+    for group in _groups(raster, "chain"):
+        whole = _part(raster, group, "chain.link")
+        if not whole.any():
+            continue
+        ys, xs = np.nonzero(whole)
+        top, bottom, middle = (
+            round(ys.min() / k),
+            round((ys.max() + 1) / k),
+            int(np.median(xs)) // k,
+        )
+        wide = np.median(np.bincount(ys)[np.unique(ys)]) / k
+        if not CHAIN_PX[0] <= wide <= CHAIN_PX[1] or bottom - top < len(LINK) + len(HOOK):
+            continue
+        third = np.ptp(ys) / 3
+        if abs(np.median(xs[ys < ys.min() + third]) - np.median(xs[ys > ys.max() - third])) > 2 * k:
+            continue  # it hangs at a slant: these links only go straight down
+        colour = _tone(raster, whole, 0.6)
+        colour = (colour + luma(colour)) / 2  # made lighter, a dark blue would shout
+        colour = colour * np.clip(CHAIN_LIGHT / max(float(luma(colour)), 1), 1, 4)
+        nearer = raster.share(raster.inverse > 1.01 * np.median(raster.inverse[whole])) > 0.5
+        _paint_out(raster, out, _wider(raster.share(whole) > 0.05) & ~nearer & ~lit, lit)
+        if group in hide:
+            continue
+        body = bottom - top - len(HOOK)
+        links = (LINK * (body // len(LINK) + 1))[-body:]  # what does not fit is at the top
+        for y, row in enumerate(links + HOOK, top):
+            for x, tone in enumerate(row, middle - 1):
+                inside = 0 <= y < rows and 0 <= x < columns
+                if tone != "." and inside and not nearer[y, x] and not lit[y, x]:
+                    out[y, x] = np.clip(colour * CHAIN_TONES[tone], 0, 250)
 
 
 def _check(raster: Raster) -> None:
@@ -126,6 +179,15 @@ def _check(raster: Raster) -> None:
 def _groups(raster: Raster, shape: str) -> list[str]:
     things = raster.maps.things.values()
     return list(dict.fromkeys(t.group for t in things if t.icon.startswith(f"{shape}.")))
+
+
+def _lowest(raster: Raster, group: str) -> float:
+    """The row where the parts of an icon end in the model, covered or not; 0 if it does not say."""
+    boxes = [t.box for t in raster.maps.things.values() if t.group == group and t.icon and t.box]
+    if not boxes:
+        return 0
+    corners = np.array(boxes).reshape(-1, 3)
+    return float(raster.project((0, corners[:, 1].min(), corners[:, 2].min()))[1])
 
 
 def _part(raster: Raster, group: str, icon: str) -> Mask:

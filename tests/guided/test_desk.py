@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ from PIL import Image
 from pixelwright.cli import main
 from pixelwright.guided import GuidedError
 from pixelwright.guided.blend import Mixer, Paint, others, paint_from
-from pixelwright.guided.finish import FinishSettings, Relight, settings_from
+from pixelwright.guided.finish import FinishSettings, Relight, beam_steps, settings_from
 from pixelwright.guided.look import with_look
 from pixelwright.guided.maps import Maps, load_maps
 from pixelwright.guided.raster import Raster
@@ -33,6 +34,15 @@ def shed(small_scene: Callable[..., Path], tmp_path: Path) -> Path:
 
 def pw(folder: Path, *words: str) -> int:
     return main(["scene", *words, "--workspace", str(folder.parents[1])])
+
+
+def add_beam(folder: Path) -> None:
+    """A beam that gets thicker to the right, as maps made from a model with a sun have it."""
+    path = folder / "maps/maps.npz"
+    with np.load(path) as saved:
+        arrays = dict(saved)
+    arrays["air_lamp"] = np.tile(np.linspace(0, 3, 128, dtype=np.float32), (72, 1))
+    np.savez_compressed(path, **arrays)
 
 
 def flat(maps: Maps, value: int) -> Any:
@@ -200,6 +210,7 @@ def test_neutral_settings_change_nothing(shed: Path) -> None:
 
 def test_desk_shows_what_the_finish_will_make(shed: Path, browser: Any) -> None:
     """The page works the light out again in the browser; it must not drift from phase 5."""
+    add_beam(shed)
     assert pw(shed, "pixels", "shed") == 0
     assert pw(shed, "desk", "shed") == 0
     maps, picture = load_maps(shed / "maps"), Image.open(shed / "plan/pixels.png").convert("RGB")
@@ -212,7 +223,8 @@ def test_desk_shows_what_the_finish_will_make(shed: Path, browser: Any) -> None:
             {},
             {"dark": 0.03, "bright": 0.6, "floor": 0.3, "gain": 1.3, "brightness": 5,
              "contrast": 0.3, "saturation": 1.4, "warmth": -9,
-             "lights": {"lamp": {"weight": 0.2, "tint": 2}}},
+             "lights": {"lamp": {"weight": 0.2, "tint": 2, "mist": 0}}},
+            {"haze": 0.6, "lights": {"lamp": {"weight": 1, "tint": 1, "mist": 0.7}}},
         ):  # fmt: skip
             drawn = page.evaluate(
                 "q => Array.from(desk.render({...desk.D.scene, ...q},"
@@ -233,3 +245,34 @@ def test_desk_shows_what_the_finish_will_make(shed: Path, browser: Any) -> None:
         assert page.evaluate(mixed, {**paint, "parts": {"crate": "blue"}}) != as_is
     finally:
         page.close()
+
+
+def test_mist_shows_the_beam_and_haze_what_is_far(shed: Path) -> None:
+    add_beam(shed)
+    maps = load_maps(shed / "maps")
+    raster = Raster.build(maps, Image.open(shed / "painting.png"))
+    grey = flat(maps, 90)
+
+    def lit(**raw: object) -> Any:
+        return Relight(raster, settings_from(raw, {"lamp"})).on(grey).mean(-1)
+
+    plain = lit()
+    beam = lit(lights={"lamp": {"mist": 0.5}}) - plain
+    assert beam.min() >= 0  # it only adds light
+    assert beam[:, 0].max() < 1 < 10 < beam[:, 60].min()
+    # a much thicker one beside it, as an opening to the sky may give, takes nothing from it
+    air = maps["air_lamp"].copy()
+    air[:, -4:] = 40
+    more = replace(maps, arrays={**maps.arrays, "air_lamp": air})
+    assert (beam_steps(more, "lamp")[:, :56] == beam_steps(maps, "lamp")[:, :56]).all()
+    haze = np.abs(lit(haze=0.5) - plain)
+    assert haze[35].max() < haze[25, 0]  # the floor at our feet, and the floor by the wall
+
+
+def test_mist_without_a_beam_in_the_maps_is_explained(shed: Path) -> None:
+    raster = Raster.build(load_maps(shed / "maps"), Image.open(shed / "painting.png"))
+    with pytest.raises(GuidedError, match="SUN in the model, and `pw scene maps`"):
+        Relight(raster, settings_from({"lights": {"lamp": {"mist": 0.2}}}, {"lamp"}))
+    for raw in ({"lights": {"lamp": {"mist": 2}}}, {"haze": 1.5}):
+        with pytest.raises(GuidedError, match="from 0 to 1"):
+            settings_from(raw, {"lamp"})

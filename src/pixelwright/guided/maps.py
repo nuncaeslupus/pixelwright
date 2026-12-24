@@ -32,6 +32,7 @@ ARRAYS: dict[str, tuple[type[np.generic], int]] = {  # name -> type, channels
 }
 OPTIONAL = {"contact", "floor"}
 LIGHT = "light_"
+AIR = "air_"  # metres of air lit by a sun along each line of sight; optional
 SHARP, SMOOTH = 4, 2  # smallest multiple of the scene's size: maps with edges, and light
 KINDS = ("point", "sun")
 USES = ("", "door", "place")
@@ -137,6 +138,9 @@ def load_maps(folder: Path) -> Maps:
     for group in maps.light_groups():
         if group not in groups:
             raise MapsError(f"maps.npz: light_{group} has no light of that group in objects.json")
+    for name in arrays:
+        if name.startswith(AIR) and f"{LIGHT}{name.removeprefix(AIR)}" not in arrays:
+            raise MapsError(f"maps.npz: {name} has no light map of that group")
     return maps
 
 
@@ -161,10 +165,10 @@ def _arrays(path: Path, scene: tuple[int, int]) -> dict[str, npt.NDArray[Any]]:
     if not any(name.startswith(LIGHT) for name in arrays):
         raise MapsError(f"{path.name}: no light_<group> map")
     for name, array in arrays.items():
-        light = name.startswith(LIGHT)
-        if not light and name not in ARRAYS:
+        light, air = name.startswith(LIGHT), name.startswith(AIR)
+        if not light and not air and name not in ARRAYS:
             raise MapsError(f"{path.name}: unknown map {name!r}")
-        dtype, channels = (np.float16, 3) if light else ARRAYS[name]
+        dtype, channels = (np.float16, 3) if light else (np.float32, 1) if air else ARRAYS[name]
         shape = array.shape[2:]
         plain = () if channels == 1 else (channels,)
         if array.dtype != dtype or array.ndim < 2 or shape != plain:
@@ -172,13 +176,13 @@ def _arrays(path: Path, scene: tuple[int, int]) -> dict[str, npt.NDArray[Any]]:
                 f"{path.name}: {name} must be {np.dtype(dtype)} x {channels}, "
                 f"got {array.dtype} {array.shape}"
             )
-        times, least = array.shape[1] // scene[0], SMOOTH if light else SHARP
+        times, least = array.shape[1] // scene[0], SMOOTH if light or air else SHARP
         if array.shape[:2] != (times * scene[1], times * scene[0]) or times < least:
             raise MapsError(
                 f"{path.name}: {name} is {array.shape[1]}x{array.shape[0]}, not a whole "
                 f"multiple ({least} or more) of {scene[0]}x{scene[1]}"
             )
-        if light and not (np.isfinite(array).all() and array.min() >= 0):
+        if (light or air) and not (np.isfinite(array).all() and array.min() >= 0):
             raise MapsError(f"{path.name}: {name} must be finite and not negative")
     return arrays
 
