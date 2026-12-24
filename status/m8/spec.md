@@ -392,6 +392,23 @@ measured across the axis and then up; `power` compares the lamps with each other
 icon (D-M8-8) an object is: `mug.body`, `mug.hoop`, `mug.foam` or `mug.handle`, all in one `group`. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
 
+### `model.py`
+
+A Python script that Blender runs, so it can do what any program of yours can: run only models you
+trust. It builds the scene in an empty file, in metres, and sets `scene.camera`: a perspective
+one that looks along +Y, with no roll and no `shift_x`. It may import a file beside it. Only meshes
+count (modifiers included): a curve or a text is refused by name. What each thing is goes in custom properties of the Blender objects (`leg["role"] = "thin"`):
+
+- Meshes: `role`, `group`, `importance`, `icon`, `axis` (six numbers), `width` (two), `round`, all
+  as in `objects.json`, and `floor`: a character can stand on it. `paving` can unless it says no.
+- Lamps: `group`, with no number after a `_`. A lamp without one only helps the plain render and enters no light map. An area
+  lamp that stands for the sun or the moon says `kind` = `sun`.
+- Materials: the viewport colour is the plain colour of `scene.glb`.
+
+`PW_BLENDER` names the program when `blender` is not on the PATH; a Python that has `bpy` serves
+too. `--compare <maps folder>` renders twice and writes `maps/compared.json`: which objects
+appeared or went, how many pixels changed object, and whether both renders agree.
+
 ### Commands
 
 | Command | Reads | Writes |

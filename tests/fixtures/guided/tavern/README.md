@@ -6,6 +6,7 @@ It is a test, not part of any game.
 | File | What it is |
 |---|---|
 | `model.py` | The 3D model (Blender). Its noise now has a fixed seed; the maps were rendered before that, so the edges of the stones differ in about 3.5 % of the pixels |
+| `scene_model.py` | The same model as `pw scene maps` runs it: it adds what each thing is. `../blender.json` is what that command measured against the maps below |
 | `maps/maps.npz` | `object`, `distance`, `normal` at 1920x1080; `light_fire`, `light_candles`, `light_moon` at 960x540. No `contact` or `floor`: the prototype did not have them |
 | `maps/objects.json` | The objects in the contract's form (T84). Boxes come from `model.py`; roles as phase 4 reads them |
 | `painting.jpg` | The render of that model, painted by an image model |
