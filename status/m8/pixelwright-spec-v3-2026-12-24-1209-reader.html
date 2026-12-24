@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="arsenal-source-sha256" content="145af7fbe8049718dca51f6e833a76225bedaeb1fe37cf2ba50f238cf877116d">
+<meta name="arsenal-source-sha256" content="c890b9beeb64ff2a44a15e6ad4c5be2b6503de6847ae82ae8e81c493e83f7a79">
 <title>Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8) (annotatable)</title>
 <style>:root{
   --bg:#fbfaf7;--fg:#1d1c1a;--muted:#5f5c56;--line:#e3ded4;
@@ -231,7 +231,7 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
     <button class="btn primary" id="btn-export">Save / Export</button>
   </div>
 </div>
-<div class="statusbar"><div class="wrap"><span class="count" id="count">0 / 12 notes</span><span class="hint"> · notes save automatically; <strong>Save / Export</strong> keeps a file you can send back</span></div></div>
+<div class="statusbar"><div class="wrap"><span class="count" id="count">0 / 14 notes</span><span class="hint"> · notes save automatically; <strong>Save / Export</strong> keeps a file you can send back</span></div></div>
 <div id="warnbar"><div class="wrap"><strong>Heads up —</strong> this browser isn't storing your notes automatically (private/incognito mode or restricted file view). Tap <strong>Save / Export</strong> regularly.</div></div>
 
 <div class="wrap">
@@ -256,6 +256,7 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <li><a href="#s-spec-1">§1 Problem statement</a></li>
 <li><a href="#s-spec-2">§2 Systems &amp; Impact</a></li>
 <li class="sub"><a href="#s-spec-the-phases">The phases</a></li>
+<li class="sub"><a href="#s-spec-maps-and-pixel-plan-are-two-thin">Maps and pixel plan are two things</a></li>
 <li class="sub"><a href="#s-spec-affected-systems">Affected systems</a></li>
 <li><a href="#s-spec-3">§3 Options</a></li>
 <li class="sub"><a href="#s-spec-option-a-commit-the-scripts-as-a">Option A: Commit the scripts as an example (Conservative)</a></li>
@@ -265,7 +266,8 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <li><a href="#s-spec-4">§4 Recommendation</a></li>
 <li class="sub"><a href="#s-spec-decisions">Decisions</a></li>
 <li class="sub"><a href="#s-spec-out-of-scope">Out of scope</a></li>
-<li class="sub"><a href="#s-spec-open-question">Open question</a></li>
+<li class="sub"><a href="#s-spec-order-of-the-test-scenes">Order of the test scenes</a></li>
+<li class="sub"><a href="#s-spec-open-questions">Open questions</a></li>
 </ul>
 </details>
   <section class="part">
@@ -274,11 +276,15 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <div class="sec-body"><p><strong>Date</strong>: 2026-12-24<br />
 <strong>Ticket / PR</strong>: none yet<br />
 <strong>Author</strong>: nuncaeslupus, with Claude<br />
-<strong>Revision</strong>: 2<br />
+<strong>Revision</strong>: 3<br />
 <strong>Status</strong>: draft<br />
 <strong>Revision log</strong>:
 - r1: first draft
-- r2: the owner decided that the tavern is a test, not part of the game; D-M8-10 changed, two questions closed</p></div>
+- r2: the owner decided that the tavern is a test, not part of the game; D-M8-10 changed, two questions closed
+- r3: applied <code>pixelwright-spec-v2-2026-12-24-1307-notes.md</code>. Maps and pixel plan told apart; a
+  coherence review comes before the owner sees a model; new decisions on styles, shared colours,
+  shadows, camera and later work on the parts; the desktop app and the study of classic games
+  are put as questions</p></div>
 <div class="note" data-for="s-spec-intro"><label class="note-head" for="n-s-spec-intro"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC · intro</span></label><textarea class="note-ta" data-key="s-spec-intro" id="n-s-spec-intro" data-label="Preamble &amp; scope" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
 <article class="sec l2" id="s-spec-1" data-ref="SPEC §1" data-label="§1 Problem statement" data-part="Spec">
@@ -306,6 +312,10 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
   the name of a piece of furniture.</li>
 <li>[ ] A second, different scene (an exterior) is built by editing its settings only,
   <code>code_changes = 0</code>. The owner judges the result side by side with the tavern.</li>
+<li>[ ] Every model shown to the owner has a coherence review with <code>open_items = 0</code>: each item
+  passes, was fixed, or was waived by the owner (D-M8-9).</li>
+<li>[ ] Each phase also runs alone: <code>pw scene maps</code>, <code>pixels</code>, <code>finish</code> and <code>export</code> each work from
+  files on disk, and all existing <code>pw</code> commands behave as before (the current test suite passes).</li>
 <li>[ ] <code>paid_calls = 0</code>: no phase calls a paid service.</li>
 </ul></div>
 <div class="note" data-for="s-spec-1"><label class="note-head" for="n-s-spec-1"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC §1</span></label><textarea class="note-ta" data-key="s-spec-1" id="n-s-spec-1" data-label="§1 Problem statement" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
@@ -315,7 +325,7 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 </article>
 <article class="sec l3" id="s-spec-the-phases" data-ref="SPEC › The phases" data-label="The phases" data-part="Spec">
 <h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">The phases</span></h4>
-<div class="sec-body"><figure class="drawspec"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.25 -1.25 666.5 477" role="img"><path d="M 319.599 63.7 L 319.599 87.7 L 220.964 87.7 L 220.964 111.7" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="220.964,111.7 217.364,103.7 224.564,103.7" fill="currentColor" stroke="none"/><path d="M 344.401 63.7 L 344.401 87.7 L 443.036 87.7 L 443.036 111.7" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="443.036,111.7 439.436,103.7 446.636,103.7" fill="currentColor" stroke="none"/><path d="M 240.771 163.4 L 240.771 187.4 L 312.193 187.4 L 312.193 211.4" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="312.193,211.4 308.593,203.4 315.793,203.4" fill="currentColor" stroke="none"/><path d="M 443.036 163.4 L 443.036 187.4 L 351.807 187.4 L 351.807 211.4" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="351.807,211.4 348.207,203.4 355.407,203.4" fill="currentColor" stroke="none"/><path d="M 332 263.1 L 332 287.1 L 296.289 287.1 L 296.289 311.1" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="296.289,311.1 292.689,303.1 299.889,303.1" fill="currentColor" stroke="none"/><path d="M 201.157 163.4 L 201.157 287.1 L 256.675 287.1 L 256.675 311.1" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="256.675,311.1 253.075,303.1 260.275,303.1" fill="currentColor" stroke="none"/><path d="M 276.482 362.8 L 276.482 410.8" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="276.482,410.8 272.882,402.8 280.082,402.8" fill="currentColor" stroke="none"/><rect x="193.168" y="410.8" width="166.628" height="51.7" rx="25.85" fill="none" stroke="currentColor" stroke-width="2.5"/><text x="276.482" y="432.033" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">6 Export</tspan></text><text x="276.482" y="446.883" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>still, flames, light masks</tspan></text><rect x="177.446" y="311.1" width="198.072" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="276.482" y="332.333" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">5 Finish</tspan></text><text x="276.482" y="347.183" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>icons, light, palette</tspan></text><rect x="121.928" y="111.7" width="198.072" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="220.964" y="132.933" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">2 Maps</tspan></text><text x="220.964" y="147.783" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>object, distance, direction, light</tspan></text><rect x="269.993" y="12" width="124.014" height="51.7" rx="25.85" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="332" y="33.233" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">1 Scene model</tspan></text><text x="332" y="48.083" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>Blender script</tspan></text><rect x="344" y="111.7" width="198.072" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="443.036" y="132.933" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">3 Painting</tspan></text><text x="443.036" y="147.783" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>any image model</tspan></text><rect x="232.964" y="211.4" width="198.072" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="332" y="232.633" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">4 Pixel plan</tspan></text><text x="332" y="247.483" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>320x180</tspan></text></svg></figure>
+<div class="sec-body"><figure class="drawspec"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-1.25 -1.25 666.5 491.85" role="img"><path d="M 309.689 63.7 L 309.689 87.7 L 211.882 87.7 L 211.882 111.7" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="211.882,111.7 208.282,103.7 215.482,103.7" fill="currentColor" stroke="none"/><path d="M 354.311 63.7 L 354.311 87.7 L 452.118 87.7 L 452.118 111.7" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="452.118,111.7 448.518,103.7 455.718,103.7" fill="currentColor" stroke="none"/><path d="M 233.505 163.4 L 233.505 187.4 L 310.376 187.4 L 310.376 211.4" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="310.376,211.4 306.776,203.4 313.976,203.4" fill="currentColor" stroke="none"/><path d="M 452.118 163.4 L 452.118 187.4 L 353.624 187.4 L 353.624 211.4" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="353.624,211.4 350.024,203.4 357.224,203.4" fill="currentColor" stroke="none"/><path d="M 332 263.1 L 332 287.1 L 293.564 287.1 L 293.564 311.1" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="293.564,311.1 289.964,303.1 297.164,303.1" fill="currentColor" stroke="none"/><path d="M 190.258 163.4 L 190.258 287.1 L 250.317 287.1 L 250.317 311.1" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="250.317,311.1 246.717,303.1 253.917,303.1" fill="currentColor" stroke="none"/><path d="M 271.941 362.8 L 271.941 410.8" fill="none" stroke="currentColor" stroke-width="1.5"/><polygon points="271.941,410.8 268.341,402.8 275.541,402.8" fill="currentColor" stroke="none"/><rect x="197.621" y="410.8" width="148.64" height="66.55" rx="33.275" fill="none" stroke="currentColor" stroke-width="2.5"/><text x="271.941" y="432.033" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">6 Export</tspan></text><text x="271.941" y="446.883" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>still, and every part</tspan></text><text x="271.941" y="461.733" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>for later work</tspan></text><rect x="163.822" y="311.1" width="216.237" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="271.941" y="332.333" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">5 Finish</tspan></text><text x="271.941" y="347.183" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>icons, light, palette</tspan></text><rect x="103.763" y="111.7" width="216.237" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="211.882" y="132.933" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">2 Maps</tspan></text><text x="211.882" y="147.783" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>what the 3D knows</tspan></text><rect x="220.447" y="12" width="223.105" height="51.7" rx="25.85" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="332" y="33.233" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">1 Scene model</tspan></text><text x="332" y="48.083" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>brief, geometry, coherence review</tspan></text><rect x="344" y="111.7" width="216.237" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="452.118" y="132.933" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">3 Painting</tspan></text><text x="452.118" y="147.783" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>any image model</tspan></text><rect x="223.882" y="211.4" width="216.237" height="51.7" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><text x="332" y="232.633" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan font-weight="bold">4 Pixel plan</tspan></text><text x="332" y="247.483" font-family="'DejaVu Sans', sans-serif" font-size="11" fill="currentColor" text-anchor="middle"><tspan>what each of the 320x180 pixels is</tspan></text></svg></figure>
 <table>
 <thead>
 <tr>
@@ -328,9 +338,9 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 <tbody>
 <tr>
 <td>1 Scene model</td>
-<td>Geometry at real sizes, camera, lamps</td>
+<td>A short brief, geometry at real sizes, camera, lamps, and a coherence review</td>
 <td>Everything: it is the scene</td>
-<td>Claude writes it, the owner judges it</td>
+<td>An AI agent writes and reviews it, the owner judges it</td>
 </tr>
 <tr>
 <td>2 Maps</td>
@@ -358,13 +368,59 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 </tr>
 <tr>
 <td>6 Export</td>
-<td>Background, flames, light masks for the engine; a GIF as preview</td>
+<td>Background, flames, light masks, and the maps and plan at 320x180; a GIF as preview</td>
 <td>Flicker</td>
 <td>Script</td>
 </tr>
 </tbody>
 </table></div>
 <div class="note" data-for="s-spec-the-phases"><label class="note-head" for="n-s-spec-the-phases"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › The phases</span></label><textarea class="note-ta" data-key="s-spec-the-phases" id="n-s-spec-the-phases" data-label="The phases" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-maps-and-pixel-plan-are-two-thin" data-ref="SPEC › Maps and pixel plan are two things" data-label="Maps and pixel plan are two things" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Maps and pixel plan are two things</span></h4>
+<div class="sec-body"><p><strong>Maps</strong> come from the 3D alone, before any painting exists. They are large (1920x1080) and say
+what is at each point: object, material, distance, direction, light. They are data; each can be
+shown as an image, as in the first five panels of the tavern sheet.</p>
+<p><strong>The pixel plan</strong> is the decision for each of the 320x180 final pixels, taken from the maps:</p>
+<table>
+<thead>
+<tr>
+<th>It says</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Which one object owns the pixel</td>
+<td>"stool 2, left leg", never half leg and half floor</td>
+</tr>
+<tr>
+<td>Which part of it this pixel is</td>
+<td>lit edge, shaded edge, joint, outline, inside</td>
+</tr>
+<tr>
+<td>Whether it belongs to a straight stroke</td>
+<td>a rail, always two pixels wide with even steps</td>
+</tr>
+<tr>
+<td>How much definition it deserves</td>
+<td>from importance and distance</td>
+</tr>
+</tbody>
+</table>
+<p>It is a table of numbers with one row per pixel, saved next to a picture of itself so that a
+person can check it. The painting then fills it with colour. Correcting the plan by hand is
+possible: it is where a wrong pixel is easiest to explain.</p>
+<p><strong>Maps worth adding</strong> to the five the tavern used:</p>
+<ul>
+<li><code>contact</code>: where things touch or corners close. Dirt, soot and soft shadow gather there.</li>
+<li><code>grain</code>: the direction in which wood or cloth runs, so texture follows the part.</li>
+<li><code>floor</code>: where a character can stand, and how tall they are there.</li>
+<li><code>shadow</code>: the shadow cast by each light group on its own (D-M8-7).</li>
+</ul>
+<p><code>contact</code> and <code>floor</code> are cheap and useful at once, so they enter the first version. <code>grain</code>
+waits until a scene needs it.</p></div>
+<div class="note" data-for="s-spec-maps-and-pixel-plan-are-two-thin"><label class="note-head" for="n-s-spec-maps-and-pixel-plan-are-two-thin"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Maps and pixel plan are two things</span></label><textarea class="note-ta" data-key="s-spec-maps-and-pixel-plan-are-two-thin" id="n-s-spec-maps-and-pixel-plan-are-two-thin" data-label="Maps and pixel plan are two things" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
 <article class="sec l3" id="s-spec-affected-systems" data-ref="SPEC › Affected systems" data-label="Affected systems" data-part="Spec">
 <h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Affected systems</span></h4>
@@ -437,12 +493,20 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 <td>Low</td>
 </tr>
 <tr>
-<td>Desktop app</td>
+<td>Desktop app (<code>pw open</code>)</td>
 <td>UI</td>
-<td>Shows assets</td>
+<td>Shows assets, compares versions, collects notes for the agent</td>
 <td>No</td>
-<td>Shows the result like any other image; a screen for the phases is later work</td>
+<td>Nothing here depends on it; its future is question Q2</td>
 <td>Low</td>
+</tr>
+<tr>
+<td><code>style.py</code></td>
+<td>Dependent</td>
+<td>The style sent with each prompt</td>
+<td>Yes</td>
+<td>A style also carries the settings of the phases (D-M8-12)</td>
+<td>Med</td>
 </tr>
 </tbody>
 </table>
@@ -550,53 +614,126 @@ freezes the approved tavern as test data, so that every later step is measured a
 <h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Decisions</span></h4>
 <div class="sec-body"><ul>
 <li><strong>D-M8-1 The maps are a contract.</strong> Phase 2 writes a <code>maps/</code> folder: one compressed array file
-  (object number, distance, direction, one layer per light group) and one <code>objects.json</code>. Any 3D
-  program that writes them will do. Blender is the first, and pixelwright never imports it.</li>
+  (object number, distance, direction, contact, floor, one layer per light group) and one
+  <code>objects.json</code>, which also holds the camera. Any 3D program that writes them will do. Blender is
+  the first, and pixelwright never imports it.</li>
 <li><strong>D-M8-2 Roles, not names.</strong> The scene model gives each object a role, a material and a group.
   Rules only read these. First set of roles: <code>plain</code>, <code>thin</code> (rails, legs, ropes), <code>stone</code>,
   <code>board</code>, <code>prop</code>, <code>flame</code>, <code>candle</code>, <code>glass</code>, <code>icon</code>. An unknown role behaves as <code>plain</code>.</li>
-<li><strong>D-M8-3 Importance.</strong> An object may carry an importance from 0 to 1. What the adventure needs
-  gets more definition and never sinks into the dark.</li>
+<li><strong>D-M8-3 Importance is about drawing.</strong> From 0 to 1, it decides how much definition an object
+  gets. It adds no glow and no highlight. A game that wants the player to hunt for things leaves it
+  at 0, and the object is drawn like the scenery. The value is also exported, and the engine is
+  free to use it or not.</li>
 <li><strong>D-M8-4 Settings per phase, in the scene file.</strong> Tables <code>[guided.pixels]</code>, <code>[guided.finish]</code>,
-  <code>[guided.light]</code> and <code>[guided.preview]</code>. The approved tavern values are the defaults. A scene
-  file only lists what it changes.</li>
-<li><strong>D-M8-5 Each phase keeps its output.</strong> <code>pw scene build &lt;name&gt;</code> runs only what changed;
-  <code>--from &lt;phase&gt;</code> forces a restart point. Any phase can be looked at and corrected by hand.</li>
+  <code>[guided.light]</code> and <code>[guided.preview]</code>. A scene file only lists what it changes from its style.</li>
+<li><strong>D-M8-5 One flow, or one tool.</strong> <code>pw scene build &lt;name&gt;</code> runs the whole flow, and only what
+  changed; <code>--from &lt;phase&gt;</code> forces a restart point. Each phase is also a command of its own that
+  reads files and writes files, so a person can enter with their own maps or painting, stop after
+  any phase, or never use the flow. Converting an image without 3D stays as it is today. Another
+  flow can be added later out of the same commands.</li>
 <li><strong>D-M8-6 Few settings in the open.</strong> The prototype has about 35 numbers for phase 4. The scene
   file documents the ones that were really used to steer the look (contrast, joint darkness,
   outline, prop definition); the rest stay as named constants.</li>
-<li><strong>D-M8-7 Light is relit, then exported.</strong> Phase 5 sets the still light from weights for each
-  light group. The living flicker belongs to the engine: phase 6 gives it one mask per light
-  group, made from the 3D. The GIF is a preview and does not aim to be final.</li>
+<li><strong>D-M8-7 Light and shadow.</strong> Each light group is rendered alone with the shadows it casts. That
+  gives three rules:<ul>
+<li><em>Painting</em>: the prompt lists the lights in order of strength and says where their main shadows
+fall. The image model may also receive the render lit that way instead of the plain one, so
+that its shadows land where the 3D puts them. This is untested; the first task that touches
+the painting compares both on the tavern.</li>
+<li><em>Still</em>: phase 5 relights with those same shadows, by the weight of each group.</li>
+<li><em>Engine</em>: phase 6 exports one mask per light group, shadows included. A group may have several
+masks, rendered with the lamp slightly moved, so that an engine can make a long shadow dance.</li>
+</ul>
+</li>
 <li><strong>D-M8-8 Icons.</strong> Props too small to survive a reduction (a beer mug) are drawn from a small
   set of shapes in their painted colours. The set starts with candle and mug.</li>
-<li><strong>D-M8-9 The scene check comes first.</strong> Before painting, <code>pw scene check3d</code> reports parts
-  thinner than two pixels, hidden objects and the free width of passages. Fixing the model costs
-  a minute; fixing it after the painting costs a new painting.</li>
-<li><strong>D-M8-10 The tavern is a test, not game content</strong> (owner, 2026-12-24). Its 3D model, painting,
-  maps (about 5 MB) and what was learnt from it all go into this repository: the model as the
-  worked example, the painting and maps as test data, the lessons as a guide.</li>
-</ul></div>
+<li><strong>D-M8-9 A model is reviewed before anyone sees it.</strong> The model starts from a brief: place, period,
+  who lives or works there and how many, what is outside each opening, what gives light, and how
+  real the world is (<code>real</code>, <code>stylised</code> or <code>fantasy</code>). Then come two reviews, whose result is
+  saved with the scene:<ul>
+<li><em>Measured by script</em> (<code>pw scene check3d</code>): parts thinner than two pixels, objects hidden behind
+others, free width of passages, doors with room to open, ceiling height, things that touch
+nothing, things too perfectly aligned.</li>
+<li><em>Judged by the agent</em>, from a written checklist: a door leads somewhere and a window has
+outside behind it; structure carries its load; a fire has a chimney, a lamp has its power and a
+switch; every object and material exists in that period; a person could have put it there;
+lights stand where they help; the furniture fits the number of people; what matters is not
+covered, and the camera height suits the scene.</li>
+</ul>
+</li>
+</ul>
+<p>A script and the owner's wishes come first: an item can be waived with one sentence, and a
+  fantasy world relaxes the list without dropping it. Doubtful facts are looked up, and the owner
+  can give their own research. The checklist grows with each correction from the owner.
+- <strong>D-M8-10 Test scenes teach.</strong> The tavern is a test, not game content. Its model, painting, maps
+  (about 5 MB) and lessons go into this repository, and so will the next ones. Every lesson is
+  filed as valid for every scene, for a type of scene (interior, city, jungle, desert), or for one
+  style.
+- <strong>D-M8-11 Nothing is thrown away.</strong> Animation and other work on the finished scene come later, in
+  pixelwright or in the game engine. So the export keeps the maps and the plan at 320x180: with
+  them an engine can hide a character behind the table, scale them with distance, tint them near
+  the fire, or find the object under the cursor.
+- <strong>D-M8-12 Styles.</strong> A style is a named file with the settings of the phases, the prompt text, the
+  shared colours, the icons and its lessons in plain words. pixelwright ships a <code>default</code> one, which
+  is the approved tavern look; a person makes their own by copying and changing it. Values apply in
+  order: default, type of scene, the person's style, the scene. Common to every scene of a style, and
+  so kept there: darkest tone, contrast range, outline and joint strength, how strong shadows are,
+  camera height and character size, and the shared colours.
+- <strong>D-M8-13 Colours: 256 per scene, some of them shared.</strong> A fixed band of 32 to 48 colours is the
+  same in the whole game (main character, interface, common props). The rest belongs to the scene.
+  The style also keeps a library of ramps by material (oak, grey stone, plaster, skin). A new scene
+  takes a ramp from it when that ramp is close to the painted colours, and otherwise adds its own.
+  The library starts with the approved tavern and grows with each approved scene.
+- <strong>D-M8-14 Any camera.</strong> The prototype assumes level eyes at 1.6 m, looking straight ahead. The
+  phases read the camera from the maps instead, so a view from above works with the same rules.
+  Characters then need drawings for that angle: the export states the camera's tilt, and
+  drawing them is separate work.</p></div>
 <div class="note" data-for="s-spec-decisions"><label class="note-head" for="n-s-spec-decisions"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Decisions</span></label><textarea class="note-ta" data-key="s-spec-decisions" id="n-s-spec-decisions" data-label="Decisions" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
 <article class="sec l3" id="s-spec-out-of-scope" data-ref="SPEC › Out of scope" data-label="Out of scope" data-part="Spec">
 <h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Out of scope</span></h4>
 <div class="sec-body"><ul>
-<li>Final animation of light, smoke, water or characters.</li>
-<li>A screen in the desktop app for the phases.</li>
-<li>Building the 3D model automatically from a text.</li>
-<li>Scrolling scenes wider than one screen.</li>
+<li>Final animation of light, shadows, smoke, water or characters (D-M8-11 prepares it).</li>
+<li>A command that turns a text into a 3D model. An AI agent writes the model; pixelwright helps
+  with the brief, the checklist, a small library of parts and a guide.</li>
+<li>Scenes wider than one screen. A long room looks wrong in a single flat view, and the classics
+  bent the floor as if the camera turned. The 3D could render that bend, so nothing here may
+  assume a flat view beyond the camera in the maps. It gets its own test later.</li>
 </ul></div>
 <div class="note" data-for="s-spec-out-of-scope"><label class="note-head" for="n-s-spec-out-of-scope"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Out of scope</span></label><textarea class="note-ta" data-key="s-spec-out-of-scope" id="n-s-spec-out-of-scope" data-label="Out of scope" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
-<article class="sec l3" id="s-spec-open-question" data-ref="SPEC › Open question" data-label="Open question" data-part="Spec">
-<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Open question</span></h4>
-<div class="sec-body"><p>It has a default, used if there is no note about it.</p>
+<article class="sec l3" id="s-spec-order-of-the-test-scenes" data-ref="SPEC › Order of the test scenes" data-label="Order of the test scenes" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Order of the test scenes</span></h4>
+<div class="sec-body"><ol>
+<li>The tavern, which must come out the same.</li>
+<li>A village square at dusk: open sky, foliage, no walls.</li>
+<li>The same square by day and by night: one model, new light. It shows how much a painting can be
+   relit and when it must be painted again.</li>
+<li>A library seen from above, with books close to the camera.</li>
+<li>Underwater, or a jungle: few straight lines.</li>
+</ol>
+<p>This milestone needs 1 and 2. The others are the next steps, in this order unless the owner
+changes it.</p></div>
+<div class="note" data-for="s-spec-order-of-the-test-scenes"><label class="note-head" for="n-s-spec-order-of-the-test-scenes"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Order of the test scenes</span></label><textarea class="note-ta" data-key="s-spec-order-of-the-test-scenes" id="n-s-spec-order-of-the-test-scenes" data-label="Order of the test scenes" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-open-questions" data-ref="SPEC › Open questions" data-label="Open questions" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Open questions</span></h4>
+<div class="sec-body"><p>Each has a default, used if there is no note about it.</p>
 <ul>
-<li><strong>Q1 Second scene.</strong> Default: a village square at dusk, because it has open sky, foliage and no
-  walls, which the tavern never tested. Like the tavern, it is a test.</li>
+<li><strong>Q1 Learning from the classics.</strong> The proposal is to study real screens (LucasArts, Sierra,
+  Gabriel Knight, Broken Sword), rebuild some in 3D, run them through this flow and compare. Default:
+  it is the next milestone, right after the square, because it needs these phases working. It has two
+  parts: measure many screens (colours, length of ramps, contrast, size of colour patches, darkness of
+  joints), then rebuild two or three. The original images and the copies are commercial art: they
+  stay out of the repository, and only measurements and lessons are written down.</li>
+<li><strong>Q2 The desktop app.</strong> <code>pw open</code> opens a window that shows a project's images, compares versions,
+  marks areas to fix and accepts or rejects a fix. The owner has never opened it, and this scene
+  work went through an agent and pictures in a chat. Default: freeze it now, with no new features and
+  nothing in this milestone depending on it, and decide after the square between keeping it and
+  replacing it with review pages that the agent generates. Removing it is about 900 lines plus its
+  tests, and would be its own small change.</li>
 </ul></div>
-<div class="note" data-for="s-spec-open-question"><label class="note-head" for="n-s-spec-open-question"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Open question</span></label><textarea class="note-ta" data-key="s-spec-open-question" id="n-s-spec-open-question" data-label="Open question" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+<div class="note" data-for="s-spec-open-questions"><label class="note-head" for="n-s-spec-open-questions"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Open questions</span></label><textarea class="note-ta" data-key="s-spec-open-questions" id="n-s-spec-open-questions" data-label="Open questions" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
 </section>
 </div>
@@ -618,7 +755,7 @@ freezes the approved tavern as test data, so that every later step is measured a
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <script>var SPEC_SEED_NOTES={};var SPEC_SEED_PICTURES={};</script>
 <script>(function(){
-  var NS = 'scenes-guided-by-a-3d-model-m8-spec-v2:';
+  var NS = 'scenes-guided-by-a-3d-model-m8-spec-v3:';
   // A reviewed copy (--bake) shows only the notes it was built with: nothing from
   // this browser's storage, nothing editable.
   var BAKED = false;
@@ -1044,7 +1181,7 @@ freezes the approved tavern as test data, so that every later step is measured a
   function today(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
   function stamp(){var d=new Date();return today()+'-'+pad(d.getHours())+pad(d.getMinutes());}
   // Named like the reader, <repo>-<doc>-v<N>-<YYYY-MM-DD-HHMM>-notes.md, stamped at export.
-  function exportBase(){return 'pixelwright-spec-v2-'+stamp()+'-notes';}
+  function exportBase(){return 'pixelwright-spec-v3-'+stamp()+'-notes';}
 
   // With pictures the export is a .zip holding `<base>.md` and `<base>-img/NN.ext`,
   // the Markdown linking each picture by that path: a session reads the notes and
@@ -1092,11 +1229,11 @@ freezes the approved tavern as test data, so that every later step is measured a
     if(verdicts.length){lines.push('## Verdicts','');
       verdicts.forEach(function(v){lines.push('- **'+v[0]+'** `'+v[1]+'`: '+v[2]);});lines.push('');}
     // Which page wrote this, so an import into a different page can say so.
-    lines.push('<!-- SPEC-NOTES-DOC pixelwright-spec-v2 -->');
+    lines.push('<!-- SPEC-NOTES-DOC pixelwright-spec-v3 -->');
     // Which picture files belong to which note. Its own block, so a reader or
     // seeder from before pictures reads the notes and ignores it.
     if(files.length){lines.push('<!-- SPEC-NOTES-PICTURES');lines.push(JSON.stringify(picmap));lines.push('-->');}
-    lines.push(reviewNotesBlock({v:1,page:'pixelwright-spec-v2',built:'2026-12-24T10:58Z',source:'145af7fbe8049718dca51f6e833a76225bedaeb1fe37cf2ba50f238cf877116d',items:items}));
+    lines.push(reviewNotesBlock({v:1,page:'pixelwright-spec-v3',built:'2026-12-24T12:09Z',source:'c890b9beeb64ff2a44a15e6ad4c5be2b6503de6847ae82ae8e81c493e83f7a79',items:items}));
     lines.push('<!-- SPEC-NOTES-DATA');
     lines.push(JSON.stringify(data));
     lines.push('-->');
@@ -1368,8 +1505,8 @@ freezes the approved tavern as test data, so that every later step is measured a
       }catch(err){obj=null;}
       if(!obj){toast('Could not read notes from that file');return;}
       var dm=/^<!-- SPEC-NOTES-DOC (\S+) -->/m.exec(txt);
-      if(dm&&dm[1]!=='pixelwright-spec-v2'&&
-         !confirm('That file holds notes for '+dm[1]+', not for this page (pixelwright-spec-v2). Import anyway?'))return;
+      if(dm&&dm[1]!=='pixelwright-spec-v3'&&
+         !confirm('That file holds notes for '+dm[1]+', not for this page (pixelwright-spec-v3). Import anyway?'))return;
       return Promise.all([picturesFrom(txt,got.bin,got.bad),picsReady]).then(function(all){var pf=all[0];
         var r=applyData(obj,pf.pics);
         // Verdicts and compare pairs come back from the review-notes block.
@@ -1454,7 +1591,7 @@ freezes the approved tavern as test data, so that every later step is measured a
   });
 })();
 </script>
-<script>var SPEC_SINCE=null;(function(){
+<script>var SPEC_SINCE={"label": "HEAD", "hashes": ["10rp4x6", "116lbhr", "12z62x9", "13kb0jx", "14h5qf7", "1697f9v", "16dqtsd", "18prhes", "19jht16", "1a3v9r7", "1aw9syp", "1beoey7", "1cvwtah", "1cxb7y4", "1exdww0", "1fph2e1", "1gnmlka", "1gvhqhl", "1lzbnu8", "1m624wp", "1mg7q7l", "1ojcvtp", "1otizfq", "1q1okym", "1qyhppc", "1qyrmj0", "1r2gm6y", "1rad01y", "1rbz4j4", "1rh5wke", "1so4hq2", "1t4wkg9", "1wbu145", "1wdwkhs", "1ygrje3", "2m57br", "3b5qxj", "3tar2e", "4i1tdk", "5nz0sb", "6hfvqh", "7f8ru7", "99gp8x", "b10ocp", "cz7def", "d2eqx5", "eu4onq", "ga97ik", "i182tr", "i2egt0", "jaz0gx", "m1rmf3", "mevpmp", "q8lw05", "snzuyk", "uczhhe", "v9kel0", "xvp3tn", "xwkh7", "yfc3fh", "zkaaqr"]};(function(){
   if(!SPEC_SINCE)return;var S={},n=0;SPEC_SINCE.hashes.forEach(function(x){S[x]=1;});
   function hash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0;}return (h>>>0).toString(36);}
   Array.prototype.forEach.call(document.querySelectorAll('article.sec'),function(art){

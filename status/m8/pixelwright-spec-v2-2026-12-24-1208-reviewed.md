@@ -1,6 +1,6 @@
 # Scenes guided by a 3D model — Specification
 
-> Readable copy of the specification: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-spec-v2-2026-12-24-1058-reader.html`](pixelwright-spec-v2-2026-12-24-1058-reader.html).
+> Reviewed copy of the specification: the document as reviewed, with 12 notes under the sections they are about. Generated 2026-12-24. The annotatable version is [`pixelwright-spec-v2-2026-12-24-1208-reviewed.html`](pixelwright-spec-v2-2026-12-24-1208-reviewed.html).
 
 ## Preamble & scope
 
@@ -46,7 +46,7 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 
 ### The phases
 
-![diagram](pixelwright-spec-v2-2026-12-24-1058-img/01-the-phases-diagram.svg)
+![diagram](pixelwright-spec-v2-2026-12-24-1208-reviewed-img/01-the-phases-diagram.svg)
 
 
 | Phase | What it does | What can be adjusted | Who does it |
@@ -57,6 +57,18 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 | 4 Pixel plan | One owner per pixel, straight thin parts, stones with volume, even contrast | Contrast, joints, outlines, importance of an object | Script |
 | 5 Finish | Small props as icons, relighting, 256 colours | Weight of each light, darkness, tint | Script |
 | 6 Export | Background, flames, light masks for the engine; a GIF as preview | Flicker | Script |
+
+> [!NOTE]
+> **Review note** · The phases
+>
+> Ok to Export, but let's assume post-production should be done in a later step, which could also be part of pixelwright or rather the game engine, so at least it must be prepared to do it later (it may be important to keep the maps, the pixel plan, etc.).
+> Geometry and initial 3D setup must be done with common sense: a window that can't be in a place where there is a building next to it, a door that points nowhere, ceilings not able for human heights, objects that didn't exist in the time represented, materials, things that could not be put there by a human or that are hanging from nowhere, elements that are not in the right place (a fire without a chimney or a kitchen without smoke extractor, christmas lights that are not plugged anywhere), elements that are too perfectly aligned for real world, lights in places where they won't help in a room, light switches, doors that don't have place to open, a wall clock with batteries in an ancient greek house, two chairs in a house meant for four people... Of course, a research can be done first, before starting or by the user, but the agent must propose checks or at least be aware of possible errors. If something is magical or fantastic or graphics are not realistic but with cartoon shapes, then some things can be relaxed, but a little common sense must be added by the agent when designing the initial 3D version. A minimum architectonic and coherence review for a setup must be done before even showing it. If the user wants to break some rules, then that is OK, follow user's wishes. Some of the things must come from a written script or the user's prompt, just let's add another security layer.
+
+> [!NOTE]
+> **Review note** on _“6 Exportstill, flames, light masks5 Finishicons, light, palette2 Mapsobject, distance, …”_
+>
+> I thought Pixel plan is what you now call Maps. What exactly is the pixel plan, which shape does it have? Just a data structure or it is some kind of image? Any other interesting map to be added along those you showed me?
+> About palette, I think you already do this right, but I understand we can use 256 colors for each scene, with the right ramps, even if not all scenes share them. Not sure if colors and ramps should be shared between scenes (at least some), so a set of fixed colors and ramps are for all of them and each one chooses the ones it needs. That could give some coherence between scenes.
 
 ### Affected systems
 
@@ -95,6 +107,11 @@ edit loses it, and every new scene would copy and patch the scripts again.
 - **Tradeoffs**: reuses the project folder, palettes, checks and engine export that exist. The
   port must be proven not to change the approved look, and needs `scipy`.
 - **Compatibility**: additive. Existing scenes, assets and commands do not change.
+
+> [!NOTE]
+> **Review note** · Option B: A guided route inside pixelwright (Recommended)
+>
+> It's the route to take. But let's give the user enough freedom to just use one tool of pw or to use this flow (and others that could come in the future). I don't know where the desktop app is right now or what it is used for. I haven't ever open it. We could consider letting it only as a CLI/agent tooling, but let's think about this. It could not have many advantages to keep it, knowing how agents work today.
 
 ### Option C: A separate tool that uses pixelwright
 
@@ -154,6 +171,31 @@ freezes the approved tavern as test data, so that every later step is measured a
   maps (about 5 MB) and what was learnt from it all go into this repository: the model as the
   worked example, the painting and maps as test data, the lessons as a guide.
 
+> [!NOTE]
+> **Review note** on _“D-M8-7 Light is relit, then exported. Phase 5 sets the still light from weights for eac…”_
+>
+> Right. We didn't also consider shadows. The AI generator may generate a scene with a table having a shadow under it. But having other points of light could generate other shadows. For example, a fireplace can create a long shadow for it, which will even flicker. It looks as work for the engine, but maybe we must take it into account. Of course, prompts to the generators should include special attention to lightings in the scene to generate the right shadows, given the importance of each point of light.
+
+> [!NOTE]
+> **Review note** on _“D-M8-9 The scene check comes first. Before painting, pw scene check3d reports parts thi…”_
+>
+> Exactly. Along with the architectural check, some scene composition rules may be applied: important elements that are behind others, eye height (depending on the scene, it could have extreme perspective like top-to-bottom in a well). If there is a top-down view, characters will also need adapting, as in Gabriel Knight's library.
+
+> [!NOTE]
+> **Review note** on _“D-M8-10 The tavern is a test, not game content (owner, 2026-12-24). Its 3D model, paint…”_
+>
+> Yes, we'll have some other test scenarios, and we'll learn from all of them: what is valid for everything, what is for some type of scenes (a city with cars and straight buildings, a jungle with plants, a desert, a castle inside...). So we need to have some defaults for things and learn about everything. Of course, the user should be able to iterate its own models and keep their learnings or styles. We should store styles: default and custom, I think. Then, even if all images are different, a common style for all can be also kept, but I'm not sure which common elements can be stored for a set of images.
+
+> [!NOTE]
+> **Review note** on _“D-M8-3 Importance. An object may carry an importance from 0 to 1. What the adventure ne…”_
+>
+> Of course, a game that aims to pixel hunting won't give elements special highlight, but we can add it anyway as a way to pass it to the game engine or whatever. I don't know if that's the good decision or if importance here is only for the drawing step.
+
+> [!NOTE]
+> **Review note** on _“D-M8-8 Icons. Props too small to survive a reduction (a beer mug) are drawn from a smal…”_
+>
+> Yes, attention to small details in the right place can avoid latter problems.
+
 ### Out of scope
 
 - Final animation of light, smoke, water or characters.
@@ -161,9 +203,29 @@ freezes the approved tavern as test data, so that every later step is measured a
 - Building the 3D model automatically from a text.
 - Scrolling scenes wider than one screen.
 
+> [!NOTE]
+> **Review note** on _“Scrolling scenes wider than one screen.”_
+>
+> That should not be very different, but it could have some perspective issues, like in DOTT (well, they played hard with perspective and shapes in that game, but I mean that sometimes it can mean "rotating the camera" with floor tiles changing their regular shape): https://edrice.artstation.com/projects/VdROZ
+
+> [!NOTE]
+> **Review note** on _“Building the 3D model automatically from a text.”_
+>
+> It should be just LLM work.
+
 ### Open question
 
 It has a default, used if there is no note about it.
 
 - **Q1 Second scene.** Default: a village square at dusk, because it has open sky, foliage and no
   walls, which the tavern never tested. Like the tavern, it is a test.
+
+> [!NOTE]
+> **Review note** · Open question
+>
+> We'd need to review lots of actual classic adventure images from LucasArts, Sierra, Gabriel Knight, Broken Sword... We could try to generate a 3D model of given scenes and then try to replicate them with our flow and see if our result is similar, better or worse than the original one, adjust and learn from authentic pixel-art images to be applied to ours later. Of course, each game will have its style and not all adventure images will have the same quality, but we can learn from them.
+
+> [!NOTE]
+> **Review note** on _“Q1 Second scene. Default: a village square at dusk, because it has open sky, foliage an…”_
+>
+> It's OK. We can later test other things: underwater scene, closer elements, like the books in the Gabriel Knight's library example, plants and leaves, night... Lighting will also be important: the same outside place by day and night.
