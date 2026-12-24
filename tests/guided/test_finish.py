@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -76,7 +77,7 @@ def test_finish_tavern_matches_approved(
 ) -> None:
     lit = away(done.picture, rgb(TAVERN / "finish/lit.png"))
     assert lit.mean() <= 1.0
-    assert (lit > 5).mean() <= 0.01
+    assert (lit > 5).mean() <= 0.001  # measured 0.0004; a lost rule of the light shows here
     # The approved still has 256 colours of its own. Another palette, as good, moves every pixel
     # by the error of both, so the still is compared in the approved colours.
     approved = rgb(TAVERN / "finish/still.png")
@@ -135,6 +136,20 @@ def test_hidden_mug_is_painted_out(inputs: tuple[Maps, Image.Image, Any, Any]) -
 def test_wrong_settings_are_refused(raw: dict[str, Any], says: str) -> None:
     with pytest.raises(GuidedError, match=says):
         settings_from(raw, GROUPS)
+
+
+@pytest.mark.parametrize(
+    ("wrong", "says"),
+    [({"icon": "mug.bdy"}, "no icon part 'mug.bdy'"), ({"group": ""}, "needs the group")],
+)
+def test_wrong_icon_in_the_maps_is_refused(
+    inputs: tuple[Maps, Image.Image, Any, Any], wrong: dict[str, Any], says: str
+) -> None:
+    maps, painting, picture, _ = inputs
+    number, mug = next((n, t) for n, t in maps.things.items() if t.icon == "mug.body")
+    broken = replace(maps, things={**maps.things, number: replace(mug, **wrong)})
+    with pytest.raises(GuidedError, match=says):
+        finish_light(broken, painting, picture, FinishSettings())
 
 
 def test_unknown_icon_is_refused(inputs: tuple[Maps, Image.Image, Any, Any]) -> None:

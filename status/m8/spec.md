@@ -34,8 +34,12 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 
 **Success criteria (measurable)**
 
-- [ ] The approved tavern is reproduced: against the approved still, `mean_delta_e <= 1.0` and
-  `pixels_with_delta_e_over_5 <= 1 %`.
+- [ ] The approved tavern is reproduced. Before the reduction to 256 colours, against the
+  prototype's picture: `mean_delta_e <= 1.0` and `pixels_with_delta_e_over_5 <= 0.1 %`. After it,
+  the palette is as close to that picture as the approved still's own (mean error at most 3 %
+  higher). *Reworded in T87*: this asked for the same limits against the approved still, which no
+  freshly chosen palette can meet. Tiny changes give other 256 colours, equally good: the
+  prototype's own picture gives mean 1.36 and 3.7 % over 5, and the port 1.51 and 4.4 %.
 - [ ] `colours <= 256`, and `pw check` flags 0 issues on that still.
 - [ ] One command builds a scene from its maps and painting in `<= 60 s` on 4 CPU cores,
   with no GPU.
@@ -232,7 +236,9 @@ freezes the approved tavern as test data, so that every later step is measured a
     masks, rendered with the lamp slightly moved, so that an engine can make a long shadow dance.
   - *Colours*: light and shadow move a colour up or down its own ramp and never add one to the 256.
     For that, the palette is chosen from the scene seen in all its lights, so that each ramp already
-    has its lit and shaded steps. The export lists the ramps, and an engine can do the same. A ramp
+    has its lit and shaded steps. *Measured in T87*: the palette of the still alone holds the scene
+    20 % darker (error 2.0, as at rest) and 13 % lighter (2.4), so it is chosen from the still.
+    One light moving alone is not measured yet; T88 does it on its preview frames. The export lists the ramps, and an engine can do the same. A ramp
     with too few steps is what made whole patches change colour at once in the first flicker tests.
 - **D-M8-8 Icons.** Props too small to survive a reduction (a beer mug) are drawn from a small
   set of shapes in their painted colours. The set starts with candle (phase 4) and mug (phase 5).

@@ -209,6 +209,9 @@ def test_open_sky_stays_as_painted(tmp_path: Path, capsys: pytest.CaptureFixture
     code, answer = pixels(capsys, tmp_path)
     assert code == 0, answer
     assert np.abs(rgb(shed / "plan/pixels.png")[:7].astype(int) - (120, 150, 200)).max() <= 2
+    code, answer = pixels(capsys, tmp_path, "finish")
+    assert code == 0, answer
+    assert np.abs(rgb(shed / "finish/still.png")[:7].astype(int) - (120, 150, 200)).max() <= 3
 
 
 def test_tilted_camera_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

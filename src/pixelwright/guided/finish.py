@@ -136,7 +136,8 @@ class _Light:
     def __init__(self, raster: Raster, settings: FinishSettings) -> None:
         self.raster, self.settings = raster, settings
         owner = raster.most(raster.ids)
-        self.glow: Mask = np.isin(owner, raster.role(*GLOWING))
+        # open sky (no object) stays as painted too
+        self.glow: Mask = np.isin(owner, raster.role(*GLOWING)) | (owner == 0)
         self.flat: Mask = np.isin(owner, raster.role("paving", "board"))
         self.props: Mask = np.isin(owner, raster.select(lambda t: t.role == "prop" or bool(t.icon)))
         lamps = {lamp.group: lamp for lamp in reversed(raster.maps.lights)}

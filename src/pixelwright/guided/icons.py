@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from pixelwright.guided import GuidedError
 from pixelwright.guided.raster import Floats, Mask, Raster, luma
 
 SHAPES = {"mug": ("body", "hoop", "foam", "handle")}
@@ -29,6 +30,7 @@ class Mug:
 
 def draw_icons(raster: Raster, out: Floats, hide: list[str]) -> None:
     """Paint out what the painter made of them, then draw them. `hide`: groups to leave out."""
+    _check(raster)
     h, w = raster.shape
     mugs = []
     old = np.zeros((h, w), bool)
@@ -59,6 +61,17 @@ def draw_icons(raster: Raster, out: Floats, hide: list[str]) -> None:
         if not mug.hidden:
             after = [other.x for other in mugs if other.x > mug.x]
             _draw_mug(out, mug, room=min(after, default=mug.x + mug.width + 9) - mug.x - mug.width)
+
+
+def _check(raster: Raster) -> None:
+    known = [f"{shape}.{part}" for shape, parts in SHAPES.items() for part in parts]
+    for thing in raster.maps.things.values():
+        if thing.icon and thing.icon not in known:
+            raise GuidedError(
+                f"{thing.name}: no icon part {thing.icon!r}; there is {', '.join(known)}"
+            )
+        if thing.icon and not thing.group:
+            raise GuidedError(f"{thing.name}: an icon needs the group its parts share")
 
 
 def _groups(raster: Raster, shape: str) -> list[str]:
