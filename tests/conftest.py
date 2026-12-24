@@ -9,13 +9,14 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 from PIL import Image
 
 from pixelwright.app.api import AppApi
 from pixelwright.app.window import STATIC
 from pixelwright.asset import Asset
-from pixelwright.project import Project, init_project
+from pixelwright.project import PROJECT_FILE, Project, init_project
 
 
 @pytest.fixture(scope="session")
@@ -88,3 +89,63 @@ def _no_provider_keys(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in list(os.environ):
         if name.startswith("PW_") and name.endswith("_KEY"):
             monkeypatch.delenv(name)
+
+
+# --- a small guided scene, for the tests of its phases ---
+
+
+@pytest.fixture
+def small_scene() -> Callable[..., Path]:
+    return _small_scene
+
+
+def _small_scene(root: Path, k: int = 4) -> Path:
+    """64x36: a wall, a floor, a crate, and a rail in front of the wall."""
+    init_project(root)
+    project = root / PROJECT_FILE
+    text = project.read_text(encoding="utf-8").replace("width = 320", "width = 64")
+    project.write_text(text.replace("height = 180", "height = 36"), encoding="utf-8")
+    scenes = root / "scenes"
+    scenes.mkdir(exist_ok=True)
+    (scenes / "shed.toml").write_text(
+        "[scene]\nhorizon = 14\nscale = { person = { y = 30, height = 16 } }\n[guided]\n",
+        encoding="utf-8",
+    )
+    folder = scenes / "shed" / "maps"
+    folder.mkdir(parents=True)
+    h, w = 36 * k, 64 * k
+    ids = np.full((h, w), 1, np.uint16)
+    distance = np.full((h, w), 8.0, np.float32)
+    normal = np.zeros((h, w, 3), np.int8)
+    normal[..., 1] = -127
+    floor = np.s_[24 * k :, :]
+    ids[floor], normal[floor] = 2, (0, 0, 127)
+    distance[floor] = (1.6 * 50 * k / (np.arange(24 * k, h) - 14 * k))[:, None]
+    crate = np.s_[16 * k : 28 * k, 10 * k : 24 * k]
+    ids[crate], distance[crate], normal[crate] = 3, 5.5, (0, -127, 0)
+    rail = np.s_[10 * k : 12 * k, 30 * k : 60 * k]
+    ids[rail], distance[rail], normal[rail] = 4, 6.0, (0, -127, 0)
+    light = np.ones((h // 2, w // 2, 3), np.float16)
+    np.savez_compressed(
+        folder / "maps.npz", object=ids, distance=distance, normal=normal, light_lamp=light
+    )
+    z = 1.6 - (11 - 14) / 50 * 6
+    objects = {
+        "version": 1,
+        "size": [w, h],
+        "scene_size": [64, 36],
+        "camera": {"eye": [0, 0, 1.6], "tilt": 0, "focal_px": 50, "horizon": 14},
+        "lights": [{"group": "lamp", "kind": "point", "position": [0, 5, 2], "colour": "ffd0a0"}],
+        "objects": [
+            {"id": 1, "name": "wall", "role": "wall", "material": "plaster"},
+            {"id": 2, "name": "floor", "role": "board", "material": "floor_wood"},
+            {"id": 3, "name": "crate", "role": "prop", "material": "oak", "importance": 0.7},
+            {"id": 4, "name": "bar", "role": "rail", "material": "oak", "width": [0.2, 0.2],
+             "axis": [[(30 - 32) / 50 * 6, 6, z], [(60 - 32) / 50 * 6, 6, z]]},
+        ],
+    }  # fmt: skip
+    (folder / "objects.json").write_text(json.dumps(objects), encoding="utf-8")
+    colours = np.array([[0, 0, 0], [150, 140, 120], [90, 70, 50], [170, 120, 60], [120, 60, 30]])
+    picture = colours[ids].astype(np.uint8)
+    Image.fromarray(picture).resize((960, 540)).save(scenes / "shed" / "painting.png")
+    return scenes

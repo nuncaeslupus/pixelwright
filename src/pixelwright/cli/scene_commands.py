@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -18,7 +19,8 @@ if TYPE_CHECKING:
     from pixelwright.guided.maps import Maps  # needs [scene3d]
 
 ACTIONS = (
-    "new", "show", "analyze", "scale", "sizes", "prompt", "compose", "layers", "pixels", "finish",
+    "new", "show", "analyze", "scale", "sizes", "prompt", "compose", "layers", "maps", "pixels",
+    "finish",
 )  # fmt: skip
 
 
@@ -59,6 +61,32 @@ def _guided(
     return work(folder, maps, picture, settings)
 
 
+def _maps(scene: sc.Scene, older: str | None) -> Outcome:
+    """Phase 2: the 3D model in, `maps/` and `scene.glb` out."""
+    from pixelwright.guided import blender as gb
+    from pixelwright.guided.maps import load_maps
+
+    folder, size = scene.path.with_suffix(""), (scene.width, scene.viewport[1])
+    old = load_maps(Path(older)) if older else None
+    try:
+        maps = gb.render_maps(folder / "model.py", folder, size)
+        data: dict[str, Any] = {"objects": len(maps.things), "maps": sorted(maps.arrays)}
+        outputs = [str(folder / "maps" / n) for n in gb.FILES] + [str(folder / "scene.glb")]
+        text = f"{folder.name}: {len(maps.things)} objects, {len(maps.arrays)} maps"
+        if old is not None:
+            again = gb.render_maps(folder / "model.py", folder, size)
+            data["compared"] = {**gb.compare(maps, old), **gb.between(maps, again)}
+            report = folder / "maps" / "compared.json"
+            report.write_text(json.dumps(data["compared"], indent=1) + "\n", encoding="utf-8")
+            outputs.append(str(report))
+            text += (
+                f", {data['compared']['object_pixels_changed_pct']} % of the pixels changed object"
+            )
+    except gb.BlenderMissing as exc:
+        raise PwError("missing", str(exc)) from exc
+    return Outcome(outputs=outputs, data=data, text=text)
+
+
 def _pixels(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]) -> Outcome:
     """Phase 4: maps and painting in, `plan/` out."""
     from pixelwright.guided import pixels as gp
@@ -91,7 +119,7 @@ def _finish(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]
 @command(
     "scene",
     "scenes in layers: new, show, analyze, scale --at Y, sizes, prompt --at Y, compose, layers; "
-    "from a 3D model: pixels, finish",
+    "from a 3D model: maps (runs Blender), pixels, finish",
     Param("action", positional=True, required=True, choices=ACTIONS),
     Param("name", help="scene name: scenes/<name>.toml", positional=True),
     Param("background", help="new: background asset, e.g. scenes/crypt-bg"),
@@ -109,6 +137,7 @@ def _finish(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]
     Param("no_shadows", "bool", help="compose: leave out contact shadows"),
     Param("guides", "bool", help="compose: also write the scene with horizon, floor and bases"),
     Param("apply", "bool", help="analyze: write the estimated horizon to the scene file"),
+    Param("compare", help="maps: a folder with older maps; render twice and say what changed"),
     Param("zoom", "int", help="layers: scale the preview GIF by this whole factor", default=1),
 )
 @_guard
@@ -184,6 +213,8 @@ def cmd_scene(root: Path, a: dict[str, Any]) -> Outcome:
         return _guided(scene, _pixels, "pixels")
     if action == "finish":
         return _guided(scene, _finish, "finish")
+    if action == "maps":
+        return _maps(scene, a["compare"])
     states = _states(a["state"])
     out = sc.compose(scene, project, states=states, frame=a["frame"], shadows=not a["no_shadows"])
     paths = sc.write_outputs(
