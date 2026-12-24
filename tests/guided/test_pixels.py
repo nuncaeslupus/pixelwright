@@ -17,7 +17,7 @@ from scipy import ndimage as nd
 
 from pixelwright import guided
 from pixelwright.cli import main
-from pixelwright.guided.maps import Maps, Thing, load_maps
+from pixelwright.guided.maps import USES, Maps, Thing, load_maps
 from pixelwright.guided.pixels import PixelPlan, drift, make_plan, settings_from
 from pixelwright.guided.raster import Raster
 from pixelwright.guided.redraw import CandleShape, draw_candle
@@ -82,7 +82,8 @@ def test_shifted_painting_names_the_object(tavern: Maps, painting: Image.Image) 
 def test_pixels_no_object_names_in_src(tavern: Maps) -> None:
     things = tavern.things.values()
     allowed = {t.role for t in things} | {t.material for t in things}
-    allowed |= {field.name for field in fields(Thing)}  # words of the contract
+    # words of the contract
+    allowed |= {field.name for field in fields(Thing)} | set(USES)
     kinds = {t.name.split(".")[0] for t in things} - allowed
     texts = [
         node.value

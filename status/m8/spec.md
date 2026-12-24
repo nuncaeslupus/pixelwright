@@ -389,7 +389,8 @@ For now `tilt` must be 0: phase 4 refuses another angle until a scene needs it (
 A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
 names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. `width` is
 measured across the axis and then up; `power` compares the lamps with each other (10 if left out); for an upright axis, along x and then y. `box`, `axis`, `width`, `round` and `icon` are optional. `icon` says which part of an
-icon (D-M8-8) an object is: `mug.body`, `mug.hoop`, `mug.foam` or `mug.handle`, all in one `group`. Files from a painting or a download are read as
+icon (D-M8-8) an object is: `mug.body`, `mug.hoop`, `mug.foam` or `mug.handle`, all in one `group`. `use` is `door`, or `place` for
+what a person comes to (a bar, a bed); only the review reads it. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
 
 ### `model.py`
@@ -400,7 +401,7 @@ one that looks along +Y, with no roll and no `shift_x`. It may import a file bes
 count (modifiers included): a curve or a text is refused by name. What each thing is goes in custom properties of the Blender objects (`leg["role"] = "thin"`):
 
 - Meshes: `role`, `group`, `importance`, `icon`, `axis` (six numbers), `width` (two), `round`, all
-  as in `objects.json`, and `floor`: a character can stand on it. `paving` can unless it says no.
+  as in `objects.json`, `use`, and `floor`: a character can stand on it. `paving` can unless it says no.
 - Lamps: `group`, with no number after a `_`. A lamp without one only helps the plain render and enters no light map. An area
   lamp that stands for the sun or the moon says `kind` = `sun`.
 - Materials: the viewport colour is the plain colour of `scene.glb`.
@@ -409,11 +410,38 @@ count (modifiers included): a curve or a text is refused by name. What each thin
 too. `--compare <maps folder>` renders twice and writes `maps/compared.json`: which objects
 appeared or went, how many pixels changed object, and whether both renders agree.
 
+### `brief.md` and `review.json`
+
+`pw scene check3d` writes an empty `brief.md` when there is none, with six sections: Place, Period, People,
+Openings, Light and World. World starts with `real`, `stylised` or `fantasy`.
+
+`review.json` has one item per fault or question: `id`, `by` (`script`, `agent` or a person), `says`, `at` (pixel
+of the scene), `state` and `why`. Faults of the same family and kind are one item. Any other field that somebody
+adds is kept.
+
+- The script measures again each time. A fault that is gone becomes `fixed`; one that is there is `open`.
+  Only its own items change so: a question that somebody added stays until it is answered.
+- The agent answers the questions of the checklist, and may add its own: `state` `pass` or `fixed`, and one
+  sentence in `why`. Without that sentence the item counts as open.
+- `waived`, with the owner's reason in `why`, is for the owner. It stays when the model is measured again,
+  and opens again when what was `measured` gets worse than what was `accepted`.
+- An answer remembers the `model` it was given for, and a warning says how many are older. To confirm
+  an old answer, take its `model` away: the next run gives it that of the file.
+- In a fantasy, items about headroom, things in the air, rows, period and who put it there are `optional`.
+- `open_items` counts the open ones that are not optional. `pw scene build` warns when it is above 0,
+  and when the review is of an earlier model.
+
+What is measured, with the numbers at the top of `check3d.py`: long parts under 1.8 px, things that matter
+with less than 25 % in sight (a door, 60 %), the widest way to each door, stair and place to use (60 cm), room for
+the leaf of a door, 2 m of headroom where a person can walk, things linked to no wall or floor, and four or
+more alike in a row at exactly the same step. It works on boxes, so a gap inside a box is not seen.
+Each level of the floor with 1 square metre or more has its own plan, up to 50 m around the middle of the things.
+
 ### Commands
 
 | Command | Reads | Writes |
 |---|---|---|
-| `pw scene check3d <name>` | maps, `objects.json` (boxes in metres), brief, `review.json` | measured items in `review.json` |
+| `pw scene check3d <name>` | maps, `brief.md`, `review.json` | `review.json`, and an empty brief when there is none |
 | `pw scene maps <name>` | `model.py` | `maps/` and `scene.glb` (starts Blender; clear message when it is missing) |
 | `pw scene paint-prompt <name>` | maps, style | prompt text and the render to upload |
 | `pw scene pixels <name>` | maps, painting | `plan/`, and a warning for each thing that clearly moved (none does not prove that nothing did) |
@@ -428,7 +456,7 @@ wrote, also when a phase ran as a command of its own. A phase runs again when wh
 
 - A file changed by hand, such as a retouched `plan/pixels.png`, is kept and the later phases use it.
   If its phase has to run again, `build` stops and says so; `--from <phase>` writes over it. It stops too
-  when a phase has files and `build.json` does not say who made them.
+  when a phase has files and `build.json` does not say who made them: `--from` a later phase accepts them.
 - A phase that was cut short runs again, and so does one with a file missing.
 - The model is rendered again when any file beside it changes, in its folder or below: code, pictures, data.
   Notes (`.md`, `.txt`) and files called `painting...` do not count, and files elsewhere are not watched.

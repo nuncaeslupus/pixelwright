@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 ACTIONS = (
     "new", "show", "analyze", "scale", "sizes", "prompt", "compose", "layers", "maps", "pixels",
-    "finish", "export", "build",
+    "finish", "export", "build", "check3d",
 )  # fmt: skip
 
 
@@ -157,6 +157,49 @@ def _phase(scene: sc.Scene, phase: str, older: str | None = None) -> Outcome:
     return done
 
 
+def _waiting(folder: Path) -> list[str]:
+    from pixelwright.guided.check3d import REVIEW, read_review, version_of
+
+    try:
+        review = read_review(folder / REVIEW)
+    except guided.GuidedError:
+        return []  # the page says what is wrong with the file
+    out = []
+    items = review.get("items", [])
+    if some := sum(i.get("state") == "open" and not i.get("optional") for i in items):
+        out.append(f"the review of the 3D has {some} open items: pw scene check3d")
+    if review and review.get("model") != version_of(folder / "maps"):
+        out.append("the review of the 3D is of an earlier model: pw scene check3d")
+    return out
+
+
+def _check3d(scene: sc.Scene) -> Outcome:
+    """The coherence review: measures the model, and keeps what was answered."""
+    if scene.guided is None:
+        raise PwError("invalid", f"{scene.name}: only a scene with a [guided] table has a model")
+    guided.require_extra()
+    from pixelwright.guided import check3d as gc
+    from pixelwright.guided.maps import load_maps
+
+    folder = scene.path.with_suffix("")
+    maps, path, brief = load_maps(folder / "maps"), folder / gc.REVIEW, folder / gc.BRIEF
+    old, answers = gc.read_review(path), gc.read_brief(brief)
+    outputs = [str(path)]
+    if not brief.exists():
+        brief.write_text(gc.blank_brief(scene.name), encoding="utf-8")
+        outputs.append(str(brief))
+    result = gc.review(maps, answers, old, gc.version_of(folder / "maps"))
+    new = path.with_suffix(".tmp")
+    new.write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    new.replace(path)
+    waiting = [i for i in result["items"] if i["state"] == "open" and not i.get("optional")]
+    warnings = [i["says"] for i in waiting if i["by"] == "script"]
+    if stale := gc.older(result):
+        warnings.append(f"{stale} answers were given for an earlier model: look at them again")
+    return Outcome(outputs=outputs, data=result, warnings=warnings,
+                   text=f"{folder.name}: {len(waiting)} open items: {path}")  # fmt: skip
+
+
 def _build(scene: sc.Scene, start: str | None) -> Outcome:
     """Every phase that is out of date, in order, then `review.html`."""
     if scene.guided is None:
@@ -166,6 +209,8 @@ def _build(scene: sc.Scene, start: str | None) -> Outcome:
     outputs, warnings, seconds = [], [], {}
     for i, phase in enumerate(gd.PHASES):
         record = gd.Record.load(folder, scene.guided, size)
+        if first is not None and i < first:
+            record.adopt(phase)
         due, told = (i >= first, []) if first is not None else record.due(phase)
         warnings += told
         if due:
@@ -176,6 +221,7 @@ def _build(scene: sc.Scene, start: str | None) -> Outcome:
             warnings += done.warnings
         elif phase in record.phases:
             warnings += record.phases[phase]["warnings"]
+    warnings += _waiting(folder)
     page = gd.write_page(folder, warnings)
     ran = ", ".join(seconds) or "nothing, all was up to date"
     return Outcome(outputs=[str(page), *outputs], data={"ran": list(seconds), "seconds": seconds},
@@ -186,7 +232,7 @@ def _build(scene: sc.Scene, start: str | None) -> Outcome:
     "scene",
     "scenes in layers: new, show, analyze, scale --at Y, sizes, prompt --at Y, compose, layers; "
     "from a 3D model: maps (runs Blender), pixels, finish, export, "
-    "or build, which runs those that are out of date",
+    "or build, which runs those that are out of date; check3d reviews the model",
     Param("action", positional=True, required=True, choices=ACTIONS),
     Param("name", help="scene name: scenes/<name>.toml", positional=True),
     Param("background", help="new: background asset, e.g. scenes/crypt-bg"),
@@ -279,6 +325,8 @@ def cmd_scene(root: Path, a: dict[str, Any]) -> Outcome:
                        text=text)  # fmt: skip
     if action in gd.PHASES:
         return _phase(scene, action, a["compare"])
+    if action == "check3d":
+        return _check3d(scene)
     if action == "build":
         return _build(scene, a["from"])
     states = _states(a["state"])

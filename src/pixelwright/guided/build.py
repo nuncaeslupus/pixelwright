@@ -120,13 +120,19 @@ class Record:
 
         try:
             yield finished
-        except Exception:
+        except BaseException:  # Ctrl+C too
             if not done and _digests(self.folder, _WRITES[phase]) == files:
                 del self.phases[phase]
                 if before is not None:
                     self.phases[phase] = before
                 self._save()
             raise
+
+    def adopt(self, phase: str) -> None:
+        """Take files that nobody recorded as the result of a phase."""
+        names = _digests(self.folder, _WRITES[phase])
+        if phase not in self.phases and names:
+            self._note(phase, self.reads(phase), [self.folder / name for name in names], [])
 
     def _note(self, phase: str, read: str, files: list[Path], warnings: list[str]) -> None:
         names = tuple(path.relative_to(self.folder).as_posix() for path in files)
@@ -154,8 +160,7 @@ class Record:
             return False, []  # maps from another program
         if last is None:
             if maps_there:
-                files = [p for name in _WRITES[phase] if (p := self.folder / name).is_file()]
-                self._note(phase, self.reads(phase), files, [])
+                self.adopt(phase)
                 return False, ["maps/ was there before the first build and is taken as it is; "
                                "--from maps renders it again"]  # fmt: skip
             if there := _digests(self.folder, _WRITES[phase]):

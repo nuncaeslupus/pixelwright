@@ -133,7 +133,9 @@ def test_build_without_its_record_keeps_hand_work(
         (folder / "build.json").write_bytes(record)
     assert "--from pixels" in run("build", "shed")["error"]["message"]
     assert Image.open(retouched).getpixel((5, 5)) == (200, 40, 40)
-    assert run("build", "shed", "--from", "pixels")["ok"]
+    assert run("build", "shed", "--from", "finish")["ok"]
+    assert run("build", "shed")["data"]["ran"] == []
+    assert Image.open(retouched).getpixel((5, 5)) == (200, 40, 40)
 
 
 def test_interrupted_phase_and_lost_file_are_made_again(
@@ -159,9 +161,12 @@ def test_interrupted_phase_and_lost_file_are_made_again(
     assert (folder / "export/background.png").is_file()
 
 
-def test_refused_settings_do_not_forget_hand_work(
-    small_scene: Callable[..., Path], tmp_path: Path, run: Run
+def test_refused_or_stopped_phase_does_not_forget_hand_work(
+    small_scene: Callable[..., Path], tmp_path: Path, run: Run, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    def stopped(folder: Path) -> None:
+        raise KeyboardInterrupt
+
     folder = small_scene(tmp_path) / "shed"
     scene = folder.with_suffix(".toml")
     assert run("build", "shed")["ok"]
@@ -170,6 +175,10 @@ def test_refused_settings_do_not_forget_hand_work(
     text = scene.read_text("utf-8")
     scene.write_text(text + "[guided.pixels]\nnope = 1\n", encoding="utf-8")
     assert not run("pixels", "shed")["ok"]
+    with monkeypatch.context() as patched:
+        patched.setattr("pixelwright.guided.maps.load_maps", stopped)
+        with contextlib.suppress(KeyboardInterrupt, SystemExit, ValueError):
+            run("pixels", "shed")
     assert "--from pixels" in run("build", "shed")["error"]["message"]
     scene.write_text(text, encoding="utf-8")
     assert run("build", "shed")["data"]["ran"] == ["finish", "export"]
@@ -220,6 +229,22 @@ def test_build_takes_maps_that_were_there_until_the_model_changes(
     model.write_text("import bpy  # changed\n", encoding="utf-8")
     assert "PW_BLENDER" in run("build", "shed")["error"]["message"]
     assert run("build", "shed", "--from", "export")["ok"]
+
+
+def test_build_warns_of_open_items_and_of_an_old_review(
+    small_scene: Callable[..., Path], tmp_path: Path, run: Run
+) -> None:
+    folder = small_scene(tmp_path) / "shed"
+    assert run("check3d", "shed")["ok"]
+
+    def warned() -> list[bool]:
+        said = " ".join(run("build", "shed")["warnings"])
+        return ["open items" in said, "an earlier model" in said]
+
+    assert warned() == [True, False]
+    objects = folder / "maps/objects.json"
+    objects.write_text(objects.read_text("utf-8") + "\n", encoding="utf-8")
+    assert warned() == [True, True]
 
 
 def test_review_page_stands_alone_and_shows_the_review(
