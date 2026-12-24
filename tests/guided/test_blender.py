@@ -189,6 +189,17 @@ def test_real_blender_reads_modifiers_and_ignores_hidden_lamps(tmp_path: Path) -
     assert (maps["object"][:, : 32 * blender.EDGES] == crate.id).any()
 
 
+def test_real_sun_has_a_direction_and_no_place(tmp_path: Path) -> None:
+    maps = rendered(
+        tmp_path,
+        "bpy.ops.object.light_add(type='SUN', location=(0, 3, 9))\n"
+        "bpy.context.object['group'] = 'sun'",
+    )
+    sun = next(lamp for lamp in maps.lights if lamp.group == "sun")
+    assert (sun.kind, sun.position) == ("sun", None)
+    assert sun.direction is not None and np.allclose(sun.direction, (0, 0, -1))
+
+
 def test_real_blender_makes_the_pictures_to_paint(tmp_path: Path) -> None:
     try:
         blender.find_blender()

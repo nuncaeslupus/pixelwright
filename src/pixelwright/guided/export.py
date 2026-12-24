@@ -23,6 +23,7 @@ from PIL import Image
 from scipy import ndimage as nd
 
 from pixelwright.guided import GuidedError
+from pixelwright.guided.blend import to_lab, to_rgb
 from pixelwright.guided.finish import (
     FinishSettings,
     GroupLight,
@@ -32,7 +33,7 @@ from pixelwright.guided.finish import (
 )
 from pixelwright.guided.maps import Maps
 from pixelwright.guided.pixels import load_plan as load_phase_4
-from pixelwright.guided.raster import Floats, Ints, Mask, Raster
+from pixelwright.guided.raster import GLOWING, Floats, Ints, Mask, Raster
 from pixelwright.guided.redraw import CandleShape, draw_candle
 
 Bytes = npt.NDArray[np.uint8]
@@ -43,6 +44,11 @@ AROUND = 4  # px around a candle that its flame may touch
 SEEN = 6  # levels: a sprite is opaque where it differs this much from what is behind
 QUIET = 4  # levels: a pixel that moves less than this keeps its colour, so flat areas do not blink
 HUE = (1.0, 2.5, 2.5)  # a lamp makes things lighter or darker, not another colour
+AROUND_PATCH = 12  # px: how far the ground beside the sun or moon says what is under it
+PALE_EDGE = 4  # px around the sun or moon where it may still show
+COLD = 12  # Lab: this much bluer than the ground around is all sun or moon
+DRAWN = 0.2  # of what the sun or moon shows in the stone, how much stays without it
+IN_SIGHT = 30  # px of sun or moon on the ground: with less, where it comes from is a guess
 NOTHING = 65535  # distance where there is no object, such as open sky
 LIGHT_CURVE = ("dark", "bright", "floor", "gain", "tint", "props")  # what an engine works out again
 
@@ -113,10 +119,14 @@ def export(
     owner = plan["owner"].astype(np.int64)
     pictures, scales = _maps(raster, owner)
     light = Relight(raster, lit)
+    patch = light.level(plan["picture"].astype(float))[1]
+    if patch.any():
+        pictures["shade.png"] = _shade(background, patch, light.flat, colours)
     curves = _curves(light, sprites)
     preview = _preview(raster, light, plan["picture"], background, colours, sprites, curves,
                        settings)  # fmt: skip
-    manifest = _manifest(maps, owner, sprites, scales, curves, settings, lit)
+    manifest = _manifest(maps, owner, sprites, scales, curves, settings, lit,
+                         _falls(raster, patch))  # fmt: skip
     return Export(background, colours, sprites, pictures, curves, manifest, preview)
 
 
@@ -260,6 +270,58 @@ def _maps(raster: Raster, owner: Ints) -> tuple[dict[str, npt.NDArray[Any]], dic
     return pictures, scales
 
 
+def _shade(background: Bytes, patch: Floats, ground: Mask, colours: Bytes) -> Bytes:
+    """The background as if no sun or moon fell on the ground: what a shadow shows there. What is
+    lighter or colder than the ground around comes down to it; joints and cracks stay."""
+    lab = to_lab(background.astype(float))
+    near = nd.binary_dilation(patch > 0.2, iterations=PALE_EDGE) & ground
+
+    def usual(where: Mask) -> Floats:
+        weight = where.astype(float)
+        sums = [nd.gaussian_filter(lab[..., c] * weight, AROUND_PATCH) for c in range(3)]
+        total = nd.gaussian_filter(weight, AROUND_PATCH) + 1e-6
+        out: Floats = np.stack(sums, -1) / total[..., None]
+        return out
+
+    beside = ground & ~near
+    stone = usual(beside & (lab[..., 0] > usual(beside)[..., 0]))  # without its joints
+    over = np.maximum(lab[..., 0] - stone[..., 0], 0)
+    bluer = (stone[..., 2] - lab[..., 2]) / COLD
+    over *= np.clip(3 * bluer + 0.6, 0, 1)  # what a fire lights there is warm, and stays
+    cold = np.clip(bluer - 0.3, 0, 1)
+    fade = np.clip(nd.gaussian_filter(near.astype(float), 2) * 2 - 1, 0, 1)
+    lab[..., 0] -= (1 - DRAWN) * over * fade
+    lab[..., 1:] += (cold * fade)[..., None] * (stone - lab)[..., 1:]
+    out, changed = background.copy(), near & (np.maximum(over / 4, cold) * fade > 0.1)
+    out[changed] = colours[nearest(to_rgb(lab), colours)][changed]
+    return out
+
+
+def _falls(raster: Raster, patch: Floats) -> dict[str, list[float]]:
+    """The way the sun or moon goes in the picture, from its window to where it was painted on the
+    ground: the painter may have moved it, and shadows must follow the picture."""
+    maps, cam = raster.maps, raster.maps.camera
+    suns = {lamp.group: lamp for lamp in reversed(maps.lights) if lamp.kind == "sun"}
+    if len(suns) != 1 or patch.sum() < IN_SIGHT:
+        return {}
+    ((group, lamp),) = suns.items()
+    if lamp.position is None:
+        return {}
+    y, x = np.nonzero(patch > 0.5)
+    depth = raster.cells(maps["distance"]).mean(2)[y, x]
+    across = (x + 0.5 - raster.shape[1] / 2) * depth / cam.focal_px
+    down = (y + 0.5 - cam.horizon) * depth / cam.focal_px
+    spot = np.array(cam.eye) + np.stack([across, depth, -down], -1).mean(0)
+    way = spot - np.array(lamp.position)
+    way /= np.linalg.norm(way)
+    return {group: [round(float(v), 4) for v in way]} if way[2] < 0 else {}
+
+
+def mesh_name(thing: str, material: str) -> str:
+    """The mesh of `scene.glb` that holds an object: `_simplified` joins them by kind."""
+    return f"{thing.split('.')[0]} {material}".strip()
+
+
 # --- the preview ------------------------------------------------------------------------
 
 
@@ -373,6 +435,7 @@ def load_finish(
 def _manifest(
     maps: Maps, owner: Ints, sprites: list[Sprite], scales: dict[str, float],
     curves: dict[str, list[list[float]]], settings: PreviewSettings, lit: FinishSettings,
+    falls: dict[str, list[float]],
 ) -> dict[str, Any]:  # fmt: skip
     seen = set(np.unique(owner).tolist())
     lights: list[dict[str, Any]] = []
@@ -383,6 +446,7 @@ def _manifest(
             "masks": [{"file": f"{name}.png", "most": round(scales[name], 6)} for name in names],
             **asdict(lit.lights.get(group, GroupLight())),
             "lamps": [{k: v for k, v in lamp.items() if k != "group"} for lamp in lamps],
+            "falls": falls.get(group),
             "flicker": curves.get(group),
         })  # fmt: skip
     return {
@@ -406,6 +470,8 @@ def _manifest(
              "fps": s.fps}
             for s in sprites
         ],
+        "no_shadow": sorted({mesh_name(t.name, t.material) for t in maps.things.values()
+                             if t.role in GLOWING}),
         "preview": {"file": "preview.gif", **asdict(settings)},
         "objects": [
             {"id": t.id, "name": t.name, "role": t.role, "group": t.group,
@@ -421,7 +487,7 @@ def _written_before(folder: Path) -> list[str]:
         text = (folder / "manifest.json").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return []
-    return re.findall(r'"((?:flames/[\w-]+|light_\w+|floor|contact)\.png)"', text)
+    return re.findall(r'"((?:flames/[\w-]+|light_\w+|floor|contact|shade)\.png)"', text)
 
 
 def save_export(result: Export, scene: Path) -> list[Path]:
@@ -440,7 +506,7 @@ def save_export(result: Export, scene: Path) -> list[Path]:
     for name, picture in result.pictures.items():
         paths.append(folder / name)
         Image.fromarray(picture).save(paths[-1])
-    for optional in ("floor", "contact"):
+    for optional in ("floor", "contact", "shade"):
         if f"{optional}.png" in result.pictures:
             manifest[optional] = f"{optional}.png"
     copies = {

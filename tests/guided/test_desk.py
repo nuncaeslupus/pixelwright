@@ -148,7 +148,7 @@ def test_desk_page_and_the_look_that_comes_back(
     capsys.readouterr()
     assert pw(shed, "desk", "shed", "--look", '{"gian": 2}') != 0
     assert "a look has no gian" in "".join(capsys.readouterr())
-    for no_file in ("", str(shed)):
+    for no_file in ("", str(shed), "gain = 1.2\n" * 500):
         assert pw(shed, "desk", "shed", "--look", no_file) != 0
         assert "the settings or a file" in "".join(capsys.readouterr())
     for wrong, says in (
