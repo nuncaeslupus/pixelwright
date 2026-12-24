@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import zipfile
+import zlib
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -56,6 +58,7 @@ class SceneLight:
     colour: str  # rrggbb
     position: Point | None = None
     direction: Point | None = None
+    power: float = 10.0  # how strong it is beside the others
 
 
 @dataclass(frozen=True)
@@ -104,7 +107,7 @@ class Maps:
 
 def load_maps(folder: Path) -> Maps:
     raw = _json(folder / "objects.json")
-    if raw.get("version") != VERSION:
+    if isinstance(raw.get("version"), bool) or raw.get("version") != VERSION:
         raise MapsError(f"objects.json: version {raw.get('version')!r}, this pw reads {VERSION}")
     size, scene = (_size(raw.get(k), k) for k in ("size", "scene_size"))
     camera = _camera(_table(raw.get("camera"), "camera"))
@@ -121,12 +124,25 @@ def load_maps(folder: Path) -> Maps:
     unknown = sorted(set(np.unique(arrays["object"]).tolist()) - things.keys() - {0})
     if unknown:
         raise MapsError(f"maps.npz: object {unknown[0]} is not listed in objects.json")
-    return Maps(scene, camera, things, lights, arrays)
+    distance = arrays["distance"]
+    if not np.isfinite(distance).all():
+        raise MapsError("maps.npz: distance must be finite")
+    if distance.shape == arrays["object"].shape and (distance[arrays["object"] > 0] <= 0).any():
+        raise MapsError("maps.npz: distance must be above 0 wherever there is an object")
+    groups = {light.group for light in lights}
+    maps = Maps(scene, camera, things, lights, arrays)
+    for group in maps.light_groups():
+        if group not in groups:
+            raise MapsError(f"maps.npz: light_{group} has no light of that group in objects.json")
+    return maps
 
 
 def _arrays(path: Path, scene: tuple[int, int]) -> dict[str, npt.NDArray[Any]]:
     try:
         with zipfile.ZipFile(path) as packed:
+            for member in packed.infolist():
+                if not member.filename.endswith(".npy"):
+                    raise MapsError(f"{path.name}: {member.filename!r} is not an array")
             if sum(member.file_size for member in packed.infolist()) > MAX_BYTES:
                 raise MapsError(f"{path.name}: larger than {MAX_BYTES // 10**9} GB when unpacked")
         with np.load(path, allow_pickle=False) as npz:
@@ -135,7 +151,7 @@ def _arrays(path: Path, scene: tuple[int, int]) -> dict[str, npt.NDArray[Any]]:
         raise MapsError(f"{path} not found") from exc
     except MapsError:
         raise
-    except (ValueError, OSError, EOFError, zipfile.BadZipFile) as exc:
+    except (ValueError, OSError, EOFError, MemoryError, zipfile.BadZipFile, zlib.error) as exc:
         raise MapsError(f"{path.name}: cannot be read as plain arrays ({exc})") from exc
     for name in ARRAYS.keys() - OPTIONAL - arrays.keys():
         raise MapsError(f"{path.name}: the map {name!r} is missing")
@@ -147,7 +163,8 @@ def _arrays(path: Path, scene: tuple[int, int]) -> dict[str, npt.NDArray[Any]]:
             raise MapsError(f"{path.name}: unknown map {name!r}")
         dtype, channels = (np.float16, 3) if light else ARRAYS[name]
         shape = array.shape[2:]
-        if array.dtype != dtype or shape != (() if channels == 1 else (channels,)):
+        plain = () if channels == 1 else (channels,)
+        if array.dtype != dtype or array.ndim < 2 or shape != plain:
             raise MapsError(
                 f"{path.name}: {name} must be {np.dtype(dtype)} x {channels}, "
                 f"got {array.dtype} {array.shape}"
@@ -158,6 +175,8 @@ def _arrays(path: Path, scene: tuple[int, int]) -> dict[str, npt.NDArray[Any]]:
                 f"{path.name}: {name} is {array.shape[1]}x{array.shape[0]}, not a whole "
                 f"multiple ({least} or more) of {scene[0]}x{scene[1]}"
             )
+        if light and not (np.isfinite(array).all() and array.min() >= 0):
+            raise MapsError(f"{path.name}: {name} must be finite and not negative")
     return arrays
 
 
@@ -188,12 +207,14 @@ def _list(raw: dict[str, Any], key: str) -> list[Any]:
     return value
 
 
+def _finite(v: object) -> bool:
+    if isinstance(v, bool) or not isinstance(v, int | float):
+        return False
+    return abs(v) < 1e12 if isinstance(v, int) else math.isfinite(v)
+
+
 def _numbers(raw: object, count: int, where: str) -> tuple[float, ...]:
-    if (
-        not isinstance(raw, list)
-        or len(raw) != count
-        or not all(isinstance(v, int | float) and math.isfinite(v) for v in raw)
-    ):
+    if not isinstance(raw, list) or len(raw) != count or not all(_finite(v) for v in raw):
         raise MapsError(f"objects.json: {where} must be {count} numbers, got {raw!r}")
     return tuple(float(v) for v in raw)
 
@@ -239,7 +260,13 @@ def _light(raw: dict[str, Any], i: int) -> SceneLight:
     if needed not in raw:
         raise MapsError(f"objects.json: {where} needs a {needed}")
     place = {k: _point(raw[k], f"{where}.{k}") for k in ("position", "direction") if k in raw}
-    return SceneLight(str(raw.get("group", "")), kind, str(raw.get("colour", "ffffff")), **place)
+    colour = raw.get("colour", "ffffff")
+    if not isinstance(colour, str) or not re.fullmatch("[0-9a-fA-F]{6}", colour):
+        raise MapsError(f"objects.json: {where}.colour must be rrggbb, got {colour!r}")
+    power = _number(raw.get("power", 10), f"{where}.power")
+    if power < 0:
+        raise MapsError(f"objects.json: {where}.power must be 0 or more")
+    return SceneLight(str(raw.get("group", "")), kind, colour, **place, power=power)
 
 
 def _thing(raw: dict[str, Any], where: str) -> Thing:
@@ -249,6 +276,9 @@ def _thing(raw: dict[str, Any], where: str) -> Thing:
     importance = _number(raw.get("importance", 0), f"{where}.importance")
     if not 0 <= importance <= 1:
         raise MapsError(f"objects.json: {where}.importance must be from 0 to 1")
+    turned = raw.get("round", False)
+    if not isinstance(turned, bool):
+        raise MapsError(f"objects.json: {where}.round must be true or false")
     width = _numbers(raw["width"], 2, f"{where}.width") if "width" in raw else None
     return Thing(
         int(number),
@@ -260,5 +290,5 @@ def _thing(raw: dict[str, Any], where: str) -> Thing:
         _pair(raw["box"], f"{where}.box") if "box" in raw else None,
         _pair(raw["axis"], f"{where}.axis") if "axis" in raw else None,
         cast("tuple[float, float] | None", width),
-        bool(raw.get("round", False)),
+        turned,
     )
