@@ -1,6 +1,6 @@
 # Scenes guided by a 3D model — Specification
 
-> Readable copy of the specification: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-spec-v4-2026-12-24-1422-reader.html`](pixelwright-spec-v4-2026-12-24-1422-reader.html).
+> Readable copy of the specification: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-spec-v4-2026-12-24-1434-reader.html`](pixelwright-spec-v4-2026-12-24-1434-reader.html).
 
 ## Preamble & scope
 
@@ -44,7 +44,7 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 - [ ] Changing only the light settings rebuilds in `<= 15 s`, and the output of the earlier
   phases stays byte-identical.
 - [ ] `grep` finds 0 names of scene objects in `src/`: rules use roles (section 4), never
-  the name of a piece of furniture.
+  the name of a piece of furniture. The names of the icons (D-M8-8) do not count.
 - [ ] A second, different scene (an exterior) is built by editing its settings only,
   `code_changes = 0`. The owner judges the result side by side with the tavern.
 - [ ] Every model shown to the owner has a coherence review with `open_items = 0`: each item
@@ -55,13 +55,13 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
   (`new_colours = 0`).
 - [ ] An agent with a shell and no other tool can run every phase: each command prints the paths of
   what it wrote, and `pw scene build` leaves one `review.html` that opens in any browser (D-M8-17).
-- [ ] `paid_calls = 0`: no phase calls a paid service.
+- [ ] `paid_calls = 0`: no phase calls a paid service by itself. Painting through `pw generate` is the owner's choice.
 
 ## §2 Systems & Impact
 
 ### The phases
 
-![diagram](pixelwright-spec-v4-2026-12-24-1422-img/01-the-phases-diagram.svg)
+![diagram](pixelwright-spec-v4-2026-12-24-1434-img/01-the-phases-diagram.svg)
 
 
 | Phase | What it does | What can be adjusted | Who does it |
@@ -350,7 +350,7 @@ is smooth. `contact` and `floor` are optional; a phase that needs one says so wh
 ```
 
 A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
-names what is wrong. `name` is only for messages. Files from a painting or a download are read as
+names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
 
 ### Commands
@@ -361,7 +361,7 @@ data: no pickled arrays, and paths stay inside the project.
 | `pw scene maps <name>` | `model.py` | `maps/` and `scene.glb` (starts Blender; clear message when it is missing) |
 | `pw scene paint-prompt <name>` | maps, style | prompt text and the render to upload |
 | `pw scene pixels <name>` | maps, painting | `plan/` |
-| `pw scene finish <name>` | maps, plan | `finish/` |
+| `pw scene finish <name>` | maps, plan, painting (colours of the icons) | `finish/` |
 | `pw scene export <name>` | all of the above | `export/` |
 | `pw scene build <name> [--from P]` | the scene file | runs what changed, then `review.html` |
 
@@ -394,6 +394,6 @@ gets both right from the same data, which is one more reason to leave this part 
 | The painting moves things away from the 3D | Med | High | Measure the drift between painting edges and object edges, and warn with the object's name | unit: a shifted painting is reported |
 | Blender is missing or a different version | Med | Med | It is only needed for `pw scene maps`; every other phase works from saved maps | unit: message when it is absent |
 | `scipy` and OpenCV make the install heavier | Low | Low | Optional extra `[scene3d]`; the rest of `pw` never imports it | unit: import check without it |
-| Test files make the repository heavy | Med | Med | Frozen tavern at most 12 MB; later scenes keep maps at 4x, compressed | size gate in T83 |
+| Test files make the repository heavy | Med | Med | Frozen tavern at most 16 MB; later scenes keep maps at 4x, compressed | size gate in T83 |
 | Commercial art ends up in the repository | Low | High | The measuring script writes only numbers and refuses an output folder inside the repository for images | unit, and a look at the diff |
 | The light in the painting contradicts the 3D | Med | Med | Lit render and list of lights in the prompt (T92). Undo: the plain render still works | manual: same scene painted both ways |

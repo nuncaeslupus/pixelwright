@@ -19,7 +19,7 @@ uv run pytest tests/guided/test_maps.py -q
 ```
 
 ## Tests
-`test_maps_missing_array_names_it` in `tests/guided/test_maps.py`: each of six broken folders is refused by a message naming the fault; `test_guided_scene_without_background_loads`: such a file loads with the defaults
+`test_maps_missing_array_names_it` in `tests/guided/test_maps.py`: each of six broken folders is refused by a message naming the fault; `test_guided_scene_without_background_loads`: such a file loads with the defaults; `test_pw_works_without_scene3d_extra`: with `scipy` and `cv2` blocked, `pw` still starts and says which extra is missing
 
 ## Location
 guided

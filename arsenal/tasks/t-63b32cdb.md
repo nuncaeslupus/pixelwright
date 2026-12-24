@@ -19,7 +19,7 @@ uv run pytest tests/guided/test_pixels.py -q
 ```
 
 ## Tests
-`test_pixels_tavern_matches_frozen` in `tests/guided/test_pixels.py`: same picture as the prototype, with at most 1 % of the pixels over 5; `test_pixels_no_object_names_in_src`: rules never use a name
+`test_pixels_tavern_matches_frozen` in `tests/guided/test_pixels.py`: same picture as the prototype, with at most 1 % of the pixels over 5; `test_shifted_painting_names_the_object`: when the painting moves an object away from the 3D, the command warns with its name; `test_pixels_no_object_names_in_src`: rules never use a name
 
 ## Location
 guided

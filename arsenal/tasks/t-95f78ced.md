@@ -8,7 +8,7 @@ tags: [m8]
 touches: [src/pixelwright/cli/scene_commands.py, src/pixelwright/scene_layers.py, src/pixelwright/guided/export.py]
 ---
 
-Phase 6: export for an engine, manifest, preview, masks from the 3D in scene layers, and `pw scene export`. Contract: `status/m8/spec.md` section 5; context: `status/m8/plan.md`.
+Phase 6: export for an engine, manifest, preview, light masks (several per group when the maps have them), masks from the 3D in scene layers, and `pw scene export`. Contract: `status/m8/spec.md` section 5; context: `status/m8/plan.md`.
 
 ## Acceptance gate
 Gate metric (from the plan): `new_colours == 0`.
