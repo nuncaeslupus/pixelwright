@@ -13,8 +13,8 @@ from typing import Any
 import numpy as np
 
 from pixelwright.guided import GuidedError
+from pixelwright.guided.maps import AIR, Maps, load_maps
 from pixelwright.guided.maps import LIGHT as LIGHT_MAP
-from pixelwright.guided.maps import Maps, load_maps
 
 ENV_BINARY = "PW_BLENDER"
 DRIVER = Path(__file__).with_name("blender_driver.py")
@@ -133,13 +133,17 @@ def compare(new: Maps, old: Maps) -> dict[str, Any]:
 
 def between(a: Maps, b: Maps) -> dict[str, Any]:
     """Two renders of one model. Light is a sum over threads, so its last digits may move."""
-    sharp = [name for name in a.arrays if not name.startswith(LIGHT_MAP) and name != "distance"]
+    sharp = [
+        name for name in a.arrays if not name.startswith((LIGHT_MAP, AIR)) and name != "distance"
+    ]
     identical = (
         a.things == b.things
         and a.lights == b.lights
         and a.arrays.keys() == b.arrays.keys()
         and all(np.array_equal(a[name], b[name]) for name in sharp)
         and bool(np.allclose(a["distance"], b["distance"], rtol=0, atol=1e-5))
+        # a sample at the edge of a shadow may fall on either side of it
+        and all(np.abs(a[n] - b[n]).mean() < 0.01 for n in a.arrays if n.startswith(AIR))
     )
     lights = [name for name in a.arrays.keys() & b.arrays.keys() if name.startswith(LIGHT_MAP)]
     apart = [float(np.abs(a[n].astype(float) - b[n].astype(float)).max()) for n in lights]

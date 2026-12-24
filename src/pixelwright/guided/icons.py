@@ -117,10 +117,9 @@ def _skulls(raster: Raster, out: Floats, hide: list[str]) -> None:
             continue
         high, across = len(SKULL), len(SKULL[0])
         top = round((ys.max() + 1) / k) - high
-        below = nearer[min(top + high, rows - 1), xs.min() // k : xs.max() // k + 1]
-        cut = np.ptp(ys) / k < high - 1.5  # what it stands on may be nearer too, and cover nothing
-        if cut and below.mean() > 0.5:  # something covers its lower part
-            top = round(ys.min() / k)
+        ends = _lowest(raster, group)
+        if ends - (ys.max() + 1) / k > 1.5:  # something covers its lower part
+            top = round(ends) - high
         left = round((xs.min() + xs.max() + 1) / k / 2 - across / 2)
         turned = eye.any() and np.nonzero(eye)[1].mean() > np.nonzero(bone)[1].mean()
         for y, row in enumerate(SKULL, top):
@@ -147,6 +146,9 @@ def _chains(raster: Raster, out: Floats, hide: list[str]) -> None:
         wide = np.median(np.bincount(ys)[np.unique(ys)]) / k
         if not CHAIN_PX[0] <= wide <= CHAIN_PX[1] or bottom - top < len(LINK) + len(HOOK):
             continue
+        third = np.ptp(ys) / 3
+        if abs(np.median(xs[ys < ys.min() + third]) - np.median(xs[ys > ys.max() - third])) > 2 * k:
+            continue  # it hangs at a slant: these links only go straight down
         colour = _tone(raster, whole, 0.6)
         colour = (colour + luma(colour)) / 2  # made lighter, a dark blue would shout
         colour = colour * np.clip(CHAIN_LIGHT / max(float(luma(colour)), 1), 1, 4)
@@ -154,8 +156,9 @@ def _chains(raster: Raster, out: Floats, hide: list[str]) -> None:
         _paint_out(raster, out, _wider(raster.share(whole) > 0.05) & ~nearer & ~lit, lit)
         if group in hide:
             continue
-        links = (bottom - top - len(HOOK)) // len(LINK)
-        for y, row in enumerate(LINK * links + HOOK, top):
+        body = bottom - top - len(HOOK)
+        links = (LINK * (body // len(LINK) + 1))[-body:]  # what does not fit is at the top
+        for y, row in enumerate(links + HOOK, top):
             for x, tone in enumerate(row, middle - 1):
                 inside = 0 <= y < rows and 0 <= x < columns
                 if tone != "." and inside and not nearer[y, x] and not lit[y, x]:
@@ -176,6 +179,15 @@ def _check(raster: Raster) -> None:
 def _groups(raster: Raster, shape: str) -> list[str]:
     things = raster.maps.things.values()
     return list(dict.fromkeys(t.group for t in things if t.icon.startswith(f"{shape}.")))
+
+
+def _lowest(raster: Raster, group: str) -> float:
+    """The row where the parts of an icon end in the model, covered or not; 0 if it does not say."""
+    boxes = [t.box for t in raster.maps.things.values() if t.group == group and t.icon and t.box]
+    if not boxes:
+        return 0
+    corners = np.array(boxes).reshape(-1, 3)
+    return float(raster.project((0, corners[:, 1].min(), corners[:, 2].min()))[1])
 
 
 def _part(raster: Raster, group: str, icon: str) -> Mask:

@@ -18,6 +18,7 @@ from PIL import Image
 from pixelwright.cli import main
 from pixelwright.cli.registry import EXIT_VALIDATION
 from pixelwright.guided import GuidedError, blender
+from pixelwright.guided.finish import beam_steps
 from pixelwright.guided.maps import Maps, load_maps
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/guided"
@@ -170,6 +171,7 @@ def rendered(folder: Path, change: str) -> Maps:
         blender.find_blender()
     except blender.BlenderMissing:
         pytest.skip("no Blender here")
+    folder.mkdir(exist_ok=True)
     model = folder / "model.py"
     model.write_text(ROOM + change + "\n", encoding="utf-8")
     return blender.render_maps(model, folder, (64, 36))
@@ -215,6 +217,27 @@ def test_real_sun_lights_the_air_under_a_gap(tmp_path: Path) -> None:
     leaves = np.minimum(0.5 / x, floor)  # where each line of sight goes out of the gap
     assert (leaves < floor - 0.5).sum() > 10
     assert np.allclose(lit, leaves, atol=0.3)  # one step of 0.2 m; nothing covers the camera
+
+
+def test_real_beam_is_the_same_with_the_sky_in_view(tmp_path: Path) -> None:
+    room = (
+        "box('ceiling', (0, 8, 3), (12, 14, 0.1)); box('right', (4, 8, 1.5), (0.1, 14, 3))\n"
+        "box('left', (-4, 3, 1.5), (0.1, 4, 3)); box('left', (-4, 10.5, 1.5), (0.1, 9, 3))\n"
+        "bpy.ops.object.light_add(type='SUN', rotation=(0, -1, 0))\n"
+        "bpy.context.object['group'] = 'sun'\n"
+    )
+    closed, open_ = (
+        beam_steps(rendered(tmp_path / name, room + back), "sun")
+        for name, back in (
+            ("closed", "box('back', (0, 14, 1.5), (8, 0.1, 3))"),
+            (
+                "open",
+                "box('back', (0, 14, 0.5), (8, 0.1, 1)); box('back', (-2, 14, 2), (4, 0.1, 2))",
+            ),
+        )
+    )
+    assert closed.max() >= 4
+    assert abs(closed - open_).max() <= 1  # also where the sky shows
 
 
 def test_real_blender_makes_the_pictures_to_paint(tmp_path: Path) -> None:

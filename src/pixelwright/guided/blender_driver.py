@@ -255,7 +255,8 @@ def _air(
     sight = np.stack([*np.meshgrid(x, y), np.full((h * many, w * many), -1.0)], -1) @ eye[:3, :3].T
     k = distance.shape[1] // (w * many)
     far = distance[k // 2 :: k, k // 2 :: k][: h * many, : w * many]
-    far = np.minimum(np.where(far > 0, far, AIR_FAR), AIR_FAR)
+    # in the open sky, the air is counted as far as the farthest thing in sight
+    far = np.minimum(np.where(far > 0, far, far.max() or AIR_FAR), AIR_FAR)
     ends = eye[:3, 3] + sight * far[..., None]
     low, high = (np.minimum(eye[:3, 3], ends.min((0, 1))), np.maximum(eye[:3, 3], ends.max((0, 1))))
     middle, wide = (low + high) / 2, float(np.linalg.norm(high - low)) + 0.1

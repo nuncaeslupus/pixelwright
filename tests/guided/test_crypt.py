@@ -143,21 +143,43 @@ def test_chain_has_links_with_holes(
     assert np.abs(gone - out).max(-1)[rows, columns].max() > 40
 
 
+@pytest.mark.parametrize("low", [3, 5])
 def test_covered_skull_keeps_its_place(
-    crypt: Maps, painting: Image.Image, plan: PixelPlan, box: Callable[[str], tuple[slice, slice]]
-) -> None:
+    crypt: Maps, painting: Image.Image, plan: PixelPlan, low: int,
+    box: Callable[[str], tuple[slice, slice]],
+) -> None:  # fmt: skip
     """Something stands in front of its lower part: the rest of it must not climb."""
     rows, columns = box("skull.1")
     k = crypt.multiple("object")
-    front = np.s_[
-        (rows.stop - 3) * k : (rows.stop + 3) * k, (columns.start - 2) * k : (columns.stop + 2) * k
-    ]
+    high = slice((rows.stop - low) * k, (rows.stop + 3) * k)
+    front = high, slice((columns.start - 2) * k, (columns.stop + 2) * k)
     ids, distance = crypt["object"].copy(), crypt["distance"].copy()
     ids[front], distance[front] = next(iter(crypt.things)), 1.0
     covered = replace(crypt, arrays={**crypt.arrays, "object": ids, "distance": distance})
-    whole, part = (plan.picture.astype(float) for _ in range(2))
-    draw_icons(Raster.build(crypt, painting), whole, [])
-    draw_icons(Raster.build(covered, painting), part, [])
-    seen = np.s_[rows.start : rows.stop - 3, columns]
-    eyes = [np.nonzero(luma(p[seen]) < 0.25 * luma(p[seen]).max())[0].mean() for p in (whole, part)]
-    assert abs(eyes[0] - eyes[1]) < 1
+
+    def top(maps: Maps) -> int:
+        drawn, gone = plan.picture.astype(float), plan.picture.astype(float)
+        draw_icons(Raster.build(maps, painting), drawn, [])
+        draw_icons(Raster.build(maps, painting), gone, ["skull.1"])
+        return int(np.nonzero(np.abs(drawn - gone).max(-1)[:, columns] > 20)[0].min())
+
+    assert abs(top(covered) - top(crypt)) <= 1
+
+
+def test_slanted_chain_stays_painted(
+    crypt: Maps, painting: Image.Image, plan: PixelPlan, box: Callable[[str], tuple[slice, slice]]
+) -> None:
+    rows, columns = box("chain.1")
+    k = crypt.multiple("object")
+    ids = crypt["object"].copy()
+    wall = next(i for i, t in crypt.things.items() if t.group == "wall")
+    chain = [i for i, t in crypt.things.items() if t.group == "chain.1"]
+    for y in range(rows.start * k, rows.stop * k):
+        row, x = ids[y], np.nonzero(np.isin(ids[y], chain))[0]
+        number = row[x]
+        row[x] = wall
+        row[x + (y - rows.start * k) // 4] = number
+    slanted = replace(crypt, arrays={**crypt.arrays, "object": ids})
+    drawn = plan.picture.astype(float)
+    draw_icons(Raster.build(slanted, painting), drawn, [])
+    assert (drawn[rows, columns] == plan.picture[rows, columns]).all()

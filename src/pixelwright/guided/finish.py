@@ -35,6 +35,7 @@ ENOUGH = 150  # px of a material to learn its ramp
 SIGNED = {"brightness": 50.0, "contrast": 1.0, "warmth": 50.0}  # may be below 0, up to this
 MIDDLE = 38.0  # lightness that contrast leaves alone: these scenes are dark
 BEAM, DAMP = 0.84, 0.41  # how bright mist is in a beam, and haze, of the sun's own colour
+BEAM_FULL = 1.7  # metres of lit air that make a beam as thick as it gets
 BEAM_STEPS, HAZE_STEPS = 7, 6  # flat bands, as a painter of few colours lays them
 GREY = "9aa4b4"  # haze where there is no sun or moon
 IN_PATCH = 0.25  # share of that tint where the painter already laid sun or moon
@@ -314,7 +315,7 @@ def beam_steps(maps: Maps, group: str) -> Floats:
     name, (w, h) = f"{AIR}{group}", maps.scene_size
     m = maps.multiple(name)
     air = nd.gaussian_filter(maps[name].astype(float).reshape(h, m, w, m).mean((1, 3)), 0.8)
-    out: Floats = np.rint((air / max(float(air.max()), 1e-6)) ** 0.8 * BEAM_STEPS)
+    out: Floats = np.rint(np.minimum(air / BEAM_FULL, 1) ** 0.8 * BEAM_STEPS)
     return out
 
 

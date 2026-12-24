@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,7 @@ from PIL import Image
 from pixelwright.cli import main
 from pixelwright.guided import GuidedError
 from pixelwright.guided.blend import Mixer, Paint, others, paint_from
-from pixelwright.guided.finish import FinishSettings, Relight, settings_from
+from pixelwright.guided.finish import FinishSettings, Relight, beam_steps, settings_from
 from pixelwright.guided.look import with_look
 from pixelwright.guided.maps import Maps, load_maps
 from pixelwright.guided.raster import Raster
@@ -259,6 +260,11 @@ def test_mist_shows_the_beam_and_haze_what_is_far(shed: Path) -> None:
     beam = lit(lights={"lamp": {"mist": 0.5}}) - plain
     assert beam.min() >= 0  # it only adds light
     assert beam[:, 0].max() < 1 < 10 < beam[:, 60].min()
+    # a much thicker one beside it, as an opening to the sky may give, takes nothing from it
+    air = maps["air_lamp"].copy()
+    air[:, -4:] = 40
+    more = replace(maps, arrays={**maps.arrays, "air_lamp": air})
+    assert (beam_steps(more, "lamp")[:, :56] == beam_steps(maps, "lamp")[:, :56]).all()
     haze = np.abs(lit(haze=0.5) - plain)
     assert haze[35].max() < haze[25, 0]  # the floor at our feet, and the floor by the wall
 

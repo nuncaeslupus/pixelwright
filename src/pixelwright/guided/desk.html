@@ -76,7 +76,7 @@ let L=Math.min(97,lab[j]*(own?1:q.floor+(q.gain-q.floor)*t));const ch=own?1:1-.3
 let x=lab[j+1]*ch+am*(ta*(1-pa)+.25*pa*sun[0]),y=lab[j+2]*ch+am*(tb*(1-pa)+.25*pa*sun[1]);
 if(more<0){L*=1+.4*more*pa;y-=14*more*pa}else if(more>0&&pa>0)L=Math.min(97,L+6*more*pa);
 if(q.contrast||q.brightness){L=(L-F.middle)*(1+q.contrast)+F.middle;L+=q.brightness*clip(L/25,0,1)}L=clip(L,0,100);const m=q.warmth*Math.min(1,L/30);x=x*q.saturation+.35*m;y=y*q.saturation+m;
-const Y=L>7.9996?fi((L+16)/116):L/903.3,fy=f(Y),X=fi(fy+x/500)*.950456,Z=fi(fy-y/200)*1.088754;c3=[g(3.240479*X-1.53715*Y-.498535*Z),g(-.969256*X+1.875991*Y+.041556*Z),g(.055648*X-.204043*Y+1.057311*Z)];
+const Y=L>7.9996?fi((L+16)/116):L/903.3,fy=f(Y),X=fi(fy+x/500)*.950456,Z=fi(fy-y/200)*1.088754;const c3=[g(3.240479*X-1.53715*Y-.498535*Z),g(-.969256*X+1.875991*Y+.041556*Z),g(.055648*X-.204043*Y+1.057311*Z)];
 if(q.haze){const v=q.haze*FAR[i]/D.haze.of*(1-.75*clip((c3[0]-c3[2])/90,0,1));for(let c=0;c<3;c++)c3[c]+=(D.haze.colour[c]-c3[c])*v}
 for(const[e,k]of MIST)if(e[i])for(let c=0;c<3;c++)c3[c]=255-(255-c3[c])*(1-e[i]*k[c]);
 for(let c=0;c<3;c++)out[o+c]=c3[c]+.5|0;out[o+3]=255}return out}

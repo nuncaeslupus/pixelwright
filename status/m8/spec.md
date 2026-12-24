@@ -396,7 +396,7 @@ and `normal`; light, which is smooth, may be any whole multiple from 2. `contact
 | `contact` | uint8 | 0 open, 255 in a closed corner |
 | `floor` | uint8 | 1 where a character can stand |
 | `light_<group>` | float16 x 3 | Light of one group alone on white surfaces, shadows included |
-| `air_<group>` | float32 | Optional. Metres of air lit by the sun or moon of that group along each line of sight, up to what is seen; same sizes as light. The driver writes it for lamps of type SUN |
+| `air_<group>` | float32 | Optional. Metres of air lit by the sun or moon of that group along each line of sight, up to what is seen (in the open sky, up to the farthest thing in sight); same sizes as light. 1.7 m or more give the thickest beam. The driver writes it for lamps of type SUN |
 
 ```json
 {"version": 1, "size": [1920, 1080], "scene_size": [320, 180],
@@ -412,7 +412,7 @@ For now `tilt` must be 0: phase 4 refuses another angle until a scene needs it (
 A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
 names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. `width` is
 measured across the axis and then up; `power` compares the lamps with each other (10 if left out); for an upright axis, along x and then y. `box`, `axis`, `width`, `round` and `icon` are optional. `icon` says which part of an
-icon (D-M8-8) an object is: `mug.body`, `mug.hoop`, `mug.foam` or `mug.handle`, `skull.bone` or `skull.eye`, and `chain.link` for all of a hanging chain, all in one `group`. `use` is `door`, or `place` for
+icon (D-M8-8) an object is: `mug.body`, `mug.hoop`, `mug.foam` or `mug.handle`, `skull.bone` or `skull.eye`, and `chain.link` for all of a chain that hangs straight down, all in one `group`. `use` is `door`, or `place` for
 what a person comes to (a bar, a bed); only the review reads it. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
 
