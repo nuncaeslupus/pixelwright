@@ -205,7 +205,7 @@ freezes the approved tavern as test data, so that every later step is measured a
   | `joinery`, `step` | furniture and stairs whose thin painted lines matter |
   | `frame` | legs and seat of a stool: redrawn part by part |
   | `slab` | shelves and mantels: lit edge, shadow below |
-  | `prop`, `icon` | things on a table or a wall; `icon` is drawn in phase 5 |
+  | `prop` | things on a table or a wall |
   | `flame`, `candle`, `glass` | what gives light of its own |
 - **D-M8-3 Importance is about drawing.** From 0 to 1, it decides how much definition an object
   gets. It adds no glow and no highlight. A game that wants the player to hunt for things leaves it
@@ -235,7 +235,7 @@ freezes the approved tavern as test data, so that every later step is measured a
     has its lit and shaded steps. The export lists the ramps, and an engine can do the same. A ramp
     with too few steps is what made whole patches change colour at once in the first flicker tests.
 - **D-M8-8 Icons.** Props too small to survive a reduction (a beer mug) are drawn from a small
-  set of shapes in their painted colours. The set starts with candle and mug.
+  set of shapes in their painted colours. The set starts with candle (phase 4) and mug (phase 5).
 - **D-M8-9 A model is reviewed before anyone sees it.** The model starts from a brief: place, period,
   who lives or works there and how many, what is outside each opening, what gives light, and how
   real the world is (`real`, `stylised` or `fantasy`). The owner chooses where to begin: from the
@@ -351,7 +351,7 @@ scenes/<name>/review.json    coherence review: one entry per item
 scenes/<name>/maps/          phase 2: maps.npz and objects.json
 scenes/<name>/painting.png   phase 3
 scenes/<name>/plan/          phase 4: plan.npz, pixels.png (the picture so far), plan.png (what each pixel is), base.png
-scenes/<name>/finish/        phase 5: still.png, palette.gpl, ramps.json
+scenes/<name>/finish/        phase 5: still.png, palette.gpl, ramps.json, finish.npz (lit background for phase 6)
 scenes/<name>/export/        phase 6, see below
 ```
 
@@ -375,14 +375,15 @@ and `normal`; light, which is smooth, may be any whole multiple from 2. `contact
  "lights": [{"group": "moon", "kind": "sun", "position": [-5, 8.3, 2], "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff", "power": 10}],
  "objects": [{"id": 12, "name": "bench leg", "role": "thin", "material": "oak",
               "group": "bench", "importance": 0.2,
-              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]], "width": [0.09, 0.09], "round": false}]}
+              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]], "width": [0.09, 0.09], "round": false, "icon": ""}]}
 ```
 
 For now `tilt` must be 0: phase 4 refuses another angle until a scene needs it (D-M8-14).
 
 A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
 names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. `width` is
-measured across the axis and then up; `power` compares the lamps with each other (10 if left out); for an upright axis, along x and then y. `box`, `axis`, `width` and `round` are optional. Files from a painting or a download are read as
+measured across the axis and then up; `power` compares the lamps with each other (10 if left out); for an upright axis, along x and then y. `box`, `axis`, `width`, `round` and `icon` are optional. `icon` says which part of an
+icon (D-M8-8) an object is: `mug.body`, `mug.hoop`, `mug.foam` or `mug.handle`, all in one `group`. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
 
 ### Commands

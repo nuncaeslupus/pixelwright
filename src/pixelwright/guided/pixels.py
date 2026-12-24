@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import zipfile
+import zlib
 from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
@@ -107,13 +109,7 @@ def _owners(raster: Raster) -> Ints:
     if thin.all():
         raise GuidedError("maps.npz: object shows nothing but thin things")
     rows, columns = nd.distance_transform_edt(thin, return_distances=False, return_indices=True)
-    cells = np.sort(raster.cells(raster.ids[rows, columns]), axis=2)
-    first = np.ones(cells.shape, bool)
-    first[..., 1:] = cells[..., 1:] != cells[..., :-1]
-    index = np.arange(cells.shape[2])
-    length = index - np.maximum.accumulate(np.where(first, index, 0), axis=2) + 1
-    owner: Ints = np.take_along_axis(cells, length.argmax(2)[..., None], 2)[..., 0]
-    return owner
+    return raster.most(raster.ids[rows, columns])
 
 
 def _clean_behind(raster: Raster, out: Floats, owner: Ints, thin: npt.NDArray[np.bool_]) -> None:
@@ -222,3 +218,22 @@ def save_plan(plan: PixelPlan, folder: Path) -> list[Path]:
     for name, picture in pictures.items():
         Image.fromarray(picture).save(folder / name)
     return [data, *(folder / name for name in pictures)]
+
+
+def load_plan(folder: Path, scene_size: tuple[int, int]) -> tuple[Floats, Floats]:
+    """The picture of phase 4, and the same before its small candles."""
+    w, h = scene_size
+    try:
+        with Image.open(folder / "pixels.png") as image:
+            picture = np.asarray(image.convert("RGB"), float)
+        with np.load(folder / "plan.npz", allow_pickle=False) as saved:
+            background = saved["background"].astype(float)
+    except FileNotFoundError as exc:
+        raise GuidedError(f"{exc.filename} not found: run `pw scene pixels` first") from exc
+    except (KeyError, ValueError, OSError, EOFError, zipfile.BadZipFile, zlib.error) as exc:
+        raise GuidedError(f"{folder}: not a plan of phase 4 ({exc})") from exc
+    if picture.shape != (h, w, 3) or background.shape != (h, w, 3):
+        raise GuidedError(f"{folder}: the plan is for another scene size, not {w}x{h}")
+    if not np.isfinite(background).all():
+        raise GuidedError(f"{folder}: the plan's background is not finite")
+    return picture, background

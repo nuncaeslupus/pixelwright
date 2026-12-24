@@ -87,6 +87,7 @@ def test_pixels_no_object_names_in_src(tavern: Maps) -> None:
     texts = [
         node.value
         for path in Path(guided.__file__).parent.glob("*.py")
+        if path.name != "icons.py"  # an icon is a shape, and shapes have names
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.Constant) and isinstance(node.value, str)
     ]
@@ -148,9 +149,11 @@ def small_scene(root: Path, k: int = 4) -> Path:
     return scenes
 
 
-def pixels(capsys: pytest.CaptureFixture[str], root: Path) -> tuple[int, dict[str, Any]]:
+def pixels(
+    capsys: pytest.CaptureFixture[str], root: Path, phase: str = "pixels"
+) -> tuple[int, dict[str, Any]]:
     capsys.readouterr()
-    code = main(["scene", "pixels", "shed", "--workspace", str(root), "--json"])
+    code = main(["scene", phase, "shed", "--workspace", str(root), "--json"])
     return code, json.loads(capsys.readouterr().out)
 
 
@@ -167,6 +170,21 @@ def test_pixels_command_writes_the_plan(tmp_path: Path, capsys: pytest.CaptureFi
         assert saved["candles"].shape == (0, 8)
     assert rows.tolist() == [10, 11]  # one even width, all along
     assert rgb(folder / "plan.png").shape == picture.shape
+
+
+def test_finish_command_needs_the_plan(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    folder = small_scene(tmp_path) / "shed"
+    code, answer = pixels(capsys, tmp_path, "finish")
+    assert code != 0 and "run `pw scene pixels` first" in answer["error"]["message"]
+    assert pixels(capsys, tmp_path)[0] == 0
+    code, answer = pixels(capsys, tmp_path, "finish")
+    assert code == 0, answer
+    names = {path.name for path in (folder / "finish").iterdir()}
+    assert names == {"still.png", "palette.gpl", "ramps.json", "finish.npz"}
+    assert rgb(folder / "finish/still.png").shape == (36, 64, 3)
+    (folder / "plan/plan.npz").write_bytes(b"PK\x03\x04 not a plan")
+    code, answer = pixels(capsys, tmp_path, "finish")
+    assert code != 0 and "not a plan of phase 4" in answer["error"]["message"]
 
 
 @pytest.mark.parametrize("k", [6, 10, 16])

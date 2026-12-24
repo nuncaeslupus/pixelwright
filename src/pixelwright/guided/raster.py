@@ -94,6 +94,16 @@ class Raster:
         out: Floats = self.cells(mask).mean(2)
         return out
 
+    def most(self, a: Ints) -> Ints:
+        """The value that covers most of each pixel (the smallest one if two tie)."""
+        cells = np.sort(self.cells(a), axis=2)
+        first = np.ones(cells.shape, bool)
+        first[..., 1:] = cells[..., 1:] != cells[..., :-1]
+        index = np.arange(cells.shape[2])
+        length = index - np.maximum.accumulate(np.where(first, index, 0), axis=2) + 1
+        out: Ints = np.take_along_axis(cells, length.argmax(2)[..., None], 2)[..., 0]
+        return out
+
     def select(self, rule: Callable[[Thing], bool]) -> list[int]:
         return [i for i, thing in sorted(self.maps.things.items()) if rule(thing)]
 

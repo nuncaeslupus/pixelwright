@@ -75,6 +75,7 @@ class Thing:
     axis: tuple[Point, Point] | None = None  # metres, for long things
     width: tuple[float, float] | None = None  # metres: across the axis, and up
     round: bool = False
+    icon: str = ""  # "mug.body": this part of the thing is drawn as an icon
 
 
 @dataclass(frozen=True)
@@ -291,4 +292,5 @@ def _thing(raw: dict[str, Any], where: str) -> Thing:
         _pair(raw["axis"], f"{where}.axis") if "axis" in raw else None,
         cast("tuple[float, float] | None", width),
         turned,
+        str(raw.get("icon", "")),
     )

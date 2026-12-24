@@ -37,6 +37,15 @@ _LMS_TO_LAB = np.array(
 )
 _LMS_TO_SRGB = np.linalg.inv(_SRGB_TO_LMS)
 _LAB_TO_LMS = np.linalg.inv(_LMS_TO_LAB)
+_SRGB_TO_XYZ = np.array(
+    [
+        [0.412453, 0.357580, 0.180423],
+        [0.212671, 0.715160, 0.072169],
+        [0.019334, 0.119193, 0.950227],
+    ]
+)
+_WHITE = _SRGB_TO_XYZ.sum(axis=1)
+_CIE_KNEE = 6 / 29
 
 
 def _as_float(values: npt.ArrayLike) -> FloatArray:
@@ -105,6 +114,24 @@ def oklch_to_oklab(lch: npt.ArrayLike) -> FloatArray:
     arr = _as_float(lch)
     h = np.radians(arr[..., 2])
     return np.stack([arr[..., 0], arr[..., 1] * np.cos(h), arr[..., 1] * np.sin(h)], axis=-1)
+
+
+def srgb8_to_cielab(rgb8: npt.ArrayLike) -> FloatArray:
+    """8-bit sRGB to CIELAB (D65): L from 0 to 100. Its near-blacks are closer than OKLab's."""
+    t = srgb_to_linear(np.asarray(rgb8, np.float64) / 255) @ _SRGB_TO_XYZ.T / _WHITE
+    f = np.where(t > _CIE_KNEE**3, np.cbrt(t), t / (3 * _CIE_KNEE**2) + 4 / 29)
+    x, y, z = np.moveaxis(f, -1, 0)
+    return np.stack([116 * y - 16, 500 * (x - y), 200 * (y - z)], -1)
+
+
+def cielab_to_srgb8(lab: npt.ArrayLike) -> npt.NDArray[np.uint8]:
+    """CIELAB (D65) to 8-bit sRGB, clipped to the gamut."""
+    light, a, b = np.moveaxis(_as_float(lab), -1, 0)
+    y = (light + 16) / 116
+    f = np.stack([y + a / 500, y, y - b / 200], -1)
+    t = np.where(f > _CIE_KNEE, f**3, 3 * _CIE_KNEE**2 * (f - 4 / 29))
+    rgb = linear_to_srgb(np.clip((t * _WHITE) @ np.linalg.inv(_SRGB_TO_XYZ).T, 0, 1))
+    return np.asarray(np.rint(np.clip(rgb, 0, 1) * 255), np.uint8)
 
 
 def delta_e(lab1: npt.ArrayLike, lab2: npt.ArrayLike) -> FloatArray:

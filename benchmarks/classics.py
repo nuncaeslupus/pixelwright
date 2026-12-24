@@ -27,13 +27,12 @@ from PIL import Image
 from pixelwright.core.checks.orphans import orphan_mask
 from pixelwright.core.color import oklab_to_oklch, srgb8_to_oklab
 from pixelwright.core.image import IndexedImage
+from pixelwright.core.ramps import ramps_in_use
 from pixelwright.core.palette import Color, Palette, analyze_ramp
 
 REPO = Path(__file__).resolve().parents[1]
 MIN_COLOURS, MAX_COLOURS = 49, 256
 MIN_SIZE = (200, 90)  # smaller crops are corners of a map, not rooms
-RAMP_STEP = 0.16  # widest lightness step (OKLab) between two neighbours of one ramp
-RAMP_DRIFT = 0.06  # widest change of a, b between them
 LINE_DROP = 0.04  # a line pixel is at least this much darker than both its sides
 NEAR_BLACK = 0.2  # OKLab lightness; about #161616
 BLOCK = 16
@@ -47,33 +46,6 @@ def indexed(rgb: npt.NDArray[np.uint8]) -> IndexedImage:
     colours, index = np.unique(rgb.reshape(-1, 3), axis=0, return_inverse=True)
     palette = Palette([Color(int(r), int(g), int(b)) for r, g, b in colours])
     return IndexedImage.from_array(index.reshape(rgb.shape[:2]), palette)
-
-
-def ramps_in_use(image: IndexedImage) -> list[tuple[int, ...]]:
-    """Colours that shade one another in the picture, each chain from dark to light.
-
-    Two colours are linked when each is the other's most frequent neighbour on its side
-    (lighter, darker) among the colours close enough to be a step of the same material.
-    """
-    idx, n = image.indices.astype(np.int64), len(image.palette)
-    pairs = [(idx[:, :-1], idx[:, 1:]), (idx[:-1], idx[1:])]
-    touch = sum(np.bincount((a * n + b).ravel(), minlength=n * n) for a, b in pairs)
-    contacts = np.asarray(touch).reshape(n, n)
-    contacts = contacts + contacts.T
-    lab = image.palette.oklab()
-    step = lab[None, :, 0] - lab[:, None, 0]  # step[a, b] > 0: b is lighter than a
-    drift = np.linalg.norm(lab[None, :, 1:] - lab[:, None, 1:], axis=-1)
-    lighter = np.where((step > 0) & (step <= RAMP_STEP) & (drift <= RAMP_DRIFT), contacts, 0)
-    up, down = lighter.argmax(1), lighter.argmax(0)
-    has_up = lighter.max(1) > 0
-    follows = {a: int(up[a]) for a in range(n) if has_up[a] and down[up[a]] == a}
-    chains = []
-    for start in sorted(set(follows) - set(follows.values())):
-        chain = [start]
-        while chain[-1] in follows:
-            chain.append(follows[chain[-1]])
-        chains.append(tuple(chain))
-    return chains
 
 
 def run_lengths(index: npt.NDArray[np.int64]) -> npt.NDArray[np.int64]:
