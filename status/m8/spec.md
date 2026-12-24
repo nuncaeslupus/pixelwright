@@ -3,10 +3,11 @@
 **Date**: 2026-12-24
 **Ticket / PR**: none yet
 **Author**: nuncaeslupus, with Claude
-**Revision**: 1
+**Revision**: 2
 **Status**: draft
 **Revision log**:
 - r1: first draft
+- r2: the owner decided that the tavern is a test, not part of the game; D-M8-10 changed, two questions closed
 
 ---
 
@@ -165,8 +166,9 @@ freezes the approved tavern as test data, so that every later step is measured a
 - **D-M8-9 The scene check comes first.** Before painting, `pw scene check3d` reports parts
   thinner than two pixels, hidden objects and the free width of passages. Fixing the model costs
   a minute; fixing it after the painting costs a new painting.
-- **D-M8-10 The tavern is content.** The scene model belongs to the game. pixelwright keeps only
-  what its tests need.
+- **D-M8-10 The tavern is a test, not game content** (owner, 2026-12-24). Its 3D model, painting,
+  maps (about 5 MB) and what was learnt from it all go into this repository: the model as the
+  worked example, the painting and maps as test data, the lessons as a guide.
 
 ### Out of scope
 
@@ -175,14 +177,9 @@ freezes the approved tavern as test data, so that every later step is measured a
 - Building the 3D model automatically from a text.
 - Scrolling scenes wider than one screen.
 
-### Open questions
+### Open question
 
-Each has a default, used if there is no note about it.
+It has a default, used if there is no note about it.
 
-- **Q1 Test data.** Can the tavern painting and its maps be committed (about 5 MB)? The
-  repository is meant to become public. Default: yes, as with the five earlier taverns. The
-  alternative is a small invented room, which cannot prove that the approved look survives.
-- **Q2 Where the tavern model lives.** Default: it stays in the shared project folder until
-  the game has its own repository.
-- **Q3 Second scene.** Default: a village square at dusk, because it has open sky, foliage and no
-  walls, which the tavern never tested.
+- **Q1 Second scene.** Default: a village square at dusk, because it has open sky, foliage and no
+  walls, which the tavern never tested. Like the tavern, it is a test.

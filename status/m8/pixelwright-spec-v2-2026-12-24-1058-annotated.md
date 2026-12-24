@@ -1,16 +1,26 @@
-# Scenes guided by a 3D model — Specification
+# Scenes guided by a 3D model — Specification (annotated edition)
 
-> Readable copy of the specification: the document and its pictures. Generated 2026-12-23. The annotatable version is [`pixelwright-spec-v1-2026-12-23-2351-reader.html`](pixelwright-spec-v1-2026-12-23-2351-reader.html).
+> Generated 2026-12-24. This is the document with a **note slot** after every section that has text of its own. Read it in any Markdown app. To annotate, replace the `_(your notes…)_` placeholder under any section. When done, send the file back — notes are acted on.
+
+---
+
+# Spec
 
 ## Preamble & scope
 
 **Date**: 2026-12-24
 **Ticket / PR**: none yet
 **Author**: nuncaeslupus, with Claude
-**Revision**: 1
+**Revision**: 2
 **Status**: draft
 **Revision log**:
 - r1: first draft
+- r2: the owner decided that the tavern is a test, not part of the game; D-M8-10 changed, two questions closed
+
+<!-- -->
+
+> **✎ Notes** · `SPEC · intro`
+> _(your notes here — replace this line)_
 
 ## §1 Problem statement
 
@@ -41,12 +51,35 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
   `code_changes = 0`. The owner judges the result side by side with the tavern.
 - [ ] `paid_calls = 0`: no phase calls a paid service.
 
+<!-- -->
+
+> **✎ Notes** · `SPEC §1`
+> _(your notes here — replace this line)_
+
 ## §2 Systems & Impact
 
 ### The phases
 
-![diagram](pixelwright-spec-v1-2026-12-23-2351-img/01-the-phases-diagram.svg)
-
+```drawspec
+{"version": 1, "kind": "flow",
+ "nodes": [
+  {"id": "model", "text": "1 Scene model\nBlender script", "role": "start"},
+  {"id": "maps", "text": "2 Maps\nobject, distance, direction, light"},
+  {"id": "paint", "text": "3 Painting\nany image model"},
+  {"id": "pixels", "text": "4 Pixel plan\n320x180"},
+  {"id": "finish", "text": "5 Finish\nicons, light, palette"},
+  {"id": "export", "text": "6 Export\nstill, flames, light masks", "role": "terminal"}
+ ],
+ "edges": [
+  {"from": "model", "to": "maps"},
+  {"from": "model", "to": "paint"},
+  {"from": "maps", "to": "pixels"},
+  {"from": "paint", "to": "pixels"},
+  {"from": "pixels", "to": "finish"},
+  {"from": "maps", "to": "finish"},
+  {"from": "finish", "to": "export"}
+ ]}
+```
 
 | Phase | What it does | What can be adjusted | Who does it |
 |---|---|---|---|
@@ -56,6 +89,11 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 | 4 Pixel plan | One owner per pixel, straight thin parts, stones with volume, even contrast | Contrast, joints, outlines, importance of an object | Script |
 | 5 Finish | Small props as icons, relighting, 256 colours | Weight of each light, darkness, tint | Script |
 | 6 Export | Background, flames, light masks for the engine; a GIF as preview | Flicker | Script |
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › The phases`
+> _(your notes here — replace this line)_
 
 ### Affected systems
 
@@ -73,6 +111,11 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 **Risk of inaction**: the approved look exists only as files on a shared folder. One careless
 edit loses it, and every new scene would copy and patch the scripts again.
 
+<!-- -->
+
+> **✎ Notes** · `SPEC › Affected systems`
+> _(your notes here — replace this line)_
+
 ## §3 Options
 
 ### Option A: Commit the scripts as an example (Conservative)
@@ -83,6 +126,11 @@ edit loses it, and every new scene would copy and patch the scripts again.
 - **Tradeoffs**: safe in a day, and versioned. The tavern's names and paths stay in the rules,
   there are no tests, and a second scene means editing code.
 - **Compatibility**: full.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › Option A: Commit the scripts as an example (Conservative)`
+> _(your notes here — replace this line)_
 
 ### Option B: A guided route inside pixelwright (Recommended)
 
@@ -95,6 +143,11 @@ edit loses it, and every new scene would copy and patch the scripts again.
   port must be proven not to change the approved look, and needs `scipy`.
 - **Compatibility**: additive. Existing scenes, assets and commands do not change.
 
+<!-- -->
+
+> **✎ Notes** · `SPEC › Option B: A guided route inside pixelwright (Recommended)`
+> _(your notes here — replace this line)_
+
 ### Option C: A separate tool that uses pixelwright
 
 - **Description**: a new repository for the 3D route; pixelwright stays a converter.
@@ -104,6 +157,11 @@ edit loses it, and every new scene would copy and patch the scripts again.
   and export, and every change would need two releases. It also contradicts the earlier decision
   that pixelwright holds the whole route from image to game.
 - **Compatibility**: full.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › Option C: A separate tool that uses pixelwright`
+> _(your notes here — replace this line)_
 
 ### Comparison
 
@@ -115,6 +173,11 @@ edit loses it, and every new scene would copy and patch the scripts again.
 | Compatibility | Full | Additive | Full |
 | Maintenance | Grows with each scene | One place | Two places |
 
+<!-- -->
+
+> **✎ Notes** · `SPEC › Comparison`
+> _(your notes here — replace this line)_
+
 ## §4 Recommendation
 
 **Recommended option**: Option B. It is the only one where a second scene needs settings and
@@ -122,6 +185,11 @@ not code, and most of what it needs around it already exists.
 
 **Immediate next action**: after approval, `design` writes the task plan. Its first task
 freezes the approved tavern as test data, so that every later step is measured against it.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC §4`
+> _(your notes here — replace this line)_
 
 ### Decisions
 
@@ -149,8 +217,14 @@ freezes the approved tavern as test data, so that every later step is measured a
 - **D-M8-9 The scene check comes first.** Before painting, `pw scene check3d` reports parts
   thinner than two pixels, hidden objects and the free width of passages. Fixing the model costs
   a minute; fixing it after the painting costs a new painting.
-- **D-M8-10 The tavern is content.** The scene model belongs to the game. pixelwright keeps only
-  what its tests need.
+- **D-M8-10 The tavern is a test, not game content** (owner, 2026-12-24). Its 3D model, painting,
+  maps (about 5 MB) and what was learnt from it all go into this repository: the model as the
+  worked example, the painting and maps as test data, the lessons as a guide.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › Decisions`
+> _(your notes here — replace this line)_
 
 ### Out of scope
 
@@ -159,14 +233,20 @@ freezes the approved tavern as test data, so that every later step is measured a
 - Building the 3D model automatically from a text.
 - Scrolling scenes wider than one screen.
 
-### Open questions
+<!-- -->
 
-Each has a default, used if there is no note about it.
+> **✎ Notes** · `SPEC › Out of scope`
+> _(your notes here — replace this line)_
 
-- **Q1 Test data.** Can the tavern painting and its maps be committed (about 5 MB)? The
-  repository is meant to become public. Default: yes, as with the five earlier taverns. The
-  alternative is a small invented room, which cannot prove that the approved look survives.
-- **Q2 Where the tavern model lives.** Default: it stays in the shared project folder until
-  the game has its own repository.
-- **Q3 Second scene.** Default: a village square at dusk, because it has open sky, foliage and no
-  walls, which the tavern never tested.
+### Open question
+
+It has a default, used if there is no note about it.
+
+- **Q1 Second scene.** Default: a village square at dusk, because it has open sky, foliage and no
+  walls, which the tavern never tested. Like the tavern, it is a test.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › Open question`
+> _(your notes here — replace this line)_
+

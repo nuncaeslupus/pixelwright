@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="arsenal-source-sha256" content="a8cad47befceb5e6640aeca3b9a12398539bb8811d27b98e623aed66ae5f84a9">
+<meta name="arsenal-source-sha256" content="145af7fbe8049718dca51f6e833a76225bedaeb1fe37cf2ba50f238cf877116d">
 <title>Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8) (annotatable)</title>
 <style>:root{
   --bg:#fbfaf7;--fg:#1d1c1a;--muted:#5f5c56;--line:#e3ded4;
@@ -225,7 +225,7 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <body>
 <div class="topbar">
   <div class="wrap">
-    <div class="brand">Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8)<small>annotatable reader · 2026-12-23</small></div>
+    <div class="brand">Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8)<small>annotatable reader · 2026-12-24</small></div>
     <span class="savestate ok" id="savestate">✓ Auto-saving</span>
     <button class="btn" id="btn-import">Import</button>
     <button class="btn primary" id="btn-export">Save / Export</button>
@@ -265,7 +265,7 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <li><a href="#s-spec-4">§4 Recommendation</a></li>
 <li class="sub"><a href="#s-spec-decisions">Decisions</a></li>
 <li class="sub"><a href="#s-spec-out-of-scope">Out of scope</a></li>
-<li class="sub"><a href="#s-spec-open-questions">Open questions</a></li>
+<li class="sub"><a href="#s-spec-open-question">Open question</a></li>
 </ul>
 </details>
   <section class="part">
@@ -274,10 +274,11 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <div class="sec-body"><p><strong>Date</strong>: 2026-12-24<br />
 <strong>Ticket / PR</strong>: none yet<br />
 <strong>Author</strong>: nuncaeslupus, with Claude<br />
-<strong>Revision</strong>: 1<br />
+<strong>Revision</strong>: 2<br />
 <strong>Status</strong>: draft<br />
 <strong>Revision log</strong>:
-- r1: first draft</p></div>
+- r1: first draft
+- r2: the owner decided that the tavern is a test, not part of the game; D-M8-10 changed, two questions closed</p></div>
 <div class="note" data-for="s-spec-intro"><label class="note-head" for="n-s-spec-intro"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC · intro</span></label><textarea class="note-ta" data-key="s-spec-intro" id="n-s-spec-intro" data-label="Preamble &amp; scope" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
 <article class="sec l2" id="s-spec-1" data-ref="SPEC §1" data-label="§1 Problem statement" data-part="Spec">
@@ -572,8 +573,9 @@ freezes the approved tavern as test data, so that every later step is measured a
 <li><strong>D-M8-9 The scene check comes first.</strong> Before painting, <code>pw scene check3d</code> reports parts
   thinner than two pixels, hidden objects and the free width of passages. Fixing the model costs
   a minute; fixing it after the painting costs a new painting.</li>
-<li><strong>D-M8-10 The tavern is content.</strong> The scene model belongs to the game. pixelwright keeps only
-  what its tests need.</li>
+<li><strong>D-M8-10 The tavern is a test, not game content</strong> (owner, 2026-12-24). Its 3D model, painting,
+  maps (about 5 MB) and what was learnt from it all go into this repository: the model as the
+  worked example, the painting and maps as test data, the lessons as a guide.</li>
 </ul></div>
 <div class="note" data-for="s-spec-decisions"><label class="note-head" for="n-s-spec-decisions"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Decisions</span></label><textarea class="note-ta" data-key="s-spec-decisions" id="n-s-spec-decisions" data-label="Decisions" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
@@ -587,19 +589,14 @@ freezes the approved tavern as test data, so that every later step is measured a
 </ul></div>
 <div class="note" data-for="s-spec-out-of-scope"><label class="note-head" for="n-s-spec-out-of-scope"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Out of scope</span></label><textarea class="note-ta" data-key="s-spec-out-of-scope" id="n-s-spec-out-of-scope" data-label="Out of scope" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
-<article class="sec l3" id="s-spec-open-questions" data-ref="SPEC › Open questions" data-label="Open questions" data-part="Spec">
-<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Open questions</span></h4>
-<div class="sec-body"><p>Each has a default, used if there is no note about it.</p>
+<article class="sec l3" id="s-spec-open-question" data-ref="SPEC › Open question" data-label="Open question" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Open question</span></h4>
+<div class="sec-body"><p>It has a default, used if there is no note about it.</p>
 <ul>
-<li><strong>Q1 Test data.</strong> Can the tavern painting and its maps be committed (about 5 MB)? The
-  repository is meant to become public. Default: yes, as with the five earlier taverns. The
-  alternative is a small invented room, which cannot prove that the approved look survives.</li>
-<li><strong>Q2 Where the tavern model lives.</strong> Default: it stays in the shared project folder until
-  the game has its own repository.</li>
-<li><strong>Q3 Second scene.</strong> Default: a village square at dusk, because it has open sky, foliage and no
-  walls, which the tavern never tested.</li>
+<li><strong>Q1 Second scene.</strong> Default: a village square at dusk, because it has open sky, foliage and no
+  walls, which the tavern never tested. Like the tavern, it is a test.</li>
 </ul></div>
-<div class="note" data-for="s-spec-open-questions"><label class="note-head" for="n-s-spec-open-questions"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Open questions</span></label><textarea class="note-ta" data-key="s-spec-open-questions" id="n-s-spec-open-questions" data-label="Open questions" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+<div class="note" data-for="s-spec-open-question"><label class="note-head" for="n-s-spec-open-question"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Open question</span></label><textarea class="note-ta" data-key="s-spec-open-question" id="n-s-spec-open-question" data-label="Open question" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
 </section>
 </div>
@@ -621,7 +618,7 @@ freezes the approved tavern as test data, so that every later step is measured a
 <div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <script>var SPEC_SEED_NOTES={};var SPEC_SEED_PICTURES={};</script>
 <script>(function(){
-  var NS = 'scenes-guided-by-a-3d-model-m8-spec-v1:';
+  var NS = 'scenes-guided-by-a-3d-model-m8-spec-v2:';
   // A reviewed copy (--bake) shows only the notes it was built with: nothing from
   // this browser's storage, nothing editable.
   var BAKED = false;
@@ -1047,7 +1044,7 @@ freezes the approved tavern as test data, so that every later step is measured a
   function today(){var d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
   function stamp(){var d=new Date();return today()+'-'+pad(d.getHours())+pad(d.getMinutes());}
   // Named like the reader, <repo>-<doc>-v<N>-<YYYY-MM-DD-HHMM>-notes.md, stamped at export.
-  function exportBase(){return 'pixelwright-spec-v1-'+stamp()+'-notes';}
+  function exportBase(){return 'pixelwright-spec-v2-'+stamp()+'-notes';}
 
   // With pictures the export is a .zip holding `<base>.md` and `<base>-img/NN.ext`,
   // the Markdown linking each picture by that path: a session reads the notes and
@@ -1095,11 +1092,11 @@ freezes the approved tavern as test data, so that every later step is measured a
     if(verdicts.length){lines.push('## Verdicts','');
       verdicts.forEach(function(v){lines.push('- **'+v[0]+'** `'+v[1]+'`: '+v[2]);});lines.push('');}
     // Which page wrote this, so an import into a different page can say so.
-    lines.push('<!-- SPEC-NOTES-DOC pixelwright-spec-v1 -->');
+    lines.push('<!-- SPEC-NOTES-DOC pixelwright-spec-v2 -->');
     // Which picture files belong to which note. Its own block, so a reader or
     // seeder from before pictures reads the notes and ignores it.
     if(files.length){lines.push('<!-- SPEC-NOTES-PICTURES');lines.push(JSON.stringify(picmap));lines.push('-->');}
-    lines.push(reviewNotesBlock({v:1,page:'pixelwright-spec-v1',built:'2026-12-23T23:51Z',source:'a8cad47befceb5e6640aeca3b9a12398539bb8811d27b98e623aed66ae5f84a9',items:items}));
+    lines.push(reviewNotesBlock({v:1,page:'pixelwright-spec-v2',built:'2026-12-24T10:58Z',source:'145af7fbe8049718dca51f6e833a76225bedaeb1fe37cf2ba50f238cf877116d',items:items}));
     lines.push('<!-- SPEC-NOTES-DATA');
     lines.push(JSON.stringify(data));
     lines.push('-->');
@@ -1371,8 +1368,8 @@ freezes the approved tavern as test data, so that every later step is measured a
       }catch(err){obj=null;}
       if(!obj){toast('Could not read notes from that file');return;}
       var dm=/^<!-- SPEC-NOTES-DOC (\S+) -->/m.exec(txt);
-      if(dm&&dm[1]!=='pixelwright-spec-v1'&&
-         !confirm('That file holds notes for '+dm[1]+', not for this page (pixelwright-spec-v1). Import anyway?'))return;
+      if(dm&&dm[1]!=='pixelwright-spec-v2'&&
+         !confirm('That file holds notes for '+dm[1]+', not for this page (pixelwright-spec-v2). Import anyway?'))return;
       return Promise.all([picturesFrom(txt,got.bin,got.bad),picsReady]).then(function(all){var pf=all[0];
         var r=applyData(obj,pf.pics);
         // Verdicts and compare pairs come back from the review-notes block.
