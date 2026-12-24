@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import importlib.util
+import importlib
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -14,11 +15,9 @@ from PIL import Image
 from pixelwright.core.color import oklab_to_srgb8
 
 ROOT = Path(__file__).resolve().parents[2]
-SPEC = importlib.util.spec_from_file_location("classics", ROOT / "benchmarks/classics.py")
-assert SPEC and SPEC.loader
-classics = importlib.util.module_from_spec(SPEC)
-sys.modules["classics"] = classics  # so that its worker processes find it by name
-SPEC.loader.exec_module(classics)
+# on the path, so that worker processes find it by name also where they are spawned, not forked
+sys.path.insert(0, str(ROOT / "benchmarks"))
+classics: Any = importlib.import_module("classics")
 
 
 def bands(steps: int, low: float, high: float, a: float, b: float) -> np.ndarray:

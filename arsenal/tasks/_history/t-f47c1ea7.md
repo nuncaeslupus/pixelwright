@@ -5,6 +5,7 @@ label: "T84: maps contract"
 priority: 5
 deps: [t-80bfd933]
 tags: [m8]
+status: merged
 touches: [pyproject.toml, src/pixelwright/scene.py, src/pixelwright/guided/maps.py]
 ---
 
