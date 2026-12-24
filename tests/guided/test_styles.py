@@ -80,7 +80,7 @@ def test_lights_of_a_style_and_of_a_scene_are_joined(tmp_path: Path) -> None:
         ("", {"style": "../mine"}, "use letters"),
         ("", {"style": "other"}, "pw scene style other"),
         ("", {"style": 3}, "must be a name"),
-        ("", {"pixels": 3}, "must be a table"),
+        ("", {"pixels": 3}, "guided.pixels: expected a table"),
     ],
 )
 def test_wrong_style_is_said(tmp_path: Path, text: str, guided: dict[str, Any], says: str) -> None:

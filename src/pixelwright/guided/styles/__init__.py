@@ -49,12 +49,18 @@ def resolve(root: Path, guided: Mapping[str, Any]) -> dict[str, Any]:
     if not any(kind in some for some in types):
         known = ", ".join(sorted({k for some in types for k in some}))
         raise GuidedError(f"[guided] type {kind!r} is not known: {known}")
-    layers = [default, types[0].get(kind, {}), own, types[1].get(kind, {}), guided]
+    layers = {
+        "default style": default,
+        f"default style, {kind}": types[0].get(kind, {}),
+        f"style {name}": own,
+        f"style {name}, {kind}": types[1].get(kind, {}),
+        "guided": guided,
+    }
     out = dict(guided)
     for phase in PHASES:
         values: dict[str, Any] = {}
-        for layer in layers:
-            values = _over(values, layer.get(phase, {}), f"{phase} of style {name}")
+        for where, layer in layers.items():
+            values = _over(values, layer.get(phase, {}), f"{where}.{phase}")
         if values:
             out[phase] = values
     finish = out.setdefault("finish", {})
@@ -67,7 +73,7 @@ def resolve(root: Path, guided: Mapping[str, Any]) -> dict[str, Any]:
 
 def _over(low: Mapping[str, Any], high: object, where: str) -> dict[str, Any]:
     if not isinstance(high, Mapping):
-        raise GuidedError(f"{where} must be a table")
+        raise GuidedError(f"{where}: expected a table")
     out = dict(low)
     for key, value in high.items():
         both = isinstance(value, Mapping) and isinstance(out.get(key), Mapping)

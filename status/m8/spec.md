@@ -425,6 +425,7 @@ adds is kept.
   sentence in `why`. Without that sentence the item counts as open.
 - `waived`, with the owner's reason in `why`, is for the owner. It stays when the model is measured again,
   and opens again when what was `measured` gets worse than what was `accepted`.
+  Waived again, it takes the new number.
 - An answer remembers the `model` it was given for, and a warning says how many are older. To confirm
   an old answer, take its `model` away: the next run gives it that of the file.
 - In a fantasy, items about headroom, things in the air, rows, period and who put it there are `optional`.
@@ -435,7 +436,8 @@ What is measured, with the numbers at the top of `check3d.py`: long parts under 
 with less than 25 % in sight (a door, 60 %), the widest way to each door, stair and place to use (60 cm), room for
 the leaf of a door, 2 m of headroom where a person can walk, things linked to no wall or floor, and four or
 more alike in a row at exactly the same step. It works on boxes, so a gap inside a box is not seen.
-Each level of the floor with 1 square metre or more has its own plan, up to 50 m around the middle of the things.
+Each level of the floor with 1 square metre or more has its own plan, up to 50 m around the middle of the
+things that people use; one further away is reported. A place whose floor is out of sight has no check of its way.
 
 ### `styles/<name>/`
 

@@ -203,6 +203,17 @@ def test_kilometre_of_ground_is_measured_near_the_things() -> None:
     assert [f.id for f in check3d.check(with_floor(wide, *crate))] == ["door:exit"]
 
 
+def test_skyline_does_not_move_the_plan() -> None:
+    wide = thing("ground", (-1000, 1, -0.1), (1000, 1000, 0), "paving")
+    skyline = [thing(f"house.{n}", (n * 7 - 60, 130, 0), (n * 7 - 54, 140, 9 + n % 3), "wall")
+               for n in range(20)]  # fmt: skip
+    crate = FAULTS["blocked door"][1]
+    assert [f.id for f in check3d.check(with_floor(wide, *skyline, *crate))] == ["door:exit"]
+    gate = thing("gate", (100, 130, 0), (101, 130.1, 2), "board", use="door")
+    found = {f.id: f.says for f in check3d.check(with_floor(wide, *skyline, gate))}
+    assert "not checked" in found["passage:gate"]
+
+
 def test_model_without_boxes_is_said() -> None:
     maps = seen()
     bare = {i: Thing(id=i, name=t.name, role=t.role) for i, t in maps.things.items()}
