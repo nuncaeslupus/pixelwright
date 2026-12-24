@@ -87,6 +87,7 @@ class Scene:
     vignette: float = 0.0  # darken the corners by this much OKLab lightness
     flames: list[Flame] = field(default_factory=list)  # painted flames to animate in place
     engine: dict[str, Any] = field(default_factory=dict)  # [engine]: `pw scene layers` settings
+    guided: dict[str, Any] | None = None  # [guided]: made from a 3D model, not from assets
 
     @property
     def camera_height(self) -> float:
@@ -223,7 +224,8 @@ def parse_scene(raw: dict[str, Any], name: str, path: Path, canvas: tuple[int, i
         if x < 0:
             raise SceneError(f"{path}: background[{i}].x must be 0 or more")
         backgrounds.append((str(b["asset"]), x))
-    if not backgrounds:
+    guided = _table(raw["guided"], "guided") if "guided" in raw else None
+    if not backgrounds and guided is None:
         raise SceneError(f"{path}: add a [[background]] with an asset")
     backgrounds.sort(key=lambda b: b[1])
     raw_layers = raw.get("layer", [])
@@ -283,6 +285,7 @@ def parse_scene(raw: dict[str, Any], name: str, path: Path, canvas: tuple[int, i
         vignette,
         flames,
         _table(raw.get("engine", {}), "engine"),
+        guided,
     )
 
 
@@ -425,6 +428,8 @@ class Composed:
 def background_image(scene: Scene, project: Project) -> RGBA:
     """The backgrounds joined left to right; overlapping tiles meet along the best seam."""
     vh = scene.viewport[1]
+    if not scene.backgrounds:
+        raise SceneError(f"{scene.name}: a guided scene has no [[background]] to compose")
     world: RGBA | None = None
     for ref, x in scene.backgrounds:
         tile = asset_image(project, ref)

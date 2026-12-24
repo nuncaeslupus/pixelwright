@@ -362,11 +362,12 @@ is smooth. `contact` and `floor` are optional; a phase that needs one says so wh
  "lights": [{"group": "moon", "kind": "sun", "position": [-5, 8.3, 2], "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff"}],
  "objects": [{"id": 12, "name": "bench leg", "role": "thin", "material": "oak",
               "group": "bench", "importance": 0.2,
-              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]], "width": [0.09, 0.09]}]}
+              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]], "width": [0.09, 0.09], "round": false}]}
 ```
 
 A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
-names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. Files from a painting or a download are read as
+names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. `width` is
+measured across the axis and then up; for an upright axis, along x and then y. `box`, `axis`, `width` and `round` are optional. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
 
 ### Commands

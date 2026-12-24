@@ -20,6 +20,10 @@ pw = "pixelwright.cli:main"
 app = [
     "pywebview>=5",
 ]
+scene3d = [
+    "opencv-python-headless>=4.10",
+    "scipy>=1.14",
+]
 
 [dependency-groups]
 dev = [
