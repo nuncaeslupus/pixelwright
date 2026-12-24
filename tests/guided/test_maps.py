@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 import tomllib
+import zipfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -70,6 +71,26 @@ def pickled(objects: dict[str, Any], arrays: Arrays) -> None:
     arrays["distance"] = np.array([{"not": "an array"}], dtype=object)
 
 
+def flat(objects: dict[str, Any], arrays: Arrays) -> None:
+    arrays["distance"] = np.float32(1)
+
+
+def no_number(objects: dict[str, Any], arrays: Arrays) -> None:
+    arrays["distance"][3, 3] = np.nan
+
+
+def at_the_camera(objects: dict[str, Any], arrays: Arrays) -> None:
+    arrays["distance"][3, 3] = 0
+
+
+def endless_light(objects: dict[str, Any], arrays: Arrays) -> None:
+    arrays["light_fire"][0, 0] = np.inf
+
+
+def light_without_lamp(objects: dict[str, Any], arrays: Arrays) -> None:
+    arrays["light_moon"] = arrays["light_fire"]
+
+
 BROKEN: list[tuple[Callable[[dict[str, Any], Arrays], None], str]] = [
     (no_distance, "map 'distance' is missing"),
     (future_version, "version 2"),
@@ -77,6 +98,11 @@ BROKEN: list[tuple[Callable[[dict[str, Any], Arrays], None], str]] = [
     (wrong_type, "distance must be float32"),
     (unlisted_object, "object 9 is not listed"),
     (pickled, "cannot be read as plain arrays"),
+    (flat, "distance must be float32"),
+    (no_number, "distance must be finite"),
+    (at_the_camera, "distance must be above 0"),
+    (endless_light, "light_fire must be finite"),
+    (light_without_lamp, "light_moon has no light"),
 ]
 
 
@@ -90,7 +116,7 @@ def test_maps_missing_array_names_it(tmp_path: Path) -> None:
         with pytest.raises(MapsError, match=re.escape(message)):
             load_maps(write(folder, objects, arrays))
         refused += 1
-    assert refused == 6
+    assert refused == len(BROKEN)
 
 
 @pytest.mark.parametrize(
@@ -102,12 +128,35 @@ def test_maps_missing_array_names_it(tmp_path: Path) -> None:
         ({"lights": [{"group": "moon", "kind": "sun"}]}, "needs a direction"),
         ({"scene_size": [0, 9]}, "scene_size must be"),
         ({"camera": None}, "camera must be an object"),
+        ({"version": True}, "version"),
+        ({"objects": [{"id": True}]}, "id"),
+        ({"objects": [{"id": 7, "round": "no"}]}, "round must be true or false"),
+        ({"objects": [{"id": 7, "box": [[0, 0, 0], [10**400, 1, 1]]}]}, "box must be 3 numbers"),
+        ({"lights": [{"kind": "point", "position": [0, 5, 1], "colour": "red"}]}, "rrggbb"),
+        ({"lights": [{"kind": "point", "position": [0, 5, 1], "power": -1}]}, "power must be 0"),
     ],
 )
 def test_bad_description_is_refused(tmp_path: Path, change: dict[str, Any], message: str) -> None:
     objects, arrays = good()
     with pytest.raises(MapsError, match=message):
         load_maps(write(tmp_path, objects | change, arrays))
+
+
+def test_damaged_file_is_refused(tmp_path: Path) -> None:
+    folder = write(tmp_path, *good())
+    whole = (folder / "maps.npz").read_bytes()
+    refused = 0
+    for at in range(60, len(whole) - 200, 97):  # one byte flipped, all along the arrays
+        (folder / "maps.npz").write_bytes(whole[:at] + bytes([whole[at] ^ 255]) + whole[at + 1 :])
+        try:
+            load_maps(folder)
+        except MapsError:  # any other error would reach the user as a traceback
+            refused += 1
+    assert refused > 5
+    with zipfile.ZipFile(folder / "maps.npz", "w") as packed:
+        packed.writestr("object", b"no array")
+    with pytest.raises(MapsError, match="is not an array"):
+        load_maps(folder)
 
 
 def test_missing_folder_is_refused(tmp_path: Path) -> None:

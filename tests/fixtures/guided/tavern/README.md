@@ -7,7 +7,7 @@ It is a test, not part of any game.
 |---|---|
 | `model.py` | The 3D model (Blender). Its noise now has a fixed seed; the maps were rendered before that, so the edges of the stones differ in about 3.5 % of the pixels |
 | `maps/maps.npz` | `object`, `distance`, `normal` at 1920x1080; `light_fire`, `light_candles`, `light_moon` at 960x540. No `contact` or `floor`: the prototype did not have them |
-| `maps/objects.json` | The objects in the contract's form (T84). Boxes come from `model.py`; roles are a first assignment, to be refined when each phase is ported |
+| `maps/objects.json` | The objects in the contract's form (T84). Boxes come from `model.py`; roles as phase 4 reads them |
 | `painting.jpg` | The render of that model, painted by an image model |
 | `plan/` | Phase 4: `base.png` (the painting reduced as before), `pixels.png`, `plan.npz` |
 | `finish/still.png` | Phase 5: the approved still, 320x180, 256 colours |

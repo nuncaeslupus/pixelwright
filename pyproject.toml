@@ -28,9 +28,11 @@ scene3d = [
 [dependency-groups]
 dev = [
     "mypy>=1.13",
+    "opencv-python-headless>=4.10",
     "playwright==1.63.0",
     "pytest>=8.3",
     "ruff>=0.8",
+    "scipy>=1.14",
     "types-pyyaml>=6.0.12.20261113",
 ]
 
@@ -62,5 +64,5 @@ testpaths = ["tests"]
 addopts = "-q --import-mode=importlib"
 
 [[tool.mypy.overrides]]
-module = ["webview", "webview.*"]
+module = ["cv2", "scipy", "scipy.*", "webview", "webview.*"]
 ignore_missing_imports = true

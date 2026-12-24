@@ -192,8 +192,21 @@ freezes the approved tavern as test data, so that every later step is measured a
   `objects.json`, which also holds the camera. Any 3D program that writes them will do. Blender is
   the first, and pixelwright never imports it.
 - **D-M8-2 Roles, not names.** The scene model gives each object a role, a material and a group.
-  Rules only read these. First set of roles: `plain`, `thin` (rails, legs, ropes), `stone`,
-  `board`, `prop`, `flame`, `candle`, `glass`, `icon`. An unknown role behaves as `plain`.
+  Rules only read these. An unknown role behaves as `plain`. Things with the same `group` are one
+  thing; `seat.1` and `seat.2` are two of a family, which change together. First set of roles:
+
+  | Role | For |
+  |---|---|
+  | `plain` | anything else |
+  | `thin` | legs, posts, ropes: drawn from their axis at one even width |
+  | `rail` | rails and balusters: like `thin`, with a lit side and a shadow side |
+  | `stone`, `joint` | the stones of a wall, and the mortar or core between them |
+  | `paving`, `board`, `wall` | flagstones, planks, plaster: they keep the painted light |
+  | `joinery`, `step` | furniture and stairs whose thin painted lines matter |
+  | `frame` | legs and seat of a stool: redrawn part by part |
+  | `slab` | shelves and mantels: lit edge, shadow below |
+  | `prop`, `icon` | things on a table or a wall; `icon` is drawn in phase 5 |
+  | `flame`, `candle`, `glass` | what gives light of its own |
 - **D-M8-3 Importance is about drawing.** From 0 to 1, it decides how much definition an object
   gets. It adds no glow and no highlight. A game that wants the player to hunt for things leaves it
   at 0, and the object is drawn like the scenery. The value is also exported, and the engine is
@@ -337,7 +350,7 @@ scenes/<name>/model.py       the 3D model, run by Blender, never by pixelwright 
 scenes/<name>/review.json    coherence review: one entry per item
 scenes/<name>/maps/          phase 2: maps.npz and objects.json
 scenes/<name>/painting.png   phase 3
-scenes/<name>/plan/          phase 4: plan.npz, plan.png
+scenes/<name>/plan/          phase 4: plan.npz, pixels.png (the picture so far), plan.png (what each pixel is), base.png
 scenes/<name>/finish/        phase 5: still.png, palette.gpl, ramps.json
 scenes/<name>/export/        phase 6, see below
 ```
@@ -359,7 +372,7 @@ is smooth. `contact` and `floor` are optional; a phase that needs one says so wh
 ```json
 {"version": 1, "size": [1920, 1080], "scene_size": [320, 180],
  "camera": {"eye": [0, 0, 1.6], "tilt": 0, "focal_px": 230, "horizon": 80},
- "lights": [{"group": "moon", "kind": "sun", "position": [-5, 8.3, 2], "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff"}],
+ "lights": [{"group": "moon", "kind": "sun", "position": [-5, 8.3, 2], "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff", "power": 10}],
  "objects": [{"id": 12, "name": "bench leg", "role": "thin", "material": "oak",
               "group": "bench", "importance": 0.2,
               "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]], "width": [0.09, 0.09], "round": false}]}
@@ -367,7 +380,7 @@ is smooth. `contact` and `floor` are optional; a phase that needs one says so wh
 
 A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
 names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. `width` is
-measured across the axis and then up; for an upright axis, along x and then y. `box`, `axis`, `width` and `round` are optional. Files from a painting or a download are read as
+measured across the axis and then up; `power` compares the lamps with each other (10 if left out); for an upright axis, along x and then y. `box`, `axis`, `width` and `round` are optional. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
 
 ### Commands

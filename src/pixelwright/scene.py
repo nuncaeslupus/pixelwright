@@ -168,10 +168,10 @@ def _pair(raw: object, where: str) -> tuple[int, int]:
 
 def _scale(raw: dict[str, Any], where: str) -> tuple[float, float]:
     if "person" in raw:
-        p = _table(raw["person"], f"{where}.person")
+        p = table(raw["person"], f"{where}.person")
         return _num(p.get("y"), f"{where}.person.y"), _num(p.get("height"), f"{where}.person")
     if "door" in raw:
-        d = _table(raw["door"], f"{where}.door")
+        d = table(raw["door"], f"{where}.door")
         ratio = _num(raw.get("person_to_door", PERSON_TO_DOOR), f"{where}.person_to_door")
         return _num(d.get("y"), f"{where}.door.y"), _num(d.get("height"), f"{where}.door") * ratio
     raise SceneError(f"{where}: give a person = {{y, height}} or a door = {{y, height}}")
@@ -185,7 +185,7 @@ def _layer(raw: dict[str, Any], where: str) -> Layer:
     asset = raw.get("asset")
     if not asset and not sizes:
         raise SceneError(f"{where} ({name}): give an asset or character sizes")
-    raw_frames = _table(raw.get("frames", {}), f"{where}.frames").items()
+    raw_frames = table(raw.get("frames", {}), f"{where}.frames").items()
     frames = {str(k): int(_num(v, f"{where}.frames")) for k, v in raw_frames}
     if any(n < 1 for n in frames.values()):
         raise SceneError(f"{where} ({name}): frames must be at least 1")
@@ -194,7 +194,7 @@ def _layer(raw: dict[str, Any], where: str) -> Layer:
         at=_pair(raw.get("at"), f"{where} ({name}).at"),
         asset=str(asset) if asset else None,
         sizes=sizes,
-        states={str(k): str(v) for k, v in _table(raw.get("states", {}), where).items()},
+        states={str(k): str(v) for k, v in table(raw.get("states", {}), where).items()},
         frames=frames,
         state=str(raw.get("state", "default")),
         z=_num(raw["z"], f"{where}.z") if "z" in raw else None,
@@ -204,7 +204,7 @@ def _layer(raw: dict[str, Any], where: str) -> Layer:
 
 
 def parse_scene(raw: dict[str, Any], name: str, path: Path, canvas: tuple[int, int]) -> Scene:
-    head = _table(raw.get("scene", {}), "scene")
+    head = table(raw.get("scene", {}), "scene")
     viewport = _pair(head["viewport"], "scene.viewport") if "viewport" in head else canvas
     if "horizon" not in head:
         raise SceneError(f"{path}: [scene] needs horizon = <row>")
@@ -212,24 +212,24 @@ def parse_scene(raw: dict[str, Any], name: str, path: Path, canvas: tuple[int, i
     camera = str(head.get("camera", "frontal"))
     if camera not in CAMERAS:
         raise SceneError(f"{path}: camera must be one of {', '.join(CAMERAS)}")
-    ref_y, ref_h = _scale(_table(head.get("scale", {}), "scene.scale"), "scene.scale")
+    ref_y, ref_h = _scale(table(head.get("scale", {}), "scene.scale"), "scene.scale")
     if ref_y <= horizon or ref_h <= 0:
         raise SceneError(f"{path}: the scale reference must stand below the horizon")
     backgrounds = []
     for i, item in enumerate(raw.get("background", [])):
-        b = _table(item, f"background[{i}]")
+        b = table(item, f"background[{i}]")
         if not b.get("asset"):
             raise SceneError(f"{path}: background[{i}] needs an asset")
         x = int(_num(b.get("x", 0), f"background[{i}].x"))
         if x < 0:
             raise SceneError(f"{path}: background[{i}].x must be 0 or more")
         backgrounds.append((str(b["asset"]), x))
-    guided = _table(raw["guided"], "guided") if "guided" in raw else None
+    guided = table(raw["guided"], "guided") if "guided" in raw else None
     if not backgrounds and guided is None:
         raise SceneError(f"{path}: add a [[background]] with an asset")
     backgrounds.sort(key=lambda b: b[1])
     raw_layers = raw.get("layer", [])
-    layers = [_layer(_table(r, f"layer[{i}]"), f"layer[{i}]") for i, r in enumerate(raw_layers)]
+    layers = [_layer(table(r, f"layer[{i}]"), f"layer[{i}]") for i, r in enumerate(raw_layers)]
     names = [layer.name for layer in layers]
     if len(set(names)) != len(names):
         raise SceneError(f"{path}: layer names must be unique")
@@ -242,7 +242,7 @@ def parse_scene(raw: dict[str, Any], name: str, path: Path, canvas: tuple[int, i
         raise SceneError(f"{path}: floor needs at least 3 points")
     lights = []
     for i, item in enumerate(raw.get("light", [])):
-        li = _table(item, f"light[{i}]")
+        li = table(item, f"light[{i}]")
         x, y = _pair(li.get("at"), f"light[{i}].at")
         try:
             radius = _num(li.get("radius", 110), f"light[{i}].radius")
@@ -253,7 +253,7 @@ def parse_scene(raw: dict[str, Any], name: str, path: Path, canvas: tuple[int, i
             raise SceneError(f"{path}: light[{i}]: {exc}") from exc
     flames = []
     for i, item in enumerate(raw.get("flame", [])):
-        fl = _table(item, f"flame[{i}]")
+        fl = table(item, f"flame[{i}]")
         box = fl.get("box")
         if not isinstance(box, list) or len(box) != 4:
             raise SceneError(f"{path}: flame[{i}] needs box = [x, y, w, h]")
@@ -284,12 +284,12 @@ def parse_scene(raw: dict[str, Any], name: str, path: Path, canvas: tuple[int, i
         lights,
         vignette,
         flames,
-        _table(raw.get("engine", {}), "engine"),
+        table(raw.get("engine", {}), "engine"),
         guided,
     )
 
 
-def _table(raw: object, where: str) -> dict[str, Any]:
+def table(raw: object, where: str) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise SceneError(f"{where}: expected a table, got {raw!r}")
     return raw

@@ -5,6 +5,7 @@ label: "T86: pixel plan"
 priority: 1
 deps: [t-f47c1ea7]
 tags: [m8]
+status: merged
 touches: [src/pixelwright/cli/scene_commands.py, src/pixelwright/guided/pixels.py]
 ---
 
