@@ -22,7 +22,13 @@ from PIL import Image
 from scipy import ndimage as nd
 
 from pixelwright.guided import GuidedError
-from pixelwright.guided.finish import FinishSettings, Relight, light_at_scene_size
+from pixelwright.guided.finish import (
+    FinishSettings,
+    GroupLight,
+    Relight,
+    light_at_scene_size,
+    settings_text,
+)
 from pixelwright.guided.maps import Maps
 from pixelwright.guided.pixels import load_plan as load_phase_4
 from pixelwright.guided.raster import Floats, Ints, Mask, Raster
@@ -31,12 +37,12 @@ from pixelwright.guided.redraw import CandleShape, draw_candle
 Bytes = npt.NDArray[np.uint8]
 VERSION = 1
 CANDLE_FRAMES = 8
-SMALLEST_FIRE = 6  # px: less than that does not move
+SMALLEST_FIRE = 6  # px: less than that is a lamp, which does not move
 AROUND = 4  # px around a candle that its flame may touch
 SEEN = 6  # levels: a sprite is opaque where it differs this much from what is behind
 QUIET = 4  # levels: a pixel that moves less than this keeps its colour, so flat areas do not blink
 HUE = (1.0, 2.5, 2.5)  # a lamp makes things lighter or darker, not another colour
-FARTHEST = 65535
+NOTHING = 65535  # distance where there is no object, such as open sky
 
 
 @dataclass(frozen=True)
@@ -165,12 +171,17 @@ def _fires(
     h, w = fire.shape
     yy, xx = np.mgrid[:h, :w]
     out: list[Sprite] = []
+    small = 0
     gone = np.zeros_like(fire)
     for n, box in enumerate(nd.find_objects(apart), 1):
         mask = (apart == n) & fire
-        if mask.sum() < SMALLEST_FIRE:
-            continue
         gone |= mask
+        if mask.sum() < SMALLEST_FIRE:
+            small += 1
+            at = (box[1].start, box[0].start)
+            out.append(Sprite(f"lamp-{small}", _lamp_beside(raster, *at), at, settings.fps,
+                              [_rgba(still[box], mask[box])]))  # fmt: skip
+            continue
         tall = box[0].stop - box[0].start
         up = np.clip((box[0].stop - yy) / tall, 0, 1)
         reach = 0.4 + 1.5 * min(1, tall / 20)
@@ -186,7 +197,7 @@ def _fires(
             frames.append(_rgba(moved[box], mask[box]))
         at = (box[1].start, box[0].start)
         x, y = at[0] + (box[1].stop - at[0]) // 2, at[1] + tall // 2
-        out.append(Sprite(f"fire-{len(out) + 1}", _lamp_beside(raster, x, y), at,
+        out.append(Sprite(f"fire-{len(out) - small + 1}", _lamp_beside(raster, x, y), at,
                           settings.fps, frames))  # fmt: skip
     if gone.any():
         wide = nd.binary_dilation(gone).astype(np.uint8)
@@ -225,10 +236,12 @@ def _maps(raster: Raster, owner: Ints) -> tuple[dict[str, npt.NDArray[Any]], dic
         return out
 
     distance, normal = mean(maps["distance"]), mean(maps["normal"] / 127)
-    scales = {"distance": max(float(distance.max()), 1e-6) / FARTHEST}
+    scales = {"distance": max(float(distance.max()), 1e-6) / (NOTHING - 1)}
     pictures: dict[str, npt.NDArray[Any]] = {
         "object.png": owner.astype(np.uint16),
-        "distance.png": np.rint(distance / scales["distance"]).astype(np.uint16),
+        "distance.png": np.where(owner > 0, np.rint(distance / scales["distance"]), NOTHING).astype(
+            np.uint16
+        ),
         "normal.png": np.rint(np.clip(normal, -1, 1) * 127 + 128).astype(np.uint8),
     }
     for name, most in (("floor", 255), ("contact", 1)):
@@ -327,13 +340,15 @@ def load_plan(folder: Path, scene_size: tuple[int, int]) -> dict[str, npt.NDArra
     return {**plan, "picture": picture}
 
 
-def load_finish(folder: Path, scene_size: tuple[int, int]) -> tuple[Bytes, Floats]:
+def load_finish(
+    folder: Path, scene_size: tuple[int, int], lit: FinishSettings
+) -> tuple[Bytes, Floats]:
     """The still, and the lit picture before its small candles."""
     try:
         with Image.open(folder / "still.png") as image:
             still = np.asarray(image.convert("RGB")).copy()
         with np.load(folder / "finish.npz", allow_pickle=False) as saved:
-            behind = saved["background"].astype(float)
+            behind, used = saved["background"].astype(float), str(saved["settings"])
     except FileNotFoundError as exc:
         raise GuidedError(f"{exc.filename} not found: run `pw scene finish` first") from exc
     except (KeyError, ValueError, OSError, EOFError, zipfile.BadZipFile, zlib.error) as exc:
@@ -342,6 +357,11 @@ def load_finish(folder: Path, scene_size: tuple[int, int]) -> tuple[Bytes, Float
         raise GuidedError(f"{folder}: the finish is not one for a scene of this size")
     if len(np.unique(still.reshape(-1, 3), axis=0)) > 256:
         raise GuidedError(f"{folder}: still.png has more than 256 colours")
+    if used != settings_text(lit):
+        raise GuidedError(
+            f"{folder}: [guided.finish] changed after the still was made: "
+            "run `pw scene finish` again"
+        )
     return still, behind
 
 
@@ -359,7 +379,7 @@ def _manifest(
         lights.append({
             "group": group,
             "masks": [{"file": f"{name}.png", "most": round(scales[name], 6)} for name in names],
-            "weight": lit.lights[group].weight if group in lit.lights else 1.0,
+            **asdict(lit.lights.get(group, GroupLight())),
             "lamps": [{k: v for k, v in lamp.items() if k != "group"} for lamp in lamps],
             "flicker": curves.get(group),
         })  # fmt: skip
@@ -371,10 +391,13 @@ def _manifest(
         "palette": "palette.gpl",
         "ramps": "ramps.json",
         "object": "object.png",
-        "distance": {"file": "distance.png", "metres_per_step": scales["distance"]},
+        "distance": {"file": "distance.png", "metres_per_step": scales["distance"],
+                     "nothing": NOTHING},
         "normal": {"file": "normal.png", "zero": 128, "one": 127},
         "light_is": "most * (value / 255) ** 2",
         "lights": lights,
+        "light_curve": {k: v for k, v in asdict(lit).items()
+                        if k not in ("lights", "hide", "colours")},
         "flames": [
             {"name": s.name, "group": s.group, "file": f"flames/{s.name}.png", "at": list(s.at),
              "size": [s.frames[0].shape[1], s.frames[0].shape[0]], "frames": len(s.frames),
@@ -397,6 +420,8 @@ def save_export(result: Export, scene: Path) -> list[Path]:
     if flames.is_dir():
         shutil.rmtree(flames)  # an earlier export may have had more
     flames.mkdir(parents=True)
+    for old in (*folder.glob("light_*.png"), folder / "floor.png", folder / "contact.png"):
+        old.unlink(missing_ok=True)
     manifest = dict(result.manifest)
     paths = [folder / "background.png"]
     Image.fromarray(result.background).save(paths[0])

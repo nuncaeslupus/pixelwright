@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -15,13 +16,14 @@ from pixelwright import scene as sc
 from pixelwright import scene_layers as sl
 from pixelwright.cli.flow_commands import _guard, _project
 from pixelwright.cli.registry import Outcome, Param, PwError, command
+from pixelwright.guided import build as gd
 
 if TYPE_CHECKING:
     from pixelwright.guided.maps import Maps  # needs [scene3d]
 
 ACTIONS = (
     "new", "show", "analyze", "scale", "sizes", "prompt", "compose", "layers", "maps", "pixels",
-    "finish", "export",
+    "finish", "export", "build",
 )  # fmt: skip
 
 
@@ -129,7 +131,7 @@ def _export(
     light = gf.settings_from(raw, set(maps.light_groups()))
     look = ge.settings_from(sc.table((scene.guided or {}).get("preview", {}), "guided.preview"))
     plan = ge.load_plan(folder / "plan", maps.scene_size)
-    still, behind = ge.load_finish(folder / "finish", maps.scene_size)
+    still, behind = ge.load_finish(folder / "finish", maps.scene_size, light)
     result = ge.export(maps, painting, plan, still, behind, light, look)
     paths = ge.save_export(result, folder)
     data = {"flames": len(result.sprites), "colours": len(result.palette),
@@ -139,10 +141,51 @@ def _export(
                    f"{folder / 'export'}")  # fmt: skip
 
 
+def _phase(scene: sc.Scene, phase: str, older: str | None = None) -> Outcome:
+    """One phase, and a note of what it read and wrote for `pw scene build`."""
+    folder, size = scene.path.with_suffix(""), (scene.width, scene.viewport[1])
+    record = gd.Record.load(folder, scene.guided or {}, size)
+    read = record.reads(phase)
+    if phase == "maps":
+        done = _maps(scene, older)
+    else:
+        works: dict[str, Callable[[Path, Maps, Image.Image, dict[str, Any]], Outcome]]
+        works = {"pixels": _pixels, "finish": _finish, "export": partial(_export, scene)}
+        done = _guided(scene, works[phase], "finish" if phase == "export" else phase)
+    record.note(phase, read, done.warnings)
+    return done
+
+
+def _build(scene: sc.Scene, start: str | None) -> Outcome:
+    """Every phase that is out of date, in order, then `review.html`."""
+    if scene.guided is None:
+        raise PwError("invalid", f"{scene.name}: only a scene with a [guided] table can be built")
+    folder, size = scene.path.with_suffix(""), (scene.width, scene.viewport[1])
+    first = gd.PHASES.index(start) if start else None
+    outputs, warnings, seconds = [], [], {}
+    for i, phase in enumerate(gd.PHASES):
+        record = gd.Record.load(folder, scene.guided, size)
+        due, told = (i >= first, []) if first is not None else record.due(phase)
+        warnings += told
+        if due:
+            began = time.monotonic()
+            done = _phase(scene, phase)
+            seconds[phase] = round(time.monotonic() - began, 1)
+            outputs += done.outputs
+            warnings += done.warnings
+        elif phase in record.phases:
+            warnings += record.phases[phase]["warnings"]
+    page = gd.write_page(folder, warnings)
+    ran = ", ".join(seconds) or "nothing, all was up to date"
+    return Outcome(outputs=[str(page), *outputs], data={"ran": list(seconds), "seconds": seconds},
+                   warnings=warnings, text=f"{folder.name}: ran {ran}: {page}")  # fmt: skip
+
+
 @command(
     "scene",
     "scenes in layers: new, show, analyze, scale --at Y, sizes, prompt --at Y, compose, layers; "
-    "from a 3D model: maps (runs Blender), pixels, finish, export",
+    "from a 3D model: maps (runs Blender), pixels, finish, export, "
+    "or build, which runs those that are out of date",
     Param("action", positional=True, required=True, choices=ACTIONS),
     Param("name", help="scene name: scenes/<name>.toml", positional=True),
     Param("background", help="new: background asset, e.g. scenes/crypt-bg"),
@@ -161,6 +204,7 @@ def _export(
     Param("guides", "bool", help="compose: also write the scene with horizon, floor and bases"),
     Param("apply", "bool", help="analyze: write the estimated horizon to the scene file"),
     Param("compare", help="maps: a folder with older maps; render twice and say what changed"),
+    Param("from", help="build: start again at this phase", choices=gd.PHASES),
     Param("zoom", "int", help="layers: scale the preview GIF by this whole factor", default=1),
 )
 @_guard
@@ -232,14 +276,10 @@ def cmd_scene(root: Path, a: dict[str, Any]) -> Outcome:
                 f"brightness swing {c['brightness_swing']:.0%}: {paths[-1].parent}")  # fmt: skip
         return Outcome(outputs=[str(p) for p in paths], data=manifest, warnings=warnings,
                        text=text)  # fmt: skip
-    if action == "pixels":
-        return _guided(scene, _pixels, "pixels")
-    if action == "finish":
-        return _guided(scene, _finish, "finish")
-    if action == "export":
-        return _guided(scene, partial(_export, scene), "finish")
-    if action == "maps":
-        return _maps(scene, a["compare"])
+    if action in gd.PHASES:
+        return _phase(scene, action, a["compare"])
+    if action == "build":
+        return _build(scene, a["from"])
     states = _states(a["state"])
     out = sc.compose(scene, project, states=states, frame=a["frame"], shadows=not a["no_shadows"])
     paths = sc.write_outputs(

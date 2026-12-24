@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +56,7 @@ class Finish:
     picture: Floats  # lit, before its colours were reduced
     background: Floats  # lit, before the small candles, for the animation
     ramps: list[tuple[int, ...]]  # palette numbers, dark to light
+    settings: FinishSettings
 
 
 def settings_from(raw: Mapping[str, object], groups: set[str]) -> FinishSettings:
@@ -113,7 +114,7 @@ def finish(
     settings = settings or FinishSettings()
     lit, below = (finish_light(maps, painting, p, settings) for p in (picture, background))
     still = _in_colours(lit, settings.colours)
-    return Finish(still, lit, below, ramps_in_use(still))
+    return Finish(still, lit, below, ramps_in_use(still), settings)
 
 
 def finish_light(
@@ -226,6 +227,11 @@ def _in_colours(picture: Floats, n: int) -> IndexedImage:
     return IndexedImage(away.argmin(-1).astype(np.uint16), palette)
 
 
+def settings_text(settings: FinishSettings) -> str:
+    """To tell whether a finish was made with the settings of today."""
+    return json.dumps(asdict(settings), sort_keys=True)
+
+
 def save_finish(result: Finish, folder: Path) -> list[Path]:
     folder.mkdir(parents=True, exist_ok=True)
     palette: Palette = result.still.palette
@@ -236,5 +242,9 @@ def save_finish(result: Finish, folder: Path) -> list[Path]:
         json.dumps({"palette": "palette.gpl", "ramps": [list(r) for r in result.ramps]}) + "\n",
         encoding="utf-8",
     )
-    np.savez_compressed(paths[3], background=result.background.astype(np.float32))
+    np.savez_compressed(
+        paths[3],
+        background=result.background.astype(np.float32),
+        settings=np.array(settings_text(result.settings)),
+    )
     return paths

@@ -423,6 +423,19 @@ appeared or went, how many pixels changed object, and whether both renders agree
 
 Each prints the paths it wrote, and the same as JSON with `--json`, like the other `pw` commands.
 
+`pw scene build` keeps in `build.json` what each phase read (files, settings, version of `pw`) and
+wrote, also when a phase ran as a command of its own. A phase runs again when what it reads changed.
+
+- A file changed by hand, such as a retouched `plan/pixels.png`, is kept and the later phases use it.
+  If its phase has to run again, `build` stops and says so; `--from <phase>` writes over it.
+- `--from <phase>` runs that phase and all after it, and does not look at the earlier ones. So it also
+  serves to go on without Blender.
+- Maps that were there before the first build are taken as they are. Without a `.py` file beside
+  them, they always are.
+
+`review.html` is one file with the still, the preview, the painting, the plan and the maps at whole zoom.
+It names the object under the pointer, and lists the warnings and the items of `review.json`.
+
 ### `export/`, for a game engine
 
 `background.png`, `flames/`, `light_<group>.png`, `object.png`, `distance.png`, `normal.png`, `floor.png`,
@@ -431,10 +444,27 @@ also lists lights, importance and preview settings. `contact.png` and `plan.png`
 
 All pictures are the size of the scene. `background.png` has no flames; each file of `flames/` is a
 strip of frames, and the manifest gives its place, speed and light group. `object.png` (16 bits) holds
-the numbers that the manifest lists. `distance.png` (16 bits) times `metres_per_step` gives metres.
+the numbers that the manifest lists. `distance.png` (16 bits) times `metres_per_step` gives metres, and 65535
+means that there is nothing, such as open sky.
 `normal.png` is `(value - 128) / 127` per axis. `light_<group>.png` keeps the dark end:
 light = `most * (value / 255)^2`. `preview.gif` shows it together, only in the colours of the still:
 `[guided.preview]` sets `frames`, `fps`, `flicker` and `calm` (metres of near floor that stay still).
+
+**Light in the engine.** At rest, the picture is `background.png` plus frame 0 of each flame.
+
+- *Flicker*: `flicker` of a light holds two curves of relative change (0.03 is 3 % lighter). One loop
+  lasts `frames / fps` seconds of `preview`, whatever the number of values. The two curves are out
+  of step and share the room in soft patches, so that it never dims all at once. The preview
+  multiplies them by `preview.flicker`, and each pixel by the share of its light that comes from the group.
+- *Another strength, or a lamp put out*: `background.png` is already lit, so the engine changes it by the
+  ratio of two gains. The light of a pixel is `L = sum(weight * light)` over the groups, with
+  `t = smoothstep(log(L / dark) / log(bright / dark))` and `gain = floor + (gain - floor) * t`, all from
+  `light_curve`; multiply by the new gain over the old one. The colour that each lamp adds (`tint`)
+  is left out of this short form. On the tavern, with the fire at 0.4 or 1.5 instead of 3.6, it is within 1.5
+  levels of L on average of what `finish` gives (3.5 for one pixel in twenty).
+- A flame whose `group` is empty has no lamp near it. A `lamp-<n>` is a flame too small to move.
+
+`export` refuses a still that was made with other `[guided.finish]` settings.
 
 `pw scene layers` can use these masks too: `mask = "fire"` in a `[[light]]` replaces the reach guessed
 from its place.
