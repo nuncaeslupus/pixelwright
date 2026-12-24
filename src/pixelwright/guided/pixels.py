@@ -102,15 +102,12 @@ def reduce_painting(raster: Raster, painting: Image.Image) -> npt.NDArray[np.uin
 
 
 def _owners(raster: Raster) -> Ints:
-    """The thing that covers most of each pixel, looking through the strokes."""
+    """The thing that covers most of each pixel, looking through the strokes; 0 is the sky."""
     thin = np.isin(raster.ids, [s.thing.id for s in find_strokes(raster)])
-    solid = np.where(thin, 0, raster.ids)
-    if not solid.any():
-        raise GuidedError("maps.npz: object shows no solid thing")
-    rows, columns = nd.distance_transform_edt(
-        solid == 0, return_distances=False, return_indices=True
-    )
-    cells = np.sort(raster.cells(solid[rows, columns]), axis=2)
+    if thin.all():
+        raise GuidedError("maps.npz: object shows nothing but thin things")
+    rows, columns = nd.distance_transform_edt(thin, return_distances=False, return_indices=True)
+    cells = np.sort(raster.cells(raster.ids[rows, columns]), axis=2)
     first = np.ones(cells.shape, bool)
     first[..., 1:] = cells[..., 1:] != cells[..., :-1]
     index = np.arange(cells.shape[2])
@@ -161,7 +158,8 @@ def drift(raster: Raster) -> list[str]:
 
     The painting's edges are compared with the outline of the thing, moved a little each way. A
     thing that fits clearly better somewhere else has moved. Thin things are left out: they are
-    drawn from the 3D anyway, and one board looks like the next one.
+    drawn from the 3D anyway, and one board looks like the next one. No warning does not prove
+    that nothing moved: a small move, or one of more than four pixels, can go unseen.
     """
     k, maps = raster.k, raster.maps
     tone = nd.gaussian_filter(raster.light, k / 6)
@@ -184,7 +182,8 @@ def drift(raster: Raster) -> list[str]:
     reach = 4 * k
     outline[:reach] = outline[-reach:] = False
     outline[:, :reach] = outline[:, -reach:] = False
-    steps = range(-reach, reach + 1, max(1, k // 3))
+    ahead = range(0, reach + 1, max(1, k // 3))
+    steps = [*(-s for s in ahead if s), *ahead]
     found = []
     for n, box in enumerate(nd.find_objects(group), 1):
         if box is None:

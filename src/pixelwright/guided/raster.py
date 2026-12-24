@@ -47,6 +47,11 @@ class Raster:
                 raise MapsError(f"maps.npz: {name} and object must have the same size")
         if k % 2:
             raise MapsError(f"maps.npz: object must be an even multiple of the scene, got {k}")
+        if maps.camera.tilt:
+            raise MapsError(
+                f"objects.json: camera.tilt is {maps.camera.tilt:g}, but only level cameras (0) "
+                "are supported so far"
+            )
         w, h = maps.scene_size
         if abs(painting.width * h / (painting.height * w) - 1) > 0.02:
             raise MapsError(

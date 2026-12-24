@@ -357,12 +357,12 @@ scenes/<name>/export/        phase 6, see below
 
 ### `maps/`
 
-`maps.npz`. Each array is a whole multiple of the scene's size: 4 or more, or 2 or more for light, which
-is smooth. `contact` and `floor` are optional; a phase that needs one says so when it is missing.
+`maps.npz`. Each array is an even multiple of the scene's size, 4 or more, the same for `object`, `distance`
+and `normal`; light, which is smooth, may be any whole multiple from 2. `contact` and `floor` are optional; a phase that needs one says so when it is missing.
 
 | Array | Type | Meaning |
 |---|---|---|
-| `object` | uint16 | Object number, 0 for none |
+| `object` | uint16 | Object number; 0 for none, such as open sky, which stays as painted |
 | `distance` | float32 | Metres along the view axis |
 | `normal` | int8 x 3 | Direction of the surface, -127 to 127 |
 | `contact` | uint8 | 0 open, 255 in a closed corner |
@@ -378,6 +378,8 @@ is smooth. `contact` and `floor` are optional; a phase that needs one says so wh
               "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]], "width": [0.09, 0.09], "round": false}]}
 ```
 
+For now `tilt` must be 0: phase 4 refuses another angle until a scene needs it (D-M8-14).
+
 A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
 names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. `width` is
 measured across the axis and then up; `power` compares the lamps with each other (10 if left out); for an upright axis, along x and then y. `box`, `axis`, `width` and `round` are optional. Files from a painting or a download are read as
@@ -390,7 +392,7 @@ data: no pickled arrays, and paths stay inside the project.
 | `pw scene check3d <name>` | maps, `objects.json` (boxes in metres), brief, `review.json` | measured items in `review.json` |
 | `pw scene maps <name>` | `model.py` | `maps/` and `scene.glb` (starts Blender; clear message when it is missing) |
 | `pw scene paint-prompt <name>` | maps, style | prompt text and the render to upload |
-| `pw scene pixels <name>` | maps, painting | `plan/` |
+| `pw scene pixels <name>` | maps, painting | `plan/`, and a warning for each thing that clearly moved (none does not prove that nothing did) |
 | `pw scene finish <name>` | maps, plan, painting (colours of the icons) | `finish/` |
 | `pw scene export <name>` | all of the above | `export/` |
 | `pw scene build <name> [--from P]` | the scene file | runs what changed, then `review.html` |

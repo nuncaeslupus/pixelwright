@@ -158,15 +158,16 @@ def shade_rails(out: Floats, drawn: Ints, rails: dict[int, bool], amount: float)
 
 def draw_candle(out: Floats, c: CandleShape) -> None:
     """A slim stick of wax and a flame wider than it, with a pointed tip."""
+    rows, columns = out.shape[:2]
     wax = np.array(c.wax)
 
     def blend(y: int, x: int, colour: tuple[int, int, int], a: float) -> None:
-        if 0 <= y < out.shape[0] and 0 <= x < out.shape[1]:
+        if 0 <= y < rows and 0 <= x < columns:
             out[y, x] = out[y, x] * (1 - a) + np.array(colour, float) * a
 
-    for y in range(c.top, c.bottom + 1):
+    for y in range(max(0, c.top), min(rows, c.bottom + 1)):
         out[y, c.x] = wax * (1.12 if y < c.top + 2 else 0.95 if y < c.bottom else 0.8)
-        if c.width > 1:
+        if c.width > 1 and c.x + 1 < columns:
             out[y, c.x + 1] = wax * (0.8 if y < c.bottom else 0.62)
     root, x = c.top - 1, c.x
     for dy in range(-c.flame - 1, 2):  # glow in the air around it

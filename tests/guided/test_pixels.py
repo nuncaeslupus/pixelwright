@@ -19,6 +19,7 @@ from pixelwright.cli import main
 from pixelwright.guided.maps import Maps, Thing, load_maps
 from pixelwright.guided.pixels import PixelPlan, drift, make_plan, settings_from
 from pixelwright.guided.raster import Raster
+from pixelwright.guided.redraw import CandleShape, draw_candle
 from pixelwright.project import PROJECT_FILE, init_project
 
 TAVERN = Path(__file__).resolve().parents[1] / "fixtures/guided/tavern"
@@ -53,8 +54,10 @@ def plan(tavern: Maps, painting: Image.Image) -> PixelPlan:
 def test_pixels_tavern_matches_frozen(plan: PixelPlan) -> None:
     """Same picture as the approved prototype, without knowing what anything is called."""
     away = difference(plan.picture, rgb(TAVERN / "plan/pixels.png"))
-    assert away.mean() <= 1.0
+    assert away.mean() <= 1.0  # the gate...
     assert (away > 5).mean() <= 0.01
+    assert away.mean() <= 0.15  # ...and where the port stands: a lost rule shows here
+    assert (away > 5).mean() <= 0.0035
     assert difference(plan.base, rgb(TAVERN / "plan/base.png")).mean() < 0.05
     assert len(plan.candles) == 8
 
@@ -164,6 +167,43 @@ def test_pixels_command_writes_the_plan(tmp_path: Path, capsys: pytest.CaptureFi
         assert saved["candles"].shape == (0, 8)
     assert rows.tolist() == [10, 11]  # one even width, all along
     assert rgb(folder / "plan.png").shape == picture.shape
+
+
+@pytest.mark.parametrize("k", [6, 10, 16])
+def test_other_sizes_of_map_work(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], k: int
+) -> None:
+    small_scene(tmp_path, k)
+    code, answer = pixels(capsys, tmp_path)
+    assert code == 0, answer
+
+
+def test_open_sky_stays_as_painted(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    shed = small_scene(tmp_path) / "shed"
+    with np.load(shed / "maps" / "maps.npz") as saved:
+        arrays = {name: saved[name] for name in saved.files}
+    sky = np.s_[: 9 * 4, :]
+    arrays["object"][sky] = arrays["distance"][sky] = 0
+    np.savez_compressed(shed / "maps" / "maps.npz", **arrays)
+    picture = np.array(Image.open(shed / "painting.png").convert("RGB"))
+    picture[: 9 * 15] = (120, 150, 200)
+    Image.fromarray(picture).save(shed / "painting.png")
+    code, answer = pixels(capsys, tmp_path)
+    assert code == 0, answer
+    assert np.abs(rgb(shed / "plan/pixels.png")[:7].astype(int) - (120, 150, 200)).max() <= 2
+
+
+def test_tilted_camera_is_refused(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    path = small_scene(tmp_path) / "shed" / "maps" / "objects.json"
+    path.write_text(path.read_text("utf-8").replace('"tilt": 0', '"tilt": 40'), "utf-8")
+    code, answer = pixels(capsys, tmp_path)
+    assert code != 0 and "tilt is 40" in answer["error"]["message"]
+
+
+def test_candle_at_the_border_stays_inside() -> None:
+    out = np.zeros((12, 6, 3))
+    draw_candle(out, CandleShape(5, -1, 2, 3, 2, (200.0, 190.0, 160.0)))
+    assert out[0, 5].any() and not out[5:].any()
 
 
 @pytest.mark.parametrize(

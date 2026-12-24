@@ -126,7 +126,9 @@ class View:
 
     @cached_property
     def glow(self) -> Mask:
-        return self.role(*GLOWING)
+        """What gives light of its own, open sky included: it keeps its painted colours."""
+        out: Mask = self.role(*GLOWING) | (self.own == 0)
+        return out
 
     @cached_property
     def level(self) -> Mask:
