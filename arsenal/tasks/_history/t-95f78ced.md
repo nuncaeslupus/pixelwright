@@ -5,6 +5,7 @@ label: "T88: export for an engine"
 priority: 5
 deps: [t-067e0a84]
 tags: [m8]
+status: merged
 touches: [src/pixelwright/cli/scene_commands.py, src/pixelwright/scene_layers.py, src/pixelwright/guided/export.py]
 ---
 

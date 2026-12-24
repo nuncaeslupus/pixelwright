@@ -16,8 +16,8 @@ import pytest
 
 from pixelwright.cli import main
 from pixelwright.cli.registry import EXIT_VALIDATION
-from pixelwright.guided import blender
-from pixelwright.guided.maps import load_maps
+from pixelwright.guided import GuidedError, blender
+from pixelwright.guided.maps import Maps, load_maps
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures/guided"
 
@@ -130,3 +130,76 @@ def test_driver_is_never_imported() -> None:
         }
         if path != blender.DRIVER:
             assert not {"bpy", "blender_driver"} & {n.split(".")[-1] for n in names}, path
+
+
+# --- with a real Blender, where there is one ----------------------------------------------
+
+ROOM = """
+import bpy
+
+def box(name, at, size, **says):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=at)
+    o = bpy.context.object
+    o.name, o.scale = name, size
+    for key, value in says.items():
+        o[key] = value
+    return o
+
+def instance(o):
+    kept_out = bpy.data.collections.new("kept out")
+    for home in list(o.users_collection):
+        home.objects.unlink(o)
+    kept_out.objects.link(o)
+    empty = bpy.data.objects.new("empty", None)
+    bpy.context.scene.collection.objects.link(empty)
+    empty.instance_type, empty.instance_collection = "COLLECTION", kept_out
+
+box("floor", (0, 8, -0.05), (12, 14, 0.1), role="paving")
+crate = box("crate", (1, 6, 0.5), (1, 1, 1), role="prop")
+bpy.ops.object.light_add(type="POINT", location=(-1, 4, 2.5))
+lamp = bpy.context.object
+lamp.data.energy, lamp["group"] = 300, "fire"
+bpy.ops.object.camera_add(location=(0, 0, 1.6), rotation=(1.5707963, 0, 0))
+camera = bpy.context.scene.camera = bpy.context.object
+"""
+
+
+def rendered(folder: Path, change: str) -> Maps:
+    try:
+        blender.find_blender()
+    except blender.BlenderMissing:
+        pytest.skip("no Blender here")
+    model = folder / "model.py"
+    model.write_text(ROOM + change + "\n", encoding="utf-8")
+    return blender.render_maps(model, folder, (64, 36))
+
+
+def test_real_blender_reads_modifiers_and_ignores_hidden_lamps(tmp_path: Path) -> None:
+    maps = rendered(
+        tmp_path,
+        "m = crate.modifiers.new('two', 'ARRAY'); m.count = 2; m.relative_offset_displace[0] = -2\n"
+        "bpy.ops.object.light_add(type='POINT', location=(0, 3, 2))\n"
+        "bpy.context.object['group'], bpy.context.object.hide_render = 'off', True",
+    )
+    assert maps.light_groups() == {"fire": ["light_fire"]}
+    crate = next(t for t in maps.things.values() if t.name == "crate")
+    assert crate.box is not None
+    assert np.allclose(crate.box, [[-1.5, 5.5, 0], [1.5, 6.5, 1]], atol=1e-3)
+    assert (maps["object"][:, : 32 * blender.EDGES] == crate.id).any()
+
+
+@pytest.mark.parametrize(
+    ("change", "says"),
+    [
+        ("camera.rotation_euler[1] = 0.3", "roll"),
+        ("camera.data.shift_x = 0.2", "shift_x"),
+        ("bpy.ops.object.text_add(location=(0, 5, 1))", "Text: only meshes"),
+        ("lamp['group'] = 'fire_2'", "light group 'fire_2'"),
+        ("instance(box('jar', (-1, 5, 1), (1, 1, 1)))", "no object of the scene"),
+    ],
+)
+def test_real_blender_refuses_what_the_maps_cannot_say(
+    tmp_path: Path, change: str, says: str
+) -> None:
+    with pytest.raises(GuidedError, match=says):
+        rendered(tmp_path, change)

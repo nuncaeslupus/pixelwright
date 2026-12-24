@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -248,7 +249,10 @@ def parse_scene(raw: dict[str, Any], name: str, path: Path, canvas: tuple[int, i
             radius = _num(li.get("radius", 110), f"light[{i}].radius")
             strength = _num(li.get("strength", 0.15), f"light[{i}].strength")
             period = int(_num(li["period"], f"light[{i}].period")) if "period" in li else None
-            lights.append(Light(x, y, radius, strength, period))
+            mask = li.get("mask")
+            if mask is not None and not (isinstance(mask, str) and re.fullmatch(r"\w+", mask)):
+                raise SceneError(f"{path}: light[{i}].mask must be a light group, got {mask!r}")
+            lights.append(Light(x, y, radius, strength, period, mask))
         except ValueError as exc:
             raise SceneError(f"{path}: light[{i}]: {exc}") from exc
     flames = []

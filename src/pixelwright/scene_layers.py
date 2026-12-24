@@ -132,6 +132,21 @@ def floor_mask(scene: Scene, shape: tuple[int, int]) -> npt.NDArray[np.float64]:
     return np.repeat(rows[:, None], w, axis=1)
 
 
+def mask_from_3d(scene: Scene, group: str, shape: tuple[int, int]) -> npt.NDArray[np.float64]:
+    """How far a light of the 3D model reaches (0-1), as `pw scene export` wrote it."""
+    path = scene.path.with_suffix("") / "export" / f"light_{group}.png"
+    try:
+        with Image.open(path) as image:
+            mask = np.asarray(image.convert("L"), np.float64) / 255
+    except FileNotFoundError as exc:
+        raise SceneError(f"{path} not found: run `pw scene export {scene.name}` first") from exc
+    except (OSError, Image.DecompressionBombError) as exc:
+        raise SceneError(f"{path}: not a readable picture ({exc})") from exc
+    if mask.shape != shape:
+        raise SceneError(f"{path} is {mask.shape[1]}x{mask.shape[0]}, not {shape[1]}x{shape[0]}")
+    return mask
+
+
 def split(scene: Scene, project: Project) -> Split:
     eng = Engine.of(scene)
     painted = background_image(scene, project)
@@ -149,7 +164,10 @@ def split(scene: Scene, project: Project) -> Split:
         period = light.period or DEFAULT_PERIODS[i % len(DEFAULT_PERIODS)]
         phases = rng.uniform(0, 6.3, 3)
         curves.append(ly.flicker_curve(period, (phases[0], phases[1], phases[2])))
-        mask, peak = ly.light_mask(painted, light.x, light.y, view_w)
+        if light.mask:
+            mask, peak = mask_from_3d(scene, light.mask, (h, w)), 1.0
+        else:
+            mask, peak = ly.light_mask(painted, light.x, light.y, view_w)
         masks.append(mask)
         lights_out.append(
             {

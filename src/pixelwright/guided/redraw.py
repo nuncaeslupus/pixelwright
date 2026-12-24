@@ -156,10 +156,11 @@ def shade_rails(out: Floats, drawn: Ints, rails: dict[int, bool], amount: float)
         out[last & ~first] *= 1 - 0.42 * amount
 
 
-def draw_candle(out: Floats, c: CandleShape) -> None:
-    """A slim stick of wax and a flame wider than it, with a pointed tip."""
+def draw_candle(out: Floats, c: CandleShape, frame: int = 0) -> None:
+    """A slim stick of wax and a flame wider than it, with a pointed tip that moves by frames."""
     rows, columns = out.shape[:2]
-    wax = np.array(c.wax)
+    wax, f = np.array(c.wax), frame % 8
+    lean, tall = (0, 0, 1, 0, 0, -1, 0, 0)[f], c.flame - (0, 0, 1, 0, 1, 0, 0, 1)[f]
 
     def blend(y: int, x: int, colour: tuple[int, int, int], a: float) -> None:
         if 0 <= y < rows and 0 <= x < columns:
@@ -169,19 +170,24 @@ def draw_candle(out: Floats, c: CandleShape) -> None:
         out[y, c.x] = wax * (1.12 if y < c.top + 2 else 0.95 if y < c.bottom else 0.8)
         if c.width > 1 and c.x + 1 < columns:
             out[y, c.x + 1] = wax * (0.8 if y < c.bottom else 0.62)
-    root, x = c.top - 1, c.x
-    for dy in range(-c.flame - 1, 2):  # glow in the air around it
+    root, x = c.top - 1, c.x + (c.width > 1 and f in (2, 3))
+    for dy in range(-tall - 1, 2):  # glow in the air around it
         for dx in range(-2, 3):
             if abs(dx) + abs(dy + 1) * 0.6 <= 2.4:
                 blend(root + dy, x + dx, (255, 170, 70), 0.13)
     blend(root, x, (255, 236, 160), 1)
     blend(root - 1, x, (255, 248, 205), 1)
     for side in (-1, 1):
-        blend(root - 1, x + side, (255, 160, 48), 0.62 if side == 1 else 0.4)
+        blend(root - 1, x + side, (255, 160, 48), 0.62 if side == (lean or 1) else 0.4)
         blend(root, x + side, (240, 130, 40), 0.22)
-    for k in range(2, c.flame):
-        tip = k == c.flame - 1
-        blend(root - k, x, (244, 124, 36) if tip else (255, 196, 70), 0.92 if tip else 1)
+    for k in range(2, tall):
+        tip = k == tall - 1
+        blend(
+            root - k,
+            x + (lean if tip else 0),
+            (244, 124, 36) if tip else (255, 196, 70),
+            0.92 if tip else 1,
+        )
 
 
 # --- one thing alone --------------------------------------------------------------------

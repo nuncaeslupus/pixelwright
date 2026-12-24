@@ -126,13 +126,15 @@ def finish_light(
     raster = Raster.build(maps, painting)
     out = picture.astype(float).copy()
     draw_icons(raster, out, list(settings.hide))
-    return _Light(raster, settings).on(out)
+    return Relight(raster, settings).on(out)
 
 
 # --- light ------------------------------------------------------------------------------
 
 
-class _Light:
+class Relight:
+    """How much light each pixel gets from each group, and the picture seen in it."""
+
     def __init__(self, raster: Raster, settings: FinishSettings) -> None:
         self.raster, self.settings = raster, settings
         owner = raster.most(raster.ids)
@@ -142,11 +144,14 @@ class _Light:
         self.props: Mask = np.isin(owner, raster.select(lambda t: t.role == "prop" or bool(t.icon)))
         lamps = {lamp.group: lamp for lamp in reversed(raster.maps.lights)}
         self.suns = [_colour(lamp) for lamp in lamps.values() if lamp.kind == "sun"]
+        self.strengths: dict[str, Floats] = {}
         self.total = np.full(raster.shape, 1e-4)
         self.tint = np.zeros((*raster.shape, 2))  # what each lamp adds to Lab a and b
         for group, names in raster.maps.light_groups().items():
             chosen = settings.lights.get(group, GroupLight())
-            strength = chosen.weight * _small(raster.maps, names[0])
+            strength = self.strengths[group] = chosen.weight * light_at_scene_size(
+                raster.maps, names[0]
+            )
             self.total += strength
             self.tint += strength[..., None] * _colour(lamps[group]) * chosen.tint
         self.tint /= self.total[..., None]
@@ -154,11 +159,8 @@ class _Light:
     def on(self, picture: Floats) -> Floats:
         """Lighter or darker along what was painted; its colours move little."""
         s = self.settings
-        lab = cv2.cvtColor((np.clip(picture, 0, 255) / 255).astype(np.float32), cv2.COLOR_RGB2LAB)
-        t = _smooth(np.log(self.total / s.dark) / np.log(s.bright / s.dark))
-        t = np.maximum(t, np.where(self.props, s.props, 0))
-        patch = self._painted_patch(lab)
-        t = np.maximum(t, 0.85 * patch)
+        lab = _lab(picture)
+        t, patch = self.level(picture)
         gain = np.where(self.glow, 1, s.floor + (s.gain - s.floor) * t)
         light = np.minimum(lab[..., 0] * gain, 97)
         chroma = np.where(self.glow, 1, 1 - 0.35 * (1 - t) ** 2 + 0.08 * t)
@@ -171,6 +173,14 @@ class _Light:
         out: Floats = np.clip(cv2.cvtColor(lab, cv2.COLOR_LAB2RGB) * 255, 0, 255).astype(float)
         return out
 
+    def level(self, picture: Floats) -> tuple[Floats, Floats]:
+        """From 0 (dark) to 1 (beside a lamp), and where the painter already laid sun or moon."""
+        s = self.settings
+        t = _smooth(np.log(self.total / s.dark) / np.log(s.bright / s.dark))
+        t = np.maximum(t, np.where(self.props, s.props, 0))
+        patch = self._painted_patch(_lab(picture))
+        return np.maximum(t, 0.85 * patch), patch
+
     def _painted_patch(self, lab: npt.NDArray[Any]) -> Floats:
         """Sun or moon that the painter laid on the ground: it is already lit."""
         if not self.suns:
@@ -180,7 +190,7 @@ class _Light:
         return out
 
 
-def _small(maps: Maps, name: str) -> Floats:
+def light_at_scene_size(maps: Maps, name: str) -> Floats:
     """How light a group makes each pixel of the scene."""
     m, (w, h) = maps.multiple(name), maps.scene_size
     light = nd.gaussian_filter(luma(maps[name].astype(float)), 0.4 * m)
@@ -192,6 +202,11 @@ def _colour(lamp: SceneLight) -> Floats:
     rgb = np.array([[[int(lamp.colour[c : c + 2], 16) / 255 for c in (0, 2, 4)]]], np.float32)
     out: Floats = TINT * cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)[0, 0, 1:].astype(float)
     return out
+
+
+def _lab(rgb: Floats) -> npt.NDArray[Any]:
+    out = cv2.cvtColor((np.clip(rgb, 0, 255) / 255).astype(np.float32), cv2.COLOR_RGB2LAB)
+    return np.asarray(out)
 
 
 def _smooth(t: Floats) -> Floats:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
 
 ACTIONS = (
     "new", "show", "analyze", "scale", "sizes", "prompt", "compose", "layers", "maps", "pixels",
-    "finish",
+    "finish", "export",
 )  # fmt: skip
 
 
@@ -118,10 +119,30 @@ def _finish(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]
                    f"{paths[0]}")  # fmt: skip
 
 
+def _export(
+    scene: sc.Scene, folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]
+) -> Outcome:
+    """Phase 6: the finished scene in, `export/` out. `raw`: the light settings of phase 5."""
+    from pixelwright.guided import export as ge
+    from pixelwright.guided import finish as gf
+
+    light = gf.settings_from(raw, set(maps.light_groups()))
+    look = ge.settings_from(sc.table((scene.guided or {}).get("preview", {}), "guided.preview"))
+    plan = ge.load_plan(folder / "plan", maps.scene_size)
+    still, behind = ge.load_finish(folder / "finish", maps.scene_size)
+    result = ge.export(maps, painting, plan, still, behind, light, look)
+    paths = ge.save_export(result, folder)
+    data = {"flames": len(result.sprites), "colours": len(result.palette),
+            "lights": sorted(maps.light_groups()), "frames": len(result.preview)}  # fmt: skip
+    return Outcome(outputs=[str(p) for p in paths], data=data,
+                   text=f"{folder.name}: {data['flames']} flames, {data['frames']} frames: "
+                   f"{folder / 'export'}")  # fmt: skip
+
+
 @command(
     "scene",
     "scenes in layers: new, show, analyze, scale --at Y, sizes, prompt --at Y, compose, layers; "
-    "from a 3D model: maps (runs Blender), pixels, finish",
+    "from a 3D model: maps (runs Blender), pixels, finish, export",
     Param("action", positional=True, required=True, choices=ACTIONS),
     Param("name", help="scene name: scenes/<name>.toml", positional=True),
     Param("background", help="new: background asset, e.g. scenes/crypt-bg"),
@@ -215,6 +236,8 @@ def cmd_scene(root: Path, a: dict[str, Any]) -> Outcome:
         return _guided(scene, _pixels, "pixels")
     if action == "finish":
         return _guided(scene, _finish, "finish")
+    if action == "export":
+        return _guided(scene, partial(_export, scene), "finish")
     if action == "maps":
         return _maps(scene, a["compare"])
     states = _states(a["state"])
