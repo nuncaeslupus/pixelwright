@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="arsenal-source-sha256" content="b26ed47c63200c464d51c27e2ba0de342db29a7082ab1933985803ed6a74a454">
+<meta name="arsenal-source-sha256" content="24ed8b095ff50f7bc053d65da3adae28141fa2575545da8d24c765b2e5195e42">
 <title>Plan: scenes guided by a 3D model — (M8) (annotatable)</title>
 <style>:root{
   --bg:#fbfaf7;--fg:#1d1c1a;--muted:#5f5c56;--line:#e3ded4;
@@ -272,9 +272,9 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <strong>Specification</strong>: <code>status/m8/spec.md</code><br />
 <strong>Author</strong>: Claude (for the repository owner)<br />
 <strong>Revision</strong>: 1<br />
-<strong>Status</strong>: draft<br />
+<strong>Status</strong>: approved (2026-12-24, revision 1) — without annotations<br />
 <strong>Revision log</strong>:
-- r1: first draft</p></div>
+- r1: first draft. Approved with two corrections to the lit sprite, now tests of T93</p></div>
 <div class="note" data-for="s-plan-intro"><label class="note-head" for="n-s-plan-intro"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN · intro</span></label><textarea class="note-ta" data-key="s-plan-intro" id="n-s-plan-intro" data-label="Preamble &amp; scope" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
 <article class="sec l2 bare" id="s-plan-technical-solution" data-ref="PLAN › Technical solution" data-label="Technical solution" data-part="Plan">
@@ -494,7 +494,7 @@ the painting back.</p></div>
 <td>T88</td>
 <td>—</td>
 <td><code>new_colours == 0</code></td>
-<td><code>test_sprite_light_bar_blocks_moon</code> in <code>tests/guided/test_sprite_light.py</code>: a pixel behind a bar is darker than one behind glass, and a pixel behind the bench is not drawn</td>
+<td><code>test_sprite_light_bar_blocks_moon</code> in <code>tests/guided/test_sprite_light.py</code>: a pixel behind a bar is darker than one behind glass, and a pixel behind the bench is not drawn; <code>test_sprite_light_side_facing_away_stays_dark</code>: light from behind reaches only the edge that faces it; <code>test_sprite_shadow_stays_inside_moonlight</code>: the floor darkens only where that light was falling</td>
 </tr>
 <tr>
 <td>T94</td>
@@ -595,7 +595,7 @@ one test on their computer (T98). Everything else runs without them.</p></div>
 <article class="sec l2" id="s-plan-sign-off" data-ref="PLAN › Sign-off" data-label="Sign-off" data-part="Plan">
 <h3 class="sec-h"><span class="chip">▸</span><span class="sec-title">Sign-off</span></h3>
 <div class="sec-body"><ul>
-<li>[ ] Plan approved by the owner</li>
+<li>[x] Plan approved by the owner</li>
 <li>[ ] Contracts of section 5 agreed</li>
 </ul></div>
 <div class="note" data-for="s-plan-sign-off"><label class="note-head" for="n-s-plan-sign-off"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">PLAN › Sign-off</span></label><textarea class="note-ta" data-key="s-plan-sign-off" id="n-s-plan-sign-off" data-label="Sign-off" data-part="Plan" rows="1" placeholder="Add a note on this section…"></textarea></div>
@@ -1098,7 +1098,7 @@ one test on their computer (T98). Everything else runs without them.</p></div>
     // Which picture files belong to which note. Its own block, so a reader or
     // seeder from before pictures reads the notes and ignores it.
     if(files.length){lines.push('<!-- SPEC-NOTES-PICTURES');lines.push(JSON.stringify(picmap));lines.push('-->');}
-    lines.push(reviewNotesBlock({v:1,page:'pixelwright-plan-v1',built:'2026-12-24T12:50Z',source:'b26ed47c63200c464d51c27e2ba0de342db29a7082ab1933985803ed6a74a454',items:items}));
+    lines.push(reviewNotesBlock({v:1,page:'pixelwright-plan-v1',built:'2026-12-24T13:07Z',source:'24ed8b095ff50f7bc053d65da3adae28141fa2575545da8d24c765b2e5195e42',items:items}));
     lines.push('<!-- SPEC-NOTES-DATA');
     lines.push(JSON.stringify(data));
     lines.push('-->');

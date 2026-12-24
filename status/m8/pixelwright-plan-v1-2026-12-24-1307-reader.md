@@ -1,6 +1,6 @@
 # Plan: scenes guided by a 3D model — Plan
 
-> Readable copy of the plan: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-plan-v1-2026-12-24-1250-reader.html`](pixelwright-plan-v1-2026-12-24-1250-reader.html).
+> Readable copy of the plan: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-plan-v1-2026-12-24-1307-reader.html`](pixelwright-plan-v1-2026-12-24-1307-reader.html).
 
 ## Preamble & scope
 
@@ -8,9 +8,9 @@
 **Specification**: `status/m8/spec.md`
 **Author**: Claude (for the repository owner)
 **Revision**: 1
-**Status**: draft
+**Status**: approved (2026-12-24, revision 1) — without annotations
 **Revision log**:
-- r1: first draft
+- r1: first draft. Approved with two corrections to the lit sprite, now tests of T93
 
 ## Technical solution
 
@@ -71,7 +71,7 @@ the painting back.
 | T90 | Review: brief, `check3d`, checklist, waivers | guided | L | T89 | `cli/scene_commands.py` | `planted_faults_found >= 7` | `test_check3d_planted_faults_reported` in `tests/guided/test_check3d.py`: a model with seven planted faults (thin rail, hidden icon, narrow passage, blocked door, low ceiling, floating jug, unwaived item) reports all |
 | T91 | Styles: `default`, copy and change, types of scene, shared colours, library of ramps | guided | M | T90 | `style.py` | `order_cases_passed == 4` | `test_style_order_scene_wins` in `tests/guided/test_styles.py`: default, scene type, own style and scene apply in that order |
 | T92 | Lit prompt: lights and their shadows, plus the lit render; compare on the tavern | guided | M | T91 | `cli/scene_commands.py` | owner picks between plain and lit render | `test_prompt_lists_lights_by_strength` in `tests/guided/test_prompt.py`: lights appear strongest first, each with where its shadow falls |
-| T93 | Lit sprite: small reference program over the export, with window bars, own shadow and hiding | guided | M | T88 | — | `new_colours == 0` | `test_sprite_light_bar_blocks_moon` in `tests/guided/test_sprite_light.py`: a pixel behind a bar is darker than one behind glass, and a pixel behind the bench is not drawn |
+| T93 | Lit sprite: small reference program over the export, with window bars, own shadow and hiding | guided | M | T88 | — | `new_colours == 0` | `test_sprite_light_bar_blocks_moon` in `tests/guided/test_sprite_light.py`: a pixel behind a bar is darker than one behind glass, and a pixel behind the bench is not drawn; `test_sprite_light_side_facing_away_stays_dark`: light from behind reaches only the edge that faces it; `test_sprite_shadow_stays_inside_moonlight`: the floor darkens only where that light was falling |
 | T94 | Classics: script to measure them, and a table per game | benchmarks | M | — | — | `screens_measured >= 200` | `test_measure_known_image_gives_known_numbers` in `tests/bench/test_classics.py`: a drawn image with two known ramps gives their length and contrast; image output inside the repository is refused |
 | T95 | Defaults: check palette, ramps, checks and `default` style against those numbers and correct them | core | M | T91, T94 | `style.py` | `defaults_reviewed_pct == 100` | `test_checks_classic_statistics_not_flagged` in `tests/core/test_checks.py`: synthetic images with the measured statistics raise no false warning |
 | T96 | Square: village square at dusk, brief, simple views, model, review, painting by the owner, build | scenes | L | T92, T95 | — | `code_changes == 0` | owner compares it with the tavern; `test_square_builds_from_settings` in `tests/guided/test_square.py`: builds with settings only |
@@ -88,17 +88,17 @@ one test on their computer (T98). Everything else runs without them.
 
 ### Dependency graph
 
-![diagram](pixelwright-plan-v1-2026-12-24-1250-img/01-dependency-graph-diagram.svg)
+![diagram](pixelwright-plan-v1-2026-12-24-1307-img/01-dependency-graph-diagram.svg)
 
 
 **Phase 1** — T83, T94, T84, T85, T86, T87, T88, T89
 
-![diagram](pixelwright-plan-v1-2026-12-24-1250-img/02-dependency-graph-diagram.svg)
+![diagram](pixelwright-plan-v1-2026-12-24-1307-img/02-dependency-graph-diagram.svg)
 
 
 **Phase 2** — T93, T90, T91, T92, T95, T96, T97, T98 (with T88, T89, T94 from earlier phases)
 
-![diagram](pixelwright-plan-v1-2026-12-24-1250-img/03-dependency-graph-diagram.svg)
+![diagram](pixelwright-plan-v1-2026-12-24-1307-img/03-dependency-graph-diagram.svg)
 
 ## Evidence log
 
@@ -107,5 +107,5 @@ one test on their computer (T98). Everything else runs without them.
 
 ## Sign-off
 
-- [ ] Plan approved by the owner
+- [x] Plan approved by the owner
 - [ ] Contracts of section 5 agreed
