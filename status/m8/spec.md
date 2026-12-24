@@ -3,8 +3,8 @@
 **Date**: 2026-12-24
 **Ticket / PR**: none yet
 **Author**: nuncaeslupus, with Claude
-**Revision**: 4
-**Status**: approved (2026-12-24, revision 4)
+**Revision**: 5
+**Status**: approved (2026-12-24, revision 5) — without annotations
 **Revision log**:
 - r1: first draft
 - r2: the owner decided that the tavern is a test, not part of the game; D-M8-10 changed, two questions closed
@@ -15,6 +15,7 @@
 - r4: applied `pixelwright-spec-v3-2026-12-24-1332-notes.md`. Both questions closed (D-M8-16,
   D-M8-17); a model may start from plan and section views; light never adds colours; the game is 2D
   with the 3D scene underneath (D-M8-15); D-M8-18 marks where the engine starts. Approved the same day; sections 5 and 6 added with the plan
+- r5: the owner agreed in chat, without annotations, on what a style is, and asked for camera distance to count (D-M8-19)
 
 ---
 
@@ -318,6 +319,21 @@ freezes the approved tavern as test data, so that every later step is measured a
   geometry, lights, ramps), it belongs here and travels in the export. An engine plugin that reads the
   export would be a project of its own. A small test in a real engine proves that the export is
   complete (plan, T93).
+- **D-M8-19 What a style is.** What stays the same from one scene to the next, in three parts:
+  1. *Always identical*: pixel size, camera height, a person's height at a given distance, how an
+     outline is drawn, how a stone bulges, the shared colours (D-M8-13).
+  2. *Inside margins*: number of ramps, line strength, highest saturation, size of flat patches, lone
+     pixels, colours per zone and tone step. The margins come from at least three very different
+     scenes that the owner approved, not from the classic games.
+  3. *Free*: mean light, amount of black, temperature, time of day, and which objects are there. The
+     brief of the scene says them.
+
+  Margins depend on camera distance, because a close surface has more pixels per metre and is calmer.
+  In the approved tavern, zones of 16x16 pixels have 29 colours near the camera (32 to 56 pixels per
+  metre) and 44 far from it (21 to 25). So patch size, lone pixels, colours per zone and tone step
+  get a margin per distance band, read from the maps, and the other three have one for all. The
+  brief also says how tall in pixels a person in the middle of the scene is. Roundness is a rule of
+  the model (edge radius per material), because the finished picture does not show it reliably.
 
 ### Out of scope
 
