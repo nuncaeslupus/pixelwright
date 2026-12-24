@@ -1,0 +1,48 @@
+# The look approved on the tavern. Values that a scene or a style may change.
+
+[pixels]
+contrast = 14.0  # lightness (0-255) that two touching things should differ by
+contrast_thin = 0.8  # that much more for thin things
+lighten = 15.0  # at most
+darken = 11.0
+form = 0.8  # light side and shadow side
+gloss = 0.9
+detail = 0.5  # bring out what the painting has inside small things
+dusk = 0.48  # walls and roof go dark with height, away from lamps
+contour = 0.45  # tone of the dark pixel behind an edge
+contour_mix = 0.3
+contour_below = 0.3  # only where the two sides differ by less than this
+line = 0.63  # no line darker than this beside what surrounds it
+joint = 0.66  # stone joints: tone where the painter's line is thin...
+joint_deep = 0.5  # ...and where it swells
+cushion = 0.75  # how much stones bulge
+wall_px = 667.0  # bare stones in a patch smaller than this are no wall
+fine = 0.7  # the painter's thin lines on small carpentry: tone where thin...
+fine_deep = 0.2  # ...and in deep gaps
+even = 0.6  # pull every zone towards the same contrast
+even_goal = 1.0
+rail = 0.65
+under_rail = 0.6  # tone of the slit between a rail and what it stands on
+post = 0.25
+ring = 1.15
+round_dark = 0.42
+
+[finish]
+dark = 0.017  # light under which the picture is almost gone...
+bright = 0.25  # ...and over which it is as light as it gets
+floor = 0.42  # how much of the painting is left in the dark
+gain = 1.12  # how much lighter than painted beside a lamp
+tint = 0.4  # how much light and darkness change the colours
+props = 0.33  # what the player looks for is never darker than this (0-1)
+colours = 256
+
+[preview]
+frames = 32
+fps = 10
+flicker = 2.0  # 0: only the flames move; 1 is hardly seen in 256 fixed colours
+calm = 9.5  # metres: the floor nearer than this does not flicker
+
+[types.interior]
+
+[types.exterior.pixels]
+dusk = 0.0  # outdoors, height does not make a wall darker

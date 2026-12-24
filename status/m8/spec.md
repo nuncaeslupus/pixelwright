@@ -437,11 +437,31 @@ the leaf of a door, 2 m of headroom where a person can walk, things linked to no
 more alike in a row at exactly the same step. It works on boxes, so a gap inside a box is not seen.
 Each level of the floor with 1 square metre or more has its own plan, up to 50 m around the middle of the things.
 
+### `styles/<name>/`
+
+A style is a folder of the project. `[guided] style = "<name>"` in a scene picks it, and `type = "interior"` or
+`"exterior"` says what kind of place it is. Without them a scene has the `default` style, shipped with
+pixelwright, and is an interior.
+
+- `style.toml`: `[pixels]`, `[finish]` and `[preview]`, as in `[guided]` of a scene, and `[types.<type>.<phase>]`
+  for what changes with the type. It holds only what differs from the default. A new type is a new table.
+- `prompt.md` and `lessons.md`: the text for the painter, and what corrections taught. Camera height and the size
+  of people are in the lessons. A file that is not there is the default's.
+- `shared.gpl`: the colours that every scene of the style has, first in its palette and in this order. The default
+  has none, because they come from the first scenes of a game.
+- `ramps.json`: colours by material, dark to light, over those of the default, which are the tavern's. A scene
+  takes a ramp when at least 60 % of its steps are within 3 CIELAB units of a colour it already has.
+
+Values apply in this order, and tables are joined key by key: default, type, own style, its type, scene. Changing a
+style makes `pw scene build` run the phases it touches. Icons are still drawn by code and a style cannot add any.
+
 ### Commands
 
 | Command | Reads | Writes |
 |---|---|---|
 | `pw scene check3d <name>` | maps, `brief.md`, `review.json` | `review.json`, and an empty brief when there is none |
+| `pw scene style <name>` | the default style | `styles/<name>/`, with every value commented out |
+| `pw scene learn <name>` | a finished scene that the owner approved | `ramps.json` of its style; a material that is there stays |
 | `pw scene maps <name>` | `model.py` | `maps/` and `scene.glb` (starts Blender; clear message when it is missing) |
 | `pw scene paint-prompt <name>` | maps, style | prompt text and the render to upload |
 | `pw scene pixels <name>` | maps, painting | `plan/`, and a warning for each thing that clearly moved (none does not prove that nothing did) |

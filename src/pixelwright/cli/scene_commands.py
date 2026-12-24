@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -17,6 +18,7 @@ from pixelwright import scene_layers as sl
 from pixelwright.cli.flow_commands import _guard, _project
 from pixelwright.cli.registry import Outcome, Param, PwError, command
 from pixelwright.guided import build as gd
+from pixelwright.guided import styles
 
 if TYPE_CHECKING:
     from pixelwright.guided.maps import Maps  # needs [scene3d]
@@ -24,6 +26,7 @@ if TYPE_CHECKING:
 ACTIONS = (
     "new", "show", "analyze", "scale", "sizes", "prompt", "compose", "layers", "maps", "pixels",
     "finish", "export", "build", "check3d",
+    "style", "learn",
 )  # fmt: skip
 
 
@@ -200,6 +203,24 @@ def _check3d(scene: sc.Scene) -> Outcome:
                    text=f"{folder.name}: {len(waiting)} open items: {path}")  # fmt: skip
 
 
+def _learn(scene: sc.Scene, root: Path) -> Outcome:
+    """The owner likes a finished scene: its colours by material go to the style's library."""
+
+    def work(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]) -> Outcome:
+        from pixelwright.guided import export as ge
+        from pixelwright.guided import finish as gf
+
+        light = gf.settings_from(raw, set(maps.light_groups()))
+        still, _ = ge.load_finish(folder / "finish", maps.scene_size, light)
+        owner = ge.load_plan(folder / "plan", maps.scene_size)["owner"].astype(int)
+        found = gf.ramps_by_material(gf.indexed(still), owner, maps)
+        path = styles.learn(root, (scene.guided or {}).get("style", styles.DEFAULT), found)
+        return Outcome(outputs=[str(path)], data={"materials": sorted(found)},
+                       text=f"{folder.name}: {len(found)} materials: {path}")  # fmt: skip
+
+    return _guided(scene, work, "finish")
+
+
 def _build(scene: sc.Scene, start: str | None) -> Outcome:
     """Every phase that is out of date, in order, then `review.html`."""
     if scene.guided is None:
@@ -232,7 +253,8 @@ def _build(scene: sc.Scene, start: str | None) -> Outcome:
     "scene",
     "scenes in layers: new, show, analyze, scale --at Y, sizes, prompt --at Y, compose, layers; "
     "from a 3D model: maps (runs Blender), pixels, finish, export, "
-    "or build, which runs those that are out of date; check3d reviews the model",
+    "or build, which runs those that are out of date; check3d reviews the model; "
+    "style <name> starts a style, learn <scene> adds the ramps of an approved scene to its style",
     Param("action", positional=True, required=True, choices=ACTIONS),
     Param("name", help="scene name: scenes/<name>.toml", positional=True),
     Param("background", help="new: background asset, e.g. scenes/crypt-bg"),
@@ -267,7 +289,14 @@ def cmd_scene(root: Path, a: dict[str, Any]) -> Outcome:
         path = sc.new_scene(project, name, a["background"], horizon=a["horizon"],
                             door_y=int(y), door_h=int(h), camera=a["camera"])  # fmt: skip
         return Outcome(outputs=[str(path)], text=f"scene {name}: {path}")
+    if action == "style":
+        made = styles.start(project.root, name)
+        return Outcome(outputs=[str(p) for p in made], text=f"style {name}: {made[0]}")
     scene = sc.load_scene(project, name)
+    if scene.guided is not None:
+        scene = replace(scene, guided=styles.resolve(project.root, scene.guided))
+    if action == "learn":
+        return _learn(scene, project.root)
     if action == "show":
         data = scene.to_dict()
         return Outcome(data=data, text=f"{name}: {len(scene.layers)} layer(s), horizon "
