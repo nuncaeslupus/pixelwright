@@ -1,5 +1,5 @@
 ---
-id: t-0fb058f6
+id: t-bf1f3b1e
 title: "T94: Measure the classics"
 label: "T94: measure the classics"
 priority: 5
@@ -18,7 +18,7 @@ uv run pytest tests/bench/test_classics.py -q
 ```
 
 ## Tests
-`test_measure_known_image_gives_known_numbers` in `tests/bench/test_classics.py`: a drawn image with two known ramps gives their length and contrast; image output inside the repository is refused
+`test_measure_known_image_gives_known_numbers` in `tests/bench/test_classics.py`: a drawn image with two known ramps gives their length and contrast; image output inside the repository is refused; `test_classics_report_covers_enough`: the published numbers in `docs/benchmarks/classics-2026-12.json` cover at least 200 screens
 
 ## Location
 benchmarks

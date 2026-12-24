@@ -1,14 +1,14 @@
 ---
-id: t-5800022e
+id: t-95f78ced
 title: "T88: Export for an engine"
 label: "T88: export for an engine"
 priority: 5
-deps: [t-36eb8284, t-612706fa]
+deps: [t-067e0a84]
 tags: [m8]
-touches: [src/pixelwright/guided/export.py]
+touches: [src/pixelwright/cli/scene_commands.py, src/pixelwright/scene_layers.py, src/pixelwright/guided/export.py]
 ---
 
-Phase 6: export for an engine, manifest, preview. Contract: `status/m8/spec.md` section 5; context: `status/m8/plan.md`.
+Phase 6: export for an engine, manifest, preview, masks from the 3D in scene layers, and `pw scene export`. Contract: `status/m8/spec.md` section 5; context: `status/m8/plan.md`.
 
 ## Acceptance gate
 Gate metric (from the plan): `new_colours == 0`.

@@ -1,9 +1,9 @@
 ---
-id: t-36413b43
+id: t-b70dfc83
 title: "T92: Light in the prompt"
 label: "T92: light in the prompt"
 priority: 5
-deps: [t-60728e4f]
+deps: [t-c3253708]
 requires: [human:gate]
 tags: [m8]
 touches: [src/pixelwright/cli/scene_commands.py, src/pixelwright/guided/prompt.py]

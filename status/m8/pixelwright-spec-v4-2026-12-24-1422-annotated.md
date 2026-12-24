@@ -1,6 +1,10 @@
-# Scenes guided by a 3D model — Specification
+# Scenes guided by a 3D model — Specification (annotated edition)
 
-> Readable copy of the specification: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-spec-v4-2026-12-24-1414-reader.html`](pixelwright-spec-v4-2026-12-24-1414-reader.html).
+> Generated 2026-12-24. This is the document with a **note slot** after every section that has text of its own. Read it in any Markdown app. To annotate, replace the `_(your notes…)_` placeholder under any section. When done, send the file back — notes are acted on.
+
+---
+
+# Spec
 
 ## Preamble & scope
 
@@ -19,6 +23,11 @@
 - r4: applied `pixelwright-spec-v3-2026-12-24-1332-notes.md`. Both questions closed (D-M8-16,
   D-M8-17); a model may start from plan and section views; light never adds colours; the game is 2D
   with the 3D scene underneath (D-M8-15); D-M8-18 marks where the engine starts. Approved the same day; sections 5 and 6 added with the plan
+
+<!-- -->
+
+> **✎ Notes** · `SPEC · intro`
+> _(your notes here — replace this line)_
 
 ## §1 Problem statement
 
@@ -57,12 +66,35 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
   what it wrote, and `pw scene build` leaves one `review.html` that opens in any browser (D-M8-17).
 - [ ] `paid_calls = 0`: no phase calls a paid service.
 
+<!-- -->
+
+> **✎ Notes** · `SPEC §1`
+> _(your notes here — replace this line)_
+
 ## §2 Systems & Impact
 
 ### The phases
 
-![diagram](pixelwright-spec-v4-2026-12-24-1414-img/01-the-phases-diagram.svg)
-
+```drawspec
+{"version": 1, "kind": "flow",
+ "nodes": [
+  {"id": "model", "text": "1 Scene model\nbrief, geometry, coherence review", "role": "start"},
+  {"id": "maps", "text": "2 Maps\nwhat the 3D knows"},
+  {"id": "paint", "text": "3 Painting\nany image model"},
+  {"id": "pixels", "text": "4 Pixel plan\nwhat each of the 320x180 pixels is"},
+  {"id": "finish", "text": "5 Finish\nicons, light, palette"},
+  {"id": "export", "text": "6 Export\nstill, and every part for later work", "role": "terminal"}
+ ],
+ "edges": [
+  {"from": "model", "to": "maps"},
+  {"from": "model", "to": "paint"},
+  {"from": "maps", "to": "pixels"},
+  {"from": "paint", "to": "pixels"},
+  {"from": "pixels", "to": "finish"},
+  {"from": "maps", "to": "finish"},
+  {"from": "finish", "to": "export"}
+ ]}
+```
 
 | Phase | What it does | What can be adjusted | Who does it |
 |---|---|---|---|
@@ -72,6 +104,11 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 | 4 Pixel plan | One owner per pixel, straight thin parts, stones with volume, even contrast | Contrast, joints, outlines, importance of an object | Script |
 | 5 Finish | Small props as icons, relighting, 256 colours | Weight of each light, darkness, tint | Script |
 | 6 Export | Background, flames, light masks, and the maps and plan at 320x180; a GIF as preview | Flicker | Script |
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › The phases`
+> _(your notes here — replace this line)_
 
 ### Maps and pixel plan are two things
 
@@ -102,6 +139,11 @@ possible: it is where a wrong pixel is easiest to explain.
 `contact` and `floor` are cheap and useful at once, so they enter the first version. `grain`
 waits until a scene needs it.
 
+<!-- -->
+
+> **✎ Notes** · `SPEC › Maps and pixel plan are two things`
+> _(your notes here — replace this line)_
+
 ### Affected systems
 
 | System | Type | Role | Needs changes? | Impact | Severity |
@@ -119,6 +161,11 @@ waits until a scene needs it.
 **Risk of inaction**: the approved look exists only as files on a shared folder. One careless
 edit loses it, and every new scene would copy and patch the scripts again.
 
+<!-- -->
+
+> **✎ Notes** · `SPEC › Affected systems`
+> _(your notes here — replace this line)_
+
 ## §3 Options
 
 ### Option A: Commit the scripts as an example (Conservative)
@@ -129,6 +176,11 @@ edit loses it, and every new scene would copy and patch the scripts again.
 - **Tradeoffs**: safe in a day, and versioned. The tavern's names and paths stay in the rules,
   there are no tests, and a second scene means editing code.
 - **Compatibility**: full.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › Option A: Commit the scripts as an example (Conservative)`
+> _(your notes here — replace this line)_
 
 ### Option B: A guided route inside pixelwright (Recommended)
 
@@ -141,6 +193,11 @@ edit loses it, and every new scene would copy and patch the scripts again.
   port must be proven not to change the approved look, and needs `scipy`.
 - **Compatibility**: additive. Existing scenes, assets and commands do not change.
 
+<!-- -->
+
+> **✎ Notes** · `SPEC › Option B: A guided route inside pixelwright (Recommended)`
+> _(your notes here — replace this line)_
+
 ### Option C: A separate tool that uses pixelwright
 
 - **Description**: a new repository for the 3D route; pixelwright stays a converter.
@@ -150,6 +207,11 @@ edit loses it, and every new scene would copy and patch the scripts again.
   and export, and every change would need two releases. It also contradicts the earlier decision
   that pixelwright holds the whole route from image to game.
 - **Compatibility**: full.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › Option C: A separate tool that uses pixelwright`
+> _(your notes here — replace this line)_
 
 ### Comparison
 
@@ -161,6 +223,11 @@ edit loses it, and every new scene would copy and patch the scripts again.
 | Compatibility | Full | Additive | Full |
 | Maintenance | Grows with each scene | One place | Two places |
 
+<!-- -->
+
+> **✎ Notes** · `SPEC › Comparison`
+> _(your notes here — replace this line)_
+
 ## §4 Recommendation
 
 **Recommended option**: Option B. It is the only one where a second scene needs settings and
@@ -168,6 +235,11 @@ not code, and most of what it needs around it already exists.
 
 **Immediate next action**: after approval, `design` writes the task plan. Its first task
 freezes the approved tavern as test data, so that every later step is measured against it.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC §4`
+> _(your notes here — replace this line)_
 
 ### Decisions
 
@@ -284,6 +356,11 @@ freezes the approved tavern as test data, so that every later step is measured a
   export would be a project of its own. A small test in a real engine proves that the export is
   complete (plan, T93).
 
+<!-- -->
+
+> **✎ Notes** · `SPEC › Decisions`
+> _(your notes here — replace this line)_
+
 ### Out of scope
 
 - Final animation of light, shadows, smoke, water or characters (D-M8-11 prepares it).
@@ -293,6 +370,11 @@ freezes the approved tavern as test data, so that every later step is measured a
 - Scenes wider than one screen. A long room looks wrong in a single flat view, and the classics
   bent the floor as if the camera turned. The 3D could render that bend, so nothing here may
   assume a flat view beyond the camera in the maps. It gets its own test later.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › Out of scope`
+> _(your notes here — replace this line)_
 
 ### Order of the test scenes
 
@@ -306,9 +388,19 @@ freezes the approved tavern as test data, so that every later step is measured a
 This milestone needs 1 and 2. The others are the next steps, in this order unless the owner
 changes it.
 
+<!-- -->
+
+> **✎ Notes** · `SPEC › Order of the test scenes`
+> _(your notes here — replace this line)_
+
 ### Open questions
 
 None. Q1 became D-M8-16 and Q2 became D-M8-17.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › Open questions`
+> _(your notes here — replace this line)_
 
 ## §5 Contracts
 
@@ -326,9 +418,15 @@ scenes/<name>/finish/        phase 5: still.png, palette.gpl, ramps.json
 scenes/<name>/export/        phase 6, see below
 ```
 
+<!-- -->
+
+> **✎ Notes** · `SPEC › Files of a scene`
+> _(your notes here — replace this line)_
+
 ### maps/
 
-`maps.npz`, at a whole multiple (4 or more) of the scene's size, all arrays the same height and width:
+`maps.npz`. Each array is a whole multiple of the scene's size: 4 or more, or 2 or more for light, which
+is smooth. `contact` and `floor` are optional; a phase that needs one says so when it is missing.
 
 | Array | Type | Meaning |
 |---|---|---|
@@ -342,15 +440,20 @@ scenes/<name>/export/        phase 6, see below
 ```json
 {"version": 1, "size": [1920, 1080], "scene_size": [320, 180],
  "camera": {"eye": [0, 0, 1.6], "tilt": 0, "focal_px": 230, "horizon": 80},
- "lights": [{"group": "moon", "kind": "sun", "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff"}],
+ "lights": [{"group": "moon", "kind": "sun", "position": [-5, 8.3, 2], "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff"}],
  "objects": [{"id": 12, "name": "bench leg", "role": "thin", "material": "oak",
               "group": "bench", "importance": 0.2,
-              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]]}]}
+              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]], "width": [0.09, 0.09]}]}
 ```
 
-A reader refuses an unknown `version`, a missing array or a size that is not a whole multiple, and
+A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
 names what is wrong. `name` is only for messages. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › maps/`
+> _(your notes here — replace this line)_
 
 ### Commands
 
@@ -365,6 +468,11 @@ data: no pickled arrays, and paths stay inside the project.
 | `pw scene build <name> [--from P]` | the scene file | runs what changed, then `review.html` |
 
 Each prints the paths it wrote, and the same as JSON with `--json`, like the other `pw` commands.
+
+<!-- -->
+
+> **✎ Notes** · `SPEC › Commands`
+> _(your notes here — replace this line)_
 
 ### export/, for a game engine
 
@@ -384,6 +492,11 @@ A quick proof on the tavern with a flat sprite kept the 256 colours and hid the 
 but lit the side facing away from the window and let the shadow leave the moonlight. A real engine
 gets both right from the same data, which is one more reason to leave this part to it (D-M8-18).
 
+<!-- -->
+
+> **✎ Notes** · `SPEC › export/, for a game engine`
+> _(your notes here — replace this line)_
+
 ## §6 Risks & Validation
 
 | Risk | Likelihood | Impact | Mitigation | Validation |
@@ -392,7 +505,13 @@ gets both right from the same data, which is one more reason to leave this part 
 | Rules tuned on one tavern fail on an exterior | High | High | The square is built before the defaults are called final; failures become rules by role | manual: owner's side-by-side judgement |
 | The painting moves things away from the 3D | Med | High | Measure the drift between painting edges and object edges, and warn with the object's name | unit: a shifted painting is reported |
 | Blender is missing or a different version | Med | Med | It is only needed for `pw scene maps`; every other phase works from saved maps | unit: message when it is absent |
-| `scipy` makes the install heavier | Low | Low | Optional extra `[scene3d]`; the rest of `pw` never imports it | unit: import check without it |
-| Test files make the repository heavy | Med | Med | Frozen tavern at most 8 MB; later scenes keep maps at 4x, compressed | size gate in T83 |
+| `scipy` and OpenCV make the install heavier | Low | Low | Optional extra `[scene3d]`; the rest of `pw` never imports it | unit: import check without it |
+| Test files make the repository heavy | Med | Med | Frozen tavern at most 12 MB; later scenes keep maps at 4x, compressed | size gate in T83 |
 | Commercial art ends up in the repository | Low | High | The measuring script writes only numbers and refuses an output folder inside the repository for images | unit, and a look at the diff |
 | The light in the painting contradicts the 3D | Med | Med | Lit render and list of lights in the prompt (T92). Undo: the plain render still works | manual: same scene painted both ways |
+
+<!-- -->
+
+> **✎ Notes** · `SPEC §6`
+> _(your notes here — replace this line)_
+

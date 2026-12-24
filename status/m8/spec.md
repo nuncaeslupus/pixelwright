@@ -344,7 +344,8 @@ scenes/<name>/export/        phase 6, see below
 
 ### `maps/`
 
-`maps.npz`, at a whole multiple (4 or more) of the scene's size, all arrays the same height and width:
+`maps.npz`. Each array is a whole multiple of the scene's size: 4 or more, or 2 or more for light, which
+is smooth. `contact` and `floor` are optional; a phase that needs one says so when it is missing.
 
 | Array | Type | Meaning |
 |---|---|---|
@@ -358,13 +359,13 @@ scenes/<name>/export/        phase 6, see below
 ```json
 {"version": 1, "size": [1920, 1080], "scene_size": [320, 180],
  "camera": {"eye": [0, 0, 1.6], "tilt": 0, "focal_px": 230, "horizon": 80},
- "lights": [{"group": "moon", "kind": "sun", "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff"}],
+ "lights": [{"group": "moon", "kind": "sun", "position": [-5, 8.3, 2], "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff"}],
  "objects": [{"id": 12, "name": "bench leg", "role": "thin", "material": "oak",
               "group": "bench", "importance": 0.2,
-              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]]}]}
+              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]], "width": [0.09, 0.09]}]}
 ```
 
-A reader refuses an unknown `version`, a missing array or a size that is not a whole multiple, and
+A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
 names what is wrong. `name` is only for messages. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
 
@@ -408,7 +409,7 @@ gets both right from the same data, which is one more reason to leave this part 
 | Rules tuned on one tavern fail on an exterior | High | High | The square is built before the defaults are called final; failures become rules by role | manual: owner's side-by-side judgement |
 | The painting moves things away from the 3D | Med | High | Measure the drift between painting edges and object edges, and warn with the object's name | unit: a shifted painting is reported |
 | Blender is missing or a different version | Med | Med | It is only needed for `pw scene maps`; every other phase works from saved maps | unit: message when it is absent |
-| `scipy` makes the install heavier | Low | Low | Optional extra `[scene3d]`; the rest of `pw` never imports it | unit: import check without it |
-| Test files make the repository heavy | Med | Med | Frozen tavern at most 8 MB; later scenes keep maps at 4x, compressed | size gate in T83 |
+| `scipy` and OpenCV make the install heavier | Low | Low | Optional extra `[scene3d]`; the rest of `pw` never imports it | unit: import check without it |
+| Test files make the repository heavy | Med | Med | Frozen tavern at most 12 MB; later scenes keep maps at 4x, compressed | size gate in T83 |
 | Commercial art ends up in the repository | Low | High | The measuring script writes only numbers and refuses an output folder inside the repository for images | unit, and a look at the diff |
 | The light in the painting contradicts the 3D | Med | Med | Lit render and list of lights in the prompt (T92). Undo: the plain render still works | manual: same scene painted both ways |
