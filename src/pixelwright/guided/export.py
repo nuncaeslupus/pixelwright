@@ -44,6 +44,7 @@ SEEN = 6  # levels: a sprite is opaque where it differs this much from what is b
 QUIET = 4  # levels: a pixel that moves less than this keeps its colour, so flat areas do not blink
 HUE = (1.0, 2.5, 2.5)  # a lamp makes things lighter or darker, not another colour
 NOTHING = 65535  # distance where there is no object, such as open sky
+LIGHT_CURVE = ("dark", "bright", "floor", "gain", "tint", "props")  # what an engine works out again
 
 
 @dataclass(frozen=True)
@@ -398,8 +399,7 @@ def _manifest(
         "normal": {"file": "normal.png", "zero": 128, "one": 127},
         "light_is": "most * (value / 255) ** 2",
         "lights": lights,
-        "light_curve": {k: v for k, v in asdict(lit).items()
-                        if k not in ("lights", "hide", "colours", "shared", "ramps", "optional")},
+        "light_curve": {name: getattr(lit, name) for name in LIGHT_CURVE},
         "flames": [
             {"name": s.name, "group": s.group, "file": f"flames/{s.name}.png", "at": list(s.at),
              "size": [s.frames[0].shape[1], s.frames[0].shape[0]], "frames": len(s.frames),

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import time
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -20,6 +20,7 @@ from pixelwright.cli.flow_commands import _guard, _project
 from pixelwright.cli.registry import Outcome, Param, PwError, command
 from pixelwright.guided import build as gd
 from pixelwright.guided import styles
+from pixelwright.guided.look import LOOK, with_look
 
 if TYPE_CHECKING:
     from pixelwright.guided.maps import Maps  # needs [scene3d]
@@ -27,8 +28,19 @@ if TYPE_CHECKING:
 ACTIONS = (
     "new", "show", "analyze", "scale", "sizes", "prompt", "compose", "layers", "maps", "pixels",
     "finish", "export", "build", "check3d",
-    "style", "learn",
+    "style", "learn", "paint-prompt", "desk",
 )  # fmt: skip
+
+
+def _with_look(scene: sc.Scene, settings: dict[str, Any]) -> dict[str, Any]:
+    """What a person set on the light desk goes over the scene's own settings."""
+    path = scene.path.with_suffix("") / LOOK
+    if not path.is_file():
+        return settings
+    try:
+        return with_look(settings, json.loads(path.read_text(encoding="utf-8")))
+    except (OSError, ValueError, AttributeError, TypeError) as exc:
+        raise PwError("invalid", f"{path}: not a look of the light desk ({exc})") from exc
 
 
 def _states(raw: list[str]) -> dict[str, str]:
@@ -65,7 +77,12 @@ def _guided(
             picture = image.convert("RGB")
     except (OSError, Image.DecompressionBombError) as exc:
         raise PwError("invalid", f"{painting}: not a readable picture ({exc})") from exc
-    return work(folder, maps, picture, settings)
+    try:
+        return work(folder, maps, picture, settings)
+    except guided.GuidedError as exc:
+        if "[guided.finish" in str(exc) and (folder / LOOK).is_file():
+            raise PwError("invalid", f"{exc} (look for it in {folder / LOOK} too)") from exc
+        raise
 
 
 def _maps(scene: sc.Scene, older: str | None) -> Outcome:
@@ -98,16 +115,63 @@ def _maps(scene: sc.Scene, older: str | None) -> Outcome:
 
 def _pixels(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]) -> Outcome:
     """Phase 4: maps and painting in, `plan/` out."""
+    from pixelwright.guided import blend
     from pixelwright.guided import pixels as gp
 
-    plan = gp.make_plan(maps, painting, gp.settings_from(raw))
+    settings = gp.settings_from(raw)
+    plan = gp.make_plan(maps, painting, settings)
     paths = gp.save_plan(plan, folder / "plan")
+    warnings = list(plan.warnings)
+    for name, path in blend.others(folder).items():
+        other = gp.make_plan(maps, blend.open_painting(path), settings)
+        paths += gp.save_plan(other, folder / "plan" / name)
+        warnings += [f"{path.name}: {told}" for told in other.warnings]
     drawn = len(set(plan.drawn.ravel().tolist()) - {0})
     data = {"things": len(set(plan.owner.ravel().tolist())), "drawn_from_the_3d": drawn,
-            "candles": len(plan.candles), "moved": len(plan.warnings)}  # fmt: skip
-    return Outcome(outputs=[str(p) for p in paths], data=data, warnings=plan.warnings,
+            "candles": len(plan.candles), "moved": len(warnings)}  # fmt: skip
+    return Outcome(outputs=[str(p) for p in paths], data=data, warnings=warnings,
                    text=f"{folder.name}: {data['things']} things, {drawn} thin ones drawn from the "
                    f"3D: {paths[0].parent}")  # fmt: skip
+
+
+def _chosen(
+    folder: Path, maps: Maps, painting: Image.Image, picture: Any, background: Any, settings: Any
+) -> tuple[Image.Image, Any, Any]:
+    """The painting and its plan, or the mix of several that the settings ask for."""
+    from pixelwright.guided import blend
+    from pixelwright.guided.pixels import load_plan
+
+    if settings.paint.plain:
+        return painting, picture, background
+    plans = {blend.MAIN: (picture, background)}
+    for name in settings.paint.names & set(blend.others(folder)):
+        plans[name] = load_plan(folder / "plan" / name, maps.scene_size)
+    painting, (picture, background) = blend.blended(folder, maps, painting, settings.paint, plans)
+    return painting, picture, background
+
+
+def _desk(scene: sc.Scene, before: Mapping[str, Any], look: str | None) -> Outcome:
+    """The page with sliders, or the look that a person copied from it. `before`: without look."""
+
+    def work(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]) -> Outcome:
+        from pixelwright.guided import desk as gk
+        from pixelwright.guided import finish as gf
+
+        groups = set(maps.light_groups())
+        if look is not None:
+            text = look if look.lstrip().startswith("{") else Path(look).read_text(encoding="utf-8")
+            kept = folder / LOOK
+            kept.write_text(
+                json.dumps(gk.check_look(text, maps, folder), indent=1) + "\n", encoding="utf-8"
+            )
+            return Outcome(outputs=[str(kept)], text=f"{folder.name}: {kept}; now `pw scene build`")
+        plain = gf.settings_from(before.get("finish", {}), groups)
+        path = folder / gk.PAGE
+        made = gk.page(folder, maps, painting, plain, gf.settings_from(raw, groups))
+        path.write_text(made, encoding="utf-8")
+        return Outcome(outputs=[str(path)], text=f"{folder.name}: open {path} in a browser")
+
+    return _guided(scene, work, "finish")
 
 
 def _finish(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]) -> Outcome:
@@ -117,10 +181,14 @@ def _finish(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]
 
     settings = gf.settings_from(raw, set(maps.light_groups()))
     picture, background = load_plan(folder / "plan", maps.scene_size)
+    painting, picture, background = _chosen(folder, maps, painting, picture, background, settings)
     result = gf.finish(maps, painting, picture, background, settings)
     paths = gf.save_finish(result, folder / "finish")
     data = {"colours": len(result.still.palette), "ramps": len(result.ramps)}
-    return Outcome(outputs=[str(p) for p in paths], data=data,
+    here = set(maps.light_groups()) | {t.group for t in maps.things.values()}
+    lacks = sorted(set(settings.optional) - here)
+    warnings = [f"the style speaks of {', '.join(lacks)}: not in this scene"] if lacks else []
+    return Outcome(outputs=[str(p) for p in paths], data=data, warnings=warnings,
                    text=f"{folder.name}: {data['colours']} colours, {data['ramps']} ramps: "
                    f"{paths[0]}")  # fmt: skip
 
@@ -136,6 +204,9 @@ def _export(
     look = ge.settings_from(sc.table((scene.guided or {}).get("preview", {}), "guided.preview"))
     plan = ge.load_plan(folder / "plan", maps.scene_size)
     still, behind = ge.load_finish(folder / "finish", maps.scene_size, light)
+    painting, plan["picture"], _ = _chosen(
+        folder, maps, painting, plan["picture"], plan["picture"], light
+    )
     result = ge.export(maps, painting, plan, still, behind, light, look)
     paths = ge.save_export(result, folder)
     data = {"flames": len(result.sprites), "colours": len(result.palette),
@@ -175,6 +246,40 @@ def _waiting(folder: Path) -> list[str]:
     if review and review.get("model") != version_of(folder / "maps"):
         out.append("the review of the 3D is of an earlier model: pw scene check3d")
     return out
+
+
+def _paint_prompt(scene: sc.Scene, root: Path) -> Outcome:
+    """Phase 3 is done by an image model or a person: this makes all they need."""
+    if scene.guided is None:
+        raise PwError("invalid", f"{scene.name}: only a scene with a [guided] table is painted")
+    guided.require_extra()
+    from pixelwright.guided import blender as gb
+    from pixelwright.guided import finish as gf
+    from pixelwright.guided import prompt as gp
+    from pixelwright.guided.check3d import BRIEF, read_brief
+    from pixelwright.guided.maps import load_maps
+
+    folder = scene.path.with_suffix("")
+    maps = load_maps(folder / "maps")
+    raw = sc.table(scene.guided.get("finish", {}), "guided.finish")
+    light = gf.settings_from(raw, set(maps.light_groups()))
+    style = styles.text(root, scene.guided.get("style", styles.DEFAULT), styles.PROMPT)
+    said = gp.text(maps, style, read_brief(folder / BRIEF), light)
+    out = folder / gp.FOLDER
+    out.mkdir(exist_ok=True)
+    (out / gp.TEXT).write_text(said, encoding="utf-8")
+    paths = [out / gp.TEXT, *(out / name for name in gb.TO_PAINT)]
+    model = folder / "model.py"
+    made = min((p.stat().st_mtime for p in paths[1:] if p.is_file()), default=0.0)
+    beside = [p.stat().st_mtime for p in folder.rglob("*.py")]
+    if not all(p.is_file() for p in paths[1:]) or made < max(beside, default=0.0):
+        try:
+            gb.render_to_paint(model, out, (scene.width, scene.viewport[1]))
+        except gb.BlenderMissing as exc:
+            raise PwError("missing", f"{paths[0]} is written, its renders not: {exc}") from exc
+    order = [found.group for found in gp.lights(maps, light)]
+    return Outcome(outputs=[str(p) for p in paths], data={"lights": order},
+                   text=f"{folder.name}: {paths[0]}, to send with one of the renders")  # fmt: skip
 
 
 def _check3d(scene: sc.Scene) -> Outcome:
@@ -272,6 +377,8 @@ def _build(scene: sc.Scene, start: str | None) -> Outcome:
     "scenes in layers: new, show, analyze, scale --at Y, sizes, prompt --at Y, compose, layers; "
     "from a 3D model: maps (runs Blender), pixels, finish, export, "
     "or build, which runs those that are out of date; check3d reviews the model; "
+    "paint-prompt writes what the painter gets; "
+    "desk makes a page with sliders for light and colour, and --look keeps what it copies; "
     "style <name> starts a style, learn <scene> adds the ramps of an approved scene to its style",
     Param("action", positional=True, required=True, choices=ACTIONS),
     Param("name", help="scene name: scenes/<name>.toml", positional=True),
@@ -292,6 +399,7 @@ def _build(scene: sc.Scene, start: str | None) -> Outcome:
     Param("apply", "bool", help="analyze: write the estimated horizon to the scene file"),
     Param("compare", help="maps: a folder with older maps; render twice and say what changed"),
     Param("from", help="build: start again at this phase", choices=gd.PHASES),
+    Param("look", help="desk: keep this look, the settings that the page copies: text or a file"),
     Param("zoom", "int", help="layers: scale the preview GIF by this whole factor", default=1),
 )
 @_guard
@@ -312,7 +420,14 @@ def cmd_scene(root: Path, a: dict[str, Any]) -> Outcome:
         return Outcome(outputs=[str(p) for p in made], text=f"style {name}: {made[0]}")
     scene = sc.load_scene(project, name)
     if scene.guided is not None:
-        scene = replace(scene, guided=styles.resolve(project.root, scene.guided))
+        before = styles.resolve(project.root, scene.guided)
+        # a new look takes the place of the old one, whatever that one says
+        now = before if action == "desk" and a["look"] is not None else _with_look(scene, before)
+        scene = replace(scene, guided=now)
+        if action == "desk":
+            return _desk(scene, before, a["look"])
+    if action == "desk":
+        raise PwError("invalid", f"{name}: only a scene with a [guided] table has a desk")
     if action == "learn":
         return _learn(scene, project.root)
     if action == "show":
@@ -372,6 +487,8 @@ def cmd_scene(root: Path, a: dict[str, Any]) -> Outcome:
                        text=text)  # fmt: skip
     if action in gd.PHASES:
         return _phase(scene, action, a["compare"])
+    if action == "paint-prompt":
+        return _paint_prompt(scene, project.root)
     if action == "check3d":
         return _check3d(scene)
     if action == "build":

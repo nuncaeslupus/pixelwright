@@ -6,6 +6,7 @@ priority: 5
 deps: [t-c3253708]
 requires: [human:gate]
 tags: [m8]
+status: merged
 touches: [src/pixelwright/cli/scene_commands.py, src/pixelwright/guided/prompt.py]
 ---
 

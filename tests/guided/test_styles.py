@@ -83,6 +83,8 @@ def test_lights_of_a_style_and_of_a_scene_are_joined(tmp_path: Path) -> None:
         ("", {"style": "other"}, "pw scene style other"),
         ("", {"style": 3}, "must be a name"),
         ("", {"pixels": 3}, "guided.pixels: expected a table"),
+        ("[finish]\nlights.fire = { weigth = 1 }\n", {}, "lights cannot be"),
+        ("", {"finish": {"lights": 3}}, "table of light groups"),
     ],
 )
 def test_wrong_style_is_said(tmp_path: Path, text: str, guided: dict[str, Any], says: str) -> None:

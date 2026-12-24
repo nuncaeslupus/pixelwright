@@ -66,6 +66,8 @@ def resolve(root: Path, guided: Mapping[str, Any]) -> dict[str, Any]:
         if values:
             out[phase] = values
     finish = out.setdefault("finish", {})
+    if not isinstance(finish.get("lights", {}), Mapping):
+        raise GuidedError("[guided.finish] lights must be a table of light groups")
     mine = guided.get("finish", {})  # a style may speak of groups that this scene lacks
     spare = set(finish.get("lights", {})) - set(mine.get("lights", {}))
     if "hide" not in mine and isinstance(finish.get("hide"), list):
@@ -117,6 +119,11 @@ def _known(own: Mapping[str, Any], default: Mapping[str, Any], path: Path) -> No
                     raise GuidedError(f"{path}: [{phase}] has no setting {key!r}")
                 else:
                     good = isinstance(value, int | float) and not isinstance(value, bool)
+                if key == "lights" and good:
+                    good = all(
+                        isinstance(light, dict) and not set(light) - {"weight", "tint"}
+                        for light in value.values()
+                    )
                 if not good:
                     raise GuidedError(f"{path}: [{phase}] {key} cannot be {value!r}")
 

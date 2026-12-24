@@ -34,6 +34,11 @@ floor = 0.42  # how much of the painting is left in the dark
 gain = 1.12  # how much lighter than painted beside a lamp
 tint = 0.4  # how much light and darkness change the colours
 props = 0.33  # what the player looks for is never darker than this (0-1)
+patch = 1.0  # how strong the sun or moon that the painter laid on the ground stays
+brightness = 0.0  # lightness (0-100) more or less in the finished picture
+contrast = 0.0  # 0.1 is 10 % more
+saturation = 1.0
+warmth = 0.0  # above 0 warmer, below 0 cooler
 colours = 256
 
 [preview]

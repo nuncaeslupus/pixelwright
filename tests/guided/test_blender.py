@@ -13,6 +13,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from pixelwright.cli import main
 from pixelwright.cli.registry import EXIT_VALIDATION
@@ -186,6 +187,26 @@ def test_real_blender_reads_modifiers_and_ignores_hidden_lamps(tmp_path: Path) -
     assert crate.box is not None
     assert np.allclose(crate.box, [[-1.5, 5.5, 0], [1.5, 6.5, 1]], atol=1e-3)
     assert (maps["object"][:, : 32 * blender.EDGES] == crate.id).any()
+
+
+def test_real_blender_makes_the_pictures_to_paint(tmp_path: Path) -> None:
+    try:
+        blender.find_blender()
+    except blender.BlenderMissing:
+        pytest.skip("no Blender here")
+    model = tmp_path / "model.py"
+    red = (
+        "m = bpy.data.materials.new('red'); m.diffuse_color = (0.8, 0.05, 0.05, 1)\n"
+        "crate.data.materials.append(m)\n"
+    )
+    model.write_text(ROOM + red, encoding="utf-8")
+    blender.render_to_paint(model, tmp_path / "out", (64, 36))
+    plain, lit = (
+        np.asarray(Image.open(tmp_path / "out" / name)).astype(int) for name in blender.TO_PAINT
+    )
+    assert plain.shape == lit.shape == (36 * blender.EDGES, 64 * blender.EDGES, 3)
+    assert (plain[..., 0] > 2 * plain[..., 1]).mean() > 0.01  # the crate, in its plain colour
+    assert np.median(plain) > 1.5 * np.median(lit)  # daylight against one lamp
 
 
 @pytest.mark.parametrize(

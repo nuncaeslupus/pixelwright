@@ -26,8 +26,8 @@ PAGE = "review.html"
 PAINTING = 4  # the painting is shown this many times the size of the scene
 
 _MAPS = ("maps/maps.npz", "maps/objects.json")
-_PIXELS = (*_MAPS, "painting.png")
-_FINISH = (*_PIXELS, "plan/plan.npz", "plan/pixels.png")
+_PIXELS = (*_MAPS, "painting.png", "paintings/*")
+_FINISH = (*_PIXELS, "plan/plan.npz", "plan/pixels.png", "plan/*/*.npz", "plan/*/pixels.png")
 _READS = {  # files of the scene's folder
     "maps": (),  # all that is beside the model
     "pixels": _PIXELS,
@@ -46,14 +46,14 @@ _SETTINGS = {"maps": (), "pixels": ("pixels",), "finish": ("finish",),
              "export": ("finish", "preview")}  # fmt: skip
 _WRITES = {
     "maps": (*_MAPS, "scene.glb"),
-    "pixels": ("plan/*",),
+    "pixels": ("plan/*", "plan/*/*"),
     "finish": ("finish/*",),
     "export": ("export/*", "export/flames/*"),
 }
 
 
 def _matches(folder: Path, pattern: str) -> list[Path]:
-    return list(folder.glob(pattern)) if pattern.endswith("*") else [folder / pattern]
+    return list(folder.glob(pattern)) if "*" in pattern else [folder / pattern]
 
 
 def _digests(folder: Path, patterns: tuple[str, ...]) -> dict[str, str]:
@@ -186,7 +186,19 @@ class Record:
 
 def _beside_the_model(folder: Path) -> tuple[str, ...]:
     """What `model.py` may use: code, pictures and data in its folder, but not our own files."""
-    ours = {"maps", "plan", "finish", "export", "__pycache__", RECORD, "review.json", "scene.glb"}
+    ours = {
+        "maps",
+        "to-paint",
+        "paintings",
+        "look.json",
+        "plan",
+        "finish",
+        "export",
+        "__pycache__",
+        RECORD,
+        "review.json",
+        "scene.glb",
+    }
     names = [
         path.relative_to(folder).as_posix()
         for path in folder.rglob("*")

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>@@TITLE@@ light desk</title>
+<meta name="claude:search" content="A light desk for a pixel art scene. Sliders change each light, the shadows and the colour, and a click on any object takes it from another painting of the scene. Looks can be compared, undone and copied as settings. Similar to a photo editor or a stage lighting mixer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dcd8e3,#1b1924);--ink:light-dark(#221d2b,#efeaf4);--soft:light-dark(#5a5266,#aaa2b8);--key:light-dark(#fff,#2e2a3b);--line:light-dark(#bdb6c9,#443e55);--on:light-dark(#8f2f1d,#ffb27a);--onink:light-dark(#fff,#2a130a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;overflow-x:clip}
+main{display:grid;grid-template-columns:minmax(0,1fr);max-width:1700px;margin:auto}
+.stage{position:sticky;top:0;z-index:2;background:var(--bg);padding-bottom:8px}
+canvas{display:block;width:100%;image-rendering:pixelated;cursor:pointer;background:#120d14}
+.pad{padding-inline:16px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:8px}
+h1{font-size:26px;line-height:1.1;margin:14px 0 4px;font-weight:600}h2{font-size:17px;margin:22px 0 6px;font-weight:600}
+p{margin:0 0 6px;color:var(--soft);font-size:14px;max-width:65ch}
+button{font:500 15px system-ui,sans-serif;color:var(--ink);background:var(--key);border:0;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed=true]{background:var(--on);color:var(--onink)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+.seg{display:flex;gap:4px}.seg button{flex:1;padding:0 8px}
+label{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:15px;--c:var(--on)}
+label output{color:var(--soft);font-variant-numeric:tabular-nums;font-size:14px}
+input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--c);cursor:pointer}
+#pick{min-height:44px;font-size:15px}#pick b{font-weight:600;margin-right:4px}
+#pick button{min-height:40px;padding:0 11px;font-size:14px}
+textarea{width:100%;height:90px;font:13px ui-monospace,monospace;background:var(--key);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px}
+.foot{padding-bottom:40px}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 340px}.stage{align-self:start}.stage canvas{max-height:calc(100vh - 120px);object-fit:contain;object-position:left top}aside{height:100vh;overflow-y:auto;border-left:1px solid var(--line)}}
+@media(max-width:899px){.stage #pick{font-size:14px}}
+</style></head><body><main>
+<section class="stage"><canvas id="view" role="img" aria-label="The scene with the chosen light"></canvas>
+<div class="bar pad" id="pick" aria-live="polite"></div>
+<div class="bar pad"><button id="undo">Undo</button><button id="redo">Redo</button><button id="cmp">Hold for before</button><button id="keep">Keep this look</button><button id="copy">Copy settings</button></div></section>
+<aside class="pad foot"><h1>@@TITLE@@ light desk</h1><p>Move the sliders until you like the scene, then copy the settings and give them to your agent, or to <code>pw scene desk --look</code>.</p>
+<h2>Start from</h2><div class="bar" id="looks" style="padding:0"></div>
+<div id="paintings"><h2>Painting</h2><div class="bar" id="base" style="padding:0"></div>
+<label for="mix" style="margin-top:12px"><span>Blend with <span id="mixname"></span></span><output id="mix-o"></output><input type="range" id="mix" min="0" max="100"></label>
+<div class="bar" id="second" style="padding:0"></div></div>
+<div id="sliders"></div>
+<h2>Settings</h2><p>Paste settings here to see them.</p><textarea id="text" spellcheck="false" aria-label="Settings"></textarea><div class="bar"><button id="use">Use these</button><span id="told" role="status"></span></div>
+<p style="margin-top:20px">This is the picture before it is reduced to the colours of the scene, so a few tones move slightly in the final one.</p></aside></main>
+<script id="data" type="application/json">@@DATA@@</script>
+<script>{
+const D=JSON.parse(document.getElementById('data').textContent),[W,H]=D.size,N=W*H,$=i=>document.getElementById(i),SRC=Object.keys(D.paintings),LAMPS=D.lamps,F=D.fixed,GROUND='Sun or moon on the ground';
+const say=s=>{s=s.replace(D.material,'all ').replace(/[_-]/g,' ');return s[0].toUpperCase()+s.slice(1)},copy=o=>JSON.parse(JSON.stringify(o)),round=(v,n=4)=>+v.toFixed(n);
+// --- what can be moved: a setting of the scene, shown as a person would say it
+const plain=(id,text,lo,hi,k,times,unit)=>({id,text,lo,hi,unit,get:q=>q[k]*times,set:(q,v)=>q[k]=round(v/times)});
+const S=[['Lights',LAMPS.flatMap(({name:g})=>{const one=D.scene.lights[g].weight||1;return[
+{id:'weight-'+g,text:say(g),lo:0,hi:400,unit:'%',lamp:g,get:q=>q.lights[g].weight/one*100,set:(q,v)=>q.lights[g].weight=round(v/100*one)},
+{id:'tint-'+g,text:say(g)+', colour',lo:0,hi:250,unit:'%',lamp:g,get:q=>q.lights[g].tint*100,set:(q,v)=>q.lights[g].tint=round(v/100)}]})],
+['Shadows',[{id:'depth',text:'How dark they get',lo:0,hi:95,unit:'%',get:q=>100-q.floor*100,set:(q,v)=>q.floor=round(1-v/100)},
+{id:'reach',text:'How far light reaches',lo:25,hi:400,unit:'%',get:q=>D.scene.dark/q.dark*100,set:(q,v)=>{q.dark=round(D.scene.dark*100/v,6);q.bright=round(D.scene.bright*100/v,6)}},
+plain('gain','Brightness beside a lamp',80,150,'gain',100,'%'),...(LAMPS.some(l=>l.sun)?[plain('patch','Painted '+GROUND.toLowerCase(),0,200,'patch',100,'%')]:[])]],
+['Colour',[plain('brightness','Brightness',-25,25,'brightness',1,''),plain('contrast','Contrast',-50,50,'contrast',100,''),plain('saturation','Saturation',0,200,'saturation',100,'%'),plain('warmth','Cooler or warmer',-20,20,'warmth',1,'')]]];
+const ALL=S.flatMap(s=>s[1]),LOOKS={'As in the scene file':D.scene};if(JSON.stringify(D.now)!==JSON.stringify(D.scene))LOOKS['Kept look']=D.now;
+for(const s of SRC)if(s!==D.scene.paint.base)LOOKS['Painting: '+say(s)]={...copy(D.scene),paint:{...copy(D.scene.paint),base:s,with:'',amount:0}};
+// --- colour: the same CIELAB and the same steps as `Relight` in finish.py
+const G=new Float64Array(256).map((_,i)=>{const c=i/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4}),f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116,fi=t=>{const q=t*t*t;return q>.008856?q:(t-16/116)/7.787},g=c=>c<=0?0:c>=1?255:255*(c<=.0031308?12.92*c:1.055*c**(1/2.4)-.055),clip=(v,a,b)=>v<a?a:v>b?b:v,smooth=t=>{t=clip(t,0,1);return t*t*(3-2*t)};
+function toLab(px){const o=new Float32Array(N*3);for(let i=0;i<N;i++){const r=G[px[i*4]],e=G[px[i*4+1]],b=G[px[i*4+2]],x=f((.412453*r+.35758*e+.180423*b)/.950456),Y=.212671*r+.71516*e+.072169*b,y=f(Y),z=f((.019334*r+.119193*e+.950227*b)/1.088754);o[i*3]=Y>.008856?116*y-16:903.3*Y;o[i*3+1]=500*(x-y);o[i*3+2]=200*(y-z)}return o}
+const KERNEL=(()=>{const k=[];for(let i=-5;i<=5;i++)k.push(Math.exp(-i*i/2.88));const s=k.reduce((a,b)=>a+b);return k.map(v=>v/s)})(),mirror=(i,n)=>i<0?-i-1:i>=n?2*n-1-i:i,SUN=LAMPS.find(l=>l.sun);
+function patchOf(lab){const a=new Float32Array(N),b=new Float32Array(N),o=new Float32Array(N);if(!SUN)return o;for(let i=0;i<N;i++)a[i]=flag[i]&2&&lab[i*3]>50&&lab[i*3+2]<-8?1:0;
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=0;for(let k=-5;k<=5;k++)v+=KERNEL[k+5]*a[mirror(y+k,H)*W+x];b[y*W+x]=v}for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=0;for(let k=-5;k<=5;k++)v+=KERNEL[k+5]*b[y*W+mirror(x+k,W)];o[y*W+x]=clip(1.6*v,0,1)}return o}
+const light=(()=>{const b=atob(D.light),n=new Uint16Array(b.length/2);for(let i=0;i<n.length;i++)n[i]=b.charCodeAt(2*i)|b.charCodeAt(2*i+1)<<8;const[lo,hi]=D.range,k=Math.log(hi/lo);return Float64Array.from(n,v=>v?lo*Math.exp(v/65535*k):0)})();
+let P={},PATCHES={},kinds,stuff,flag,st,hot=null,picked=null,wide=false,past=[],next=[],busy=false,cmp=false;
+const png=async b=>{const im=new Image;im.src='data:image/png;base64,'+b;await im.decode();const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);return x.getImageData(0,0,W,H).data};
+function mixed(p){const lab=Float32Array.from(P[p.base]);if(p.amount&&p.with){const B=P[p.with];for(let i=0;i<N*3;i++)lab[i]+=p.amount*(B[i]-lab[i])}
+const by=[new Map,new Map];for(const[k,s]of Object.entries(p.parts)){const m=k.startsWith(D.material);const n=(m?D.materials:D.kinds).indexOf(m?k.slice(D.material.length):k);if(n>=0)by[+m].set(n+1,P[s])}
+if(by[0].size||by[1].size)for(let i=0;i<N;i++){const s=by[0].get(kinds[i])||by[1].get(stuff[i]);if(s)for(let c=0;c<3;c++)lab[i*3+c]=s[i*3+c]}
+if(p.ground){const E=P[p.ground],a=PATCHES[p.ground],b=patchOf(lab);for(let i=0;i<N;i++)if(flag[i]&2){const m=Math.max(a[i],b[i]);if(m>.04){const u=Math.min(1,1.3*m);for(let c=0;c<3;c++)lab[i*3+c]+=(E[i*3+c]-lab[i*3+c])*u}}}return lab}
+function render(q,out){const lab=mixed(q.paint),patch=patchOf(lab),span=Math.log(q.bright/q.dark),sun=SUN?SUN.tint:[0,0],more=q.patch-1,L3=LAMPS.map((l,n)=>[q.lights[l.name].weight,l.tint[0]*q.lights[l.name].tint,l.tint[1]*q.lights[l.name].tint,n*N]);
+for(let i=0;i<N;i++){const j=i*3,o=i*4,pa=patch[i],own=flag[i]&1;let tot=1e-4,ta=0,tb=0;for(const[w,a,b,n]of L3){const e=light[n+i]*w;tot+=e;ta+=e*a;tb+=e*b}ta/=tot;tb/=tot;
+let t=smooth(Math.log(tot/q.dark)/span);if(flag[i]&4&&t<F.props)t=F.props;if(t<.85*pa)t=.85*pa;
+let L=Math.min(97,lab[j]*(own?1:q.floor+(q.gain-q.floor)*t));const ch=own?1:1-.35*(1-t)*(1-t)+.08*t,am=own?0:(.5+.5*t)*F.tint*Math.min(1,L/30);
+let x=lab[j+1]*ch+am*(ta*(1-pa)+.25*pa*sun[0]),y=lab[j+2]*ch+am*(tb*(1-pa)+.25*pa*sun[1]);
+if(more<0){L*=1+.4*more*pa;y-=14*more*pa}else if(more>0&&pa>0)L=Math.min(97,L+6*more*pa);
+if(q.contrast||q.brightness){L=(L-F.middle)*(1+q.contrast)+F.middle;L+=q.brightness*clip(L/25,0,1)}L=clip(L,0,100);const m=q.warmth*Math.min(1,L/30);x=x*q.saturation+.35*m;y=y*q.saturation+m;
+const Y=L>7.9996?fi((L+16)/116):L/903.3,fy=f(Y),X=fi(fy+x/500)*.950456,Z=fi(fy-y/200)*1.088754;out[o]=g(3.240479*X-1.53715*Y-.498535*Z)+.5|0;out[o+1]=g(-.969256*X+1.875991*Y+.041556*Z)+.5|0;out[o+2]=g(.055648*X-.204043*Y+1.057311*Z)+.5|0;out[o+3]=255}return out}
+// --- the page
+$('view').width=W;$('view').height=H;$('view').style.aspectRatio=W+'/'+H;const cx=$('view').getContext('2d'),im=cx.createImageData(W,H);
+const onGround=i=>!!(flag[i]&2)&&SRC.some(s=>PATCHES[s][i]>.4),isHot=i=>hot===GROUND?onGround(i):hot.startsWith(D.material)?D.materials[stuff[i]-1]===hot.slice(D.material.length):D.kinds[kinds[i]-1]===hot;
+function draw(){if(busy)return;busy=true;requestAnimationFrame(()=>{busy=false;render(cmp?D.scene:st,im.data);const d=im.data;if(hot&&!cmp)for(let i=0;i<N;i++){const x=i%W;if(isHot(i)&&(x&&!isHot(i-1)||x<W-1&&!isHot(i+1)||i>=W&&!isHot(i-W)||i<N-W&&!isHot(i+W))){d[i*4]=255;d[i*4+1]=236;d[i*4+2]=170}}cx.putImageData(im,0,0)})}
+let kept={};const KEY='desk:'+document.title,disk=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(KEY+k));localStorage.setItem(KEY+k,JSON.stringify(v))}catch{return null}};
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function change(fn,join){if(!join){past.push(copy(st));if(past.length>200)past.shift();next=[]}fn();sync()}
+const el=(t,on,p)=>{const b=document.createElement('button');b.textContent=t;b.onclick=on;if(p!==undefined)b.setAttribute('aria-pressed',p);return b};
+const seg=(id,v,list,on)=>$(id).replaceChildren(...list.map(s=>el(say(s),()=>on(s),v===s)));
+const taken=k=>k===GROUND?st.paint.ground:st.paint.parts[k]||'',take=(k,s)=>change(()=>{if(k===GROUND)st.paint.ground=s;else if(s)st.paint.parts[k]=s;else delete st.paint.parts[k]});
+function sync(){const p=st.paint;for(const s of ALL){const v=Math.round(s.get(st));$(s.id).value=v;$(s.id+'-o').textContent=(v>0&&!s.unit?'+':'')+v+(s.unit?' '+s.unit:'')}
+if(SRC.length>1){if(!SRC.includes(p.with)||p.with===p.base){p.with=SRC.find(s=>s!==p.base);p.amount=0}$('mix').value=Math.round(p.amount*100);$('mix-o').textContent=Math.round(p.amount*100)+' %';$('mixname').textContent=say(p.with).toLowerCase();
+seg('base',p.base,SRC,s=>change(()=>p===st.paint&&(p.base=s)));seg('second',p.with,SRC.filter(s=>s!==p.base),s=>change(()=>st.paint.with=s))}
+$('looks').replaceChildren(...Object.entries({...LOOKS,...kept}).map(([n,l])=>el(n,()=>change(()=>st=copy(l)),same(l,st))));
+const pk=$('pick'),own=[...Object.keys(p.parts),...(p.ground?[GROUND]:[])];if(SRC.length<2)pk.replaceChildren();else if(picked){const b=document.createElement('b'),k=hot;b.textContent=say(k);
+pk.replaceChildren(b,...(k!==GROUND?[el(wide?'Only this kind':'All of its material',()=>{wide=!wide;aim()})]:[]),el('As the rest',()=>take(k,''),!taken(k)),...SRC.map(s=>el(say(s),()=>take(k,s),taken(k)===s)),el('Done',()=>{picked=hot=null;sync()}))}
+else{const t=document.createElement('span');t.textContent=own.length?'Taken from another painting:':'Click an object to take it from another painting.';pk.replaceChildren(t,...own.map(k=>el(say(k)+': '+say(taken(k)),()=>{picked={kind:k,material:k.replace(D.material,'')};wide=k.startsWith(D.material);hot=k;sync()})))}
+$('undo').disabled=!past.length;$('redo').disabled=!next.length;if(document.activeElement!==$('text'))$('text').value=JSON.stringify(st);disk('now',{of:D.scene,st});draw()}
+function aim(){hot=picked.kind===GROUND?GROUND:wide?D.material+picked.material:picked.kind;sync()}
+const esc=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+$('sliders').innerHTML=S.map(([t,l])=>`<h2>${t}</h2>`+l.map(s=>`<label for="${esc(s.id)}"${s.lamp?` style="--c:#${esc(LAMPS.find(x=>x.name===s.lamp).colour)}"`:''}>${esc(s.text)}<output id="${esc(s.id)}-o"></output><input type="range" id="${esc(s.id)}" min="${s.lo}" max="${s.hi}" title="Double-click for the value of the scene file"></label>`).join('')).join('');
+let drag=null;const move=(id,set,back)=>{const e=$(id);e.oninput=()=>{const j=drag===id;drag=id;change(()=>set(+e.value),j)};e.onchange=()=>drag=null;e.ondblclick=()=>change(()=>set(back))};
+for(const s of ALL)move(s.id,v=>s.set(st,v),s.get(D.scene));move('mix',v=>st.paint.amount=v/100,0);$('paintings').hidden=SRC.length<2;
+$('view').onclick=e=>{if(SRC.length<2)return;const r=$('view').getBoundingClientRect(),k=Math.min(r.width/W,r.height/H),x=Math.floor((e.clientX-r.left)/k),y=Math.floor((e.clientY-r.top)/k);if(x<0||y<0||x>=W||y>=H)return;const i=y*W+x;if(!kinds[i])return;picked={kind:onGround(i)?GROUND:D.kinds[kinds[i]-1],material:D.materials[stuff[i]-1]};wide=false;aim()};
+$('undo').onclick=()=>{if(past.length){next.push(copy(st));st=past.pop();sync()}};$('redo').onclick=()=>{if(next.length){past.push(copy(st));st=next.pop();sync()}};
+onkeydown=e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&e.target!==$('text')){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}};
+const show=v=>{cmp=v;draw()},C=$('cmp');C.onpointerdown=()=>show(true);C.onpointerup=C.onpointerleave=C.onpointercancel=C.onblur=()=>show(false);C.onkeydown=e=>{if(e.key===' '||e.key==='Enter')show(true)};C.onkeyup=()=>show(false);C.oncontextmenu=e=>e.preventDefault();
+$('keep').onclick=()=>{kept['Look '+(Object.keys(kept).length+1)]=copy(st);disk('kept',kept);sync()};
+$('copy').onclick=async()=>{const t=JSON.stringify(st);try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{$('text').value=t;$('text').focus();$('text').select();$('copy').textContent='Select and copy'}setTimeout(()=>$('copy').textContent='Copy settings',1800)};
+const ok=q=>{try{const o={...copy(D.scene),...q,lights:{...copy(D.scene.lights)},paint:{...copy(D.scene.paint),parts:{},...q.paint}};for(const[n,l]of Object.entries(q.lights||{}))if(o.lights[n])o.lights[n]={...o.lights[n],...l};const p=o.paint,names=[p.base,p.amount&&p.with||p.base,p.ground||p.base,...Object.values(p.parts)];render(o,new Uint8ClampedArray(N*4));return names.every(s=>SRC.includes(s))&&ALL.every(s=>Number.isFinite(s.get(o)))?o:null}catch{return null}};
+$('use').onclick=()=>{let q=null;try{q=JSON.parse($('text').value)}catch{}q=q&&ok(q);$('told').textContent=q?'':'These are not settings for this scene.';if(q)change(()=>st=q)};
+const start=async d=>{const m=await png(D.parts);kinds=new Uint8Array(N);stuff=new Uint8Array(N);flag=new Uint8Array(N);for(let i=0;i<N;i++){kinds[i]=m[i*4];stuff[i]=m[i*4+1];flag[i]=m[i*4+2]}
+for(const s of SRC){P[s]=toLab(await png(D.paintings[s]));PATCHES[s]=patchOf(P[s])}kept=disk('kept')||{};const was=disk('now');st=(d?.st&&ok(d.st))||(was&&same(was.of,D.scene)&&same(D.now,D.scene)&&ok(was.st))||copy(D.now);past=d?.past||[];sync();window.desk={render,D,N,kinds}};
+const h=window.claude?.hot;h?.snapshot?.(()=>({st,past}));h?.ready?h.ready(start):start(h?.data);
+}</script></body></html>
