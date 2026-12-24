@@ -12,7 +12,13 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
-from pixelwright.core.color import FloatArray, oklab_to_srgb8, srgb8_to_oklab
+from pixelwright.core.color import (
+    FloatArray,
+    cielab_to_srgb8,
+    oklab_to_srgb8,
+    srgb8_to_cielab,
+    srgb8_to_oklab,
+)
 from pixelwright.core.image import IndexedImage, Mask, RGBImage
 from pixelwright.core.palette import Color, Palette
 
@@ -118,6 +124,9 @@ MAX_ACCENTS = 8  # palette entries added for accents, on top of `n`
 MIN_SEPARATION = 0.03  # OKLab: palette entries closer than this are one colour (JPEG noise)
 SEPARATION_AT = 32  # palettes up to this size merge at the full separation
 MIN_SEPARATION_RGB = 10.0  # ... or this close in sRGB 0-255: OKLab's cube root spreads near-blacks
+
+RARE_BIN = 3.0  # method "rare": CIELAB step under which colours are one
+RARE_POWER = 0.65  # ... and how much less a colour counts for being common
 
 
 def _weighted_colors(
@@ -263,6 +272,25 @@ def _add_accents(image: RGBImage, importance: FloatArray, centers: FloatArray) -
     return centers
 
 
+def _farthest_first(lab: FloatArray, weight: FloatArray, n: int) -> FloatArray:
+    """Start from the commonest colour, then always add the one that is worst served."""
+    centers = [lab[weight.argmax()]]
+    away = ((lab - centers[0]) ** 2).sum(1)
+    while len(centers) < n and away.max() > 0:
+        centers.append(lab[(away * weight).argmax()])
+        away = np.minimum(away, ((lab - centers[-1]) ** 2).sum(1))
+    return np.array(centers)
+
+
+def _binned(lab: FloatArray, weight: FloatArray) -> tuple[FloatArray, FloatArray]:
+    """Colours too close to tell apart, as one."""
+    _, inverse = np.unique(np.round(lab / RARE_BIN), axis=0, return_inverse=True)
+    inverse = inverse.reshape(-1)
+    total = np.bincount(inverse, weight)
+    mean = [np.bincount(inverse, weight * lab[:, k]) / total for k in range(3)]
+    return np.stack(mean, 1), total
+
+
 def discover_palette(
     image: RGBImage,
     n: int,
@@ -278,18 +306,27 @@ def discover_palette(
     out locally (lights, eyes, accents) weigh more, and any of them still far from every
     entry gets its own (up to MAX_ACCENTS more than `n`), and greys that would take a hue get
     a neutral entry (up to 2 more). `scale` multiplies each pixel's
-    weight (several images side by side, each made to count the same)."""
+    weight (several images side by side, each made to count the same).
+
+    `method="rare"` suits a painted scene with many entries: a small distinct colour (a green
+    bottle) counts almost as much as a common one, and close colours are not merged."""
     if n < 1:
         raise ValueError("n must be >= 1")
-    if method not in ("kmeans", "median-cut"):
-        raise ValueError("method must be 'kmeans' or 'median-cut'")
+    if method not in ("kmeans", "median-cut", "rare"):
+        raise ValueError("method must be 'kmeans', 'median-cut' or 'rare'")
     lab, weight = _weighted_colors(image, importance, scale)
     if len(lab) == 0:
         raise ValueError("image has no opaque pixels")
-    centers = _median_cut(lab, weight, n)
-    if method == "kmeans":
-        centers = _kmeans(lab, weight, centers, iterations)
-    centers = _merge_close(lab, weight, centers, n)
+    if method == "rare":
+        lab, weight = _binned(srgb8_to_cielab(oklab_to_srgb8(lab)), weight)
+        weight = weight**RARE_POWER
+        centers = _kmeans(lab, weight, _farthest_first(lab, weight, n), iterations)
+        centers = srgb8_to_oklab(cielab_to_srgb8(centers))
+    else:
+        centers = _median_cut(lab, weight, n)
+        if method == "kmeans":
+            centers = _kmeans(lab, weight, centers, iterations)
+        centers = _merge_close(lab, weight, centers, n)
     if importance is not None:
         centers = _add_accents(image, importance, centers)
         centers = _keep_neutrals(lab, weight, centers)

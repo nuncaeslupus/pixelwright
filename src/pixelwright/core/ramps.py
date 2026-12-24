@@ -18,6 +18,7 @@ from pixelwright.core.color import (
     oklch_to_oklab,
     srgb8_to_oklab,
 )
+from pixelwright.core.image import IndexedImage
 from pixelwright.core.palette import Color, Palette
 
 SHADOW_HUE = 285.0  # OKLCH: blue-violet
@@ -45,6 +46,8 @@ ADVENTURE = {
 }
 PRESETS = {"adventure": ADVENTURE}
 FloatArray = npt.NDArray[np.float64]
+RAMP_STEP = 0.16  # widest lightness step (OKLab) between two neighbours of one ramp
+RAMP_DRIFT = 0.06  # widest change of a, b between them
 
 
 def _rgb(hexa: str) -> tuple[int, int, int]:
@@ -156,3 +159,30 @@ def _key(lab: FloatArray, weight: FloatArray) -> str:
     a, b = a / norm * vivid, b / norm * vivid
     r, g, bl = oklab_to_srgb8(np.array([light, a, b]))
     return f"{int(r):02x}{int(g):02x}{int(bl):02x}"
+
+
+def ramps_in_use(image: IndexedImage) -> list[tuple[int, ...]]:
+    """Colours that shade one another in the picture, each chain from dark to light.
+
+    Two colours are linked when each is the other's most frequent neighbour on its side
+    (lighter, darker) among the colours close enough to be a step of the same material.
+    """
+    idx, n = image.indices.astype(np.int64), len(image.palette)
+    pairs = [(idx[:, :-1], idx[:, 1:]), (idx[:-1], idx[1:])]
+    touch = sum(np.bincount((a * n + b).ravel(), minlength=n * n) for a, b in pairs)
+    contacts = np.asarray(touch).reshape(n, n)
+    contacts = contacts + contacts.T
+    lab = image.palette.oklab()
+    step = lab[None, :, 0] - lab[:, None, 0]  # step[a, b] > 0: b is lighter than a
+    drift = np.linalg.norm(lab[None, :, 1:] - lab[:, None, 1:], axis=-1)
+    lighter = np.where((step > 0) & (step <= RAMP_STEP) & (drift <= RAMP_DRIFT), contacts, 0)
+    up, down = lighter.argmax(1), lighter.argmax(0)
+    has_up = lighter.max(1) > 0
+    follows = {a: int(up[a]) for a in range(n) if has_up[a] and down[up[a]] == a}
+    chains = []
+    for start in sorted(set(follows) - set(follows.values())):
+        chain = [start]
+        while chain[-1] in follows:
+            chain.append(follows[chain[-1]])
+        chains.append(tuple(chain))
+    return chains

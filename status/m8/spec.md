@@ -34,8 +34,12 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 
 **Success criteria (measurable)**
 
-- [ ] The approved tavern is reproduced: against the approved still, `mean_delta_e <= 1.0` and
-  `pixels_with_delta_e_over_5 <= 1 %`.
+- [ ] The approved tavern is reproduced. Before the reduction to 256 colours, against the
+  prototype's picture: `mean_delta_e <= 1.0` and `pixels_with_delta_e_over_5 <= 0.1 %`. After it,
+  the palette is as close to that picture as the approved still's own (mean error at most 3 %
+  higher). *Reworded in T87*: this asked for the same limits against the approved still, which no
+  freshly chosen palette can meet. Tiny changes give other 256 colours, equally good: the
+  prototype's own picture gives mean 1.36 and 3.7 % over 5, and the port 1.51 and 4.4 %.
 - [ ] `colours <= 256`, and `pw check` flags 0 issues on that still.
 - [ ] One command builds a scene from its maps and painting in `<= 60 s` on 4 CPU cores,
   with no GPU.
@@ -205,7 +209,7 @@ freezes the approved tavern as test data, so that every later step is measured a
   | `joinery`, `step` | furniture and stairs whose thin painted lines matter |
   | `frame` | legs and seat of a stool: redrawn part by part |
   | `slab` | shelves and mantels: lit edge, shadow below |
-  | `prop`, `icon` | things on a table or a wall; `icon` is drawn in phase 5 |
+  | `prop` | things on a table or a wall |
   | `flame`, `candle`, `glass` | what gives light of its own |
 - **D-M8-3 Importance is about drawing.** From 0 to 1, it decides how much definition an object
   gets. It adds no glow and no highlight. A game that wants the player to hunt for things leaves it
@@ -232,10 +236,12 @@ freezes the approved tavern as test data, so that every later step is measured a
     masks, rendered with the lamp slightly moved, so that an engine can make a long shadow dance.
   - *Colours*: light and shadow move a colour up or down its own ramp and never add one to the 256.
     For that, the palette is chosen from the scene seen in all its lights, so that each ramp already
-    has its lit and shaded steps. The export lists the ramps, and an engine can do the same. A ramp
+    has its lit and shaded steps. *Measured in T87*: the palette of the still alone holds the scene
+    20 % darker (error 2.0, as at rest) and 13 % lighter (2.4), so it is chosen from the still.
+    One light moving alone is not measured yet; T88 does it on its preview frames. The export lists the ramps, and an engine can do the same. A ramp
     with too few steps is what made whole patches change colour at once in the first flicker tests.
 - **D-M8-8 Icons.** Props too small to survive a reduction (a beer mug) are drawn from a small
-  set of shapes in their painted colours. The set starts with candle and mug.
+  set of shapes in their painted colours. The set starts with candle (phase 4) and mug (phase 5).
 - **D-M8-9 A model is reviewed before anyone sees it.** The model starts from a brief: place, period,
   who lives or works there and how many, what is outside each opening, what gives light, and how
   real the world is (`real`, `stylised` or `fantasy`). The owner chooses where to begin: from the
@@ -351,7 +357,7 @@ scenes/<name>/review.json    coherence review: one entry per item
 scenes/<name>/maps/          phase 2: maps.npz and objects.json
 scenes/<name>/painting.png   phase 3
 scenes/<name>/plan/          phase 4: plan.npz, pixels.png (the picture so far), plan.png (what each pixel is), base.png
-scenes/<name>/finish/        phase 5: still.png, palette.gpl, ramps.json
+scenes/<name>/finish/        phase 5: still.png, palette.gpl, ramps.json, finish.npz (lit background for phase 6)
 scenes/<name>/export/        phase 6, see below
 ```
 
@@ -375,14 +381,15 @@ and `normal`; light, which is smooth, may be any whole multiple from 2. `contact
  "lights": [{"group": "moon", "kind": "sun", "position": [-5, 8.3, 2], "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff", "power": 10}],
  "objects": [{"id": 12, "name": "bench leg", "role": "thin", "material": "oak",
               "group": "bench", "importance": 0.2,
-              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]], "width": [0.09, 0.09], "round": false}]}
+              "box": [[-1.95, 6.05, 0], [-1.85, 6.15, 0.45]], "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]], "width": [0.09, 0.09], "round": false, "icon": ""}]}
 ```
 
 For now `tilt` must be 0: phase 4 refuses another angle until a scene needs it (D-M8-14).
 
 A reader refuses an unknown `version`, a missing required array or a size that is not a whole multiple, and
 names what is wrong. A group with several masks numbers them: `light_fire`, `light_fire_2`. `name` is only for messages. `width` is
-measured across the axis and then up; `power` compares the lamps with each other (10 if left out); for an upright axis, along x and then y. `box`, `axis`, `width` and `round` are optional. Files from a painting or a download are read as
+measured across the axis and then up; `power` compares the lamps with each other (10 if left out); for an upright axis, along x and then y. `box`, `axis`, `width`, `round` and `icon` are optional. `icon` says which part of an
+icon (D-M8-8) an object is: `mug.body`, `mug.hoop`, `mug.foam` or `mug.handle`, all in one `group`. Files from a painting or a download are read as
 data: no pickled arrays, and paths stay inside the project.
 
 ### Commands

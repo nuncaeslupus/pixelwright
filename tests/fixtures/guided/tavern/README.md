@@ -11,6 +11,7 @@ It is a test, not part of any game.
 | `painting.jpg` | The render of that model, painted by an image model |
 | `plan/` | Phase 4: `base.png` (the painting reduced as before), `pixels.png`, `plan.npz` |
 | `finish/still.png` | Phase 5: the approved still, 320x180, 256 colours |
+| `finish/lit.png` | The same picture before its colours were reduced to 256 |
 | `settings.json` | The settings of `finish` that give that still |
 | `prototype/` | The scripts that made it and their own description of the objects. Reference for porting each phase, never imported |
 

@@ -2,17 +2,24 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from PIL import Image
 
+from pixelwright import guided
 from pixelwright import scene as sc
 from pixelwright import scene_layers as sl
 from pixelwright.cli.flow_commands import _guard, _project
 from pixelwright.cli.registry import Outcome, Param, PwError, command
 
-ACTIONS = ("new", "show", "analyze", "scale", "sizes", "prompt", "compose", "layers", "pixels")
+if TYPE_CHECKING:
+    from pixelwright.guided.maps import Maps  # needs [scene3d]
+
+ACTIONS = (
+    "new", "show", "analyze", "scale", "sizes", "prompt", "compose", "layers", "pixels", "finish",
+)  # fmt: skip
 
 
 def _states(raw: list[str]) -> dict[str, str]:
@@ -25,19 +32,18 @@ def _states(raw: list[str]) -> dict[str, str]:
     return out
 
 
-def _pixels(scene: sc.Scene) -> Outcome:
-    """Phase 4 of a guided scene: maps and painting in, `plan/` out."""
-    from pixelwright import guided
-
+def _guided(
+    scene: sc.Scene, work: Callable[[Path, Maps, Image.Image, dict[str, Any]], Outcome], phase: str
+) -> Outcome:
+    """Run a phase of a guided scene: its folder, its maps, the painting, its settings."""
     if scene.guided is None:
-        raise PwError("invalid", f"{scene.name}: only a scene with a [guided] table has a plan")
+        raise PwError("invalid", f"{scene.name}: only a scene with a [guided] table has {phase}")
     guided.require_extra()
-    from pixelwright.guided import maps as gm
-    from pixelwright.guided import pixels as gp
+    from pixelwright.guided.maps import load_maps
 
     folder = scene.path.with_suffix("")
-    settings = gp.settings_from(sc.table(scene.guided.get("pixels", {}), "guided.pixels"))
-    maps = gm.load_maps(folder / "maps")
+    settings = sc.table(scene.guided.get(phase, {}), f"guided.{phase}")
+    maps = load_maps(folder / "maps")
     size = (scene.width, scene.viewport[1])
     if tuple(maps.scene_size) != size:
         raise PwError("invalid", f"{scene.name}: its maps are for {maps.scene_size}, not {size}")
@@ -47,22 +53,45 @@ def _pixels(scene: sc.Scene) -> Outcome:
     try:
         with Image.open(painting) as image:
             image.load()
-            plan = gp.make_plan(maps, image, settings)
+            picture = image.convert("RGB")
     except (OSError, Image.DecompressionBombError) as exc:
         raise PwError("invalid", f"{painting}: not a readable picture ({exc})") from exc
+    return work(folder, maps, picture, settings)
+
+
+def _pixels(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]) -> Outcome:
+    """Phase 4: maps and painting in, `plan/` out."""
+    from pixelwright.guided import pixels as gp
+
+    plan = gp.make_plan(maps, painting, gp.settings_from(raw))
     paths = gp.save_plan(plan, folder / "plan")
     drawn = len(set(plan.drawn.ravel().tolist()) - {0})
     data = {"things": len(set(plan.owner.ravel().tolist())), "drawn_from_the_3d": drawn,
             "candles": len(plan.candles), "moved": len(plan.warnings)}  # fmt: skip
     return Outcome(outputs=[str(p) for p in paths], data=data, warnings=plan.warnings,
-                   text=f"{scene.name}: {data['things']} things, {drawn} thin ones drawn from the "
+                   text=f"{folder.name}: {data['things']} things, {drawn} thin ones drawn from the "
                    f"3D: {paths[0].parent}")  # fmt: skip
+
+
+def _finish(folder: Path, maps: Maps, painting: Image.Image, raw: dict[str, Any]) -> Outcome:
+    """Phase 5: the plan in, `finish/` out."""
+    from pixelwright.guided import finish as gf
+    from pixelwright.guided.pixels import load_plan
+
+    settings = gf.settings_from(raw, set(maps.light_groups()))
+    picture, background = load_plan(folder / "plan", maps.scene_size)
+    result = gf.finish(maps, painting, picture, background, settings)
+    paths = gf.save_finish(result, folder / "finish")
+    data = {"colours": len(result.still.palette), "ramps": len(result.ramps)}
+    return Outcome(outputs=[str(p) for p in paths], data=data,
+                   text=f"{folder.name}: {data['colours']} colours, {data['ramps']} ramps: "
+                   f"{paths[0]}")  # fmt: skip
 
 
 @command(
     "scene",
     "scenes in layers: new, show, analyze, scale --at Y, sizes, prompt --at Y, compose, layers; "
-    "from a 3D model: pixels",
+    "from a 3D model: pixels, finish",
     Param("action", positional=True, required=True, choices=ACTIONS),
     Param("name", help="scene name: scenes/<name>.toml", positional=True),
     Param("background", help="new: background asset, e.g. scenes/crypt-bg"),
@@ -152,7 +181,9 @@ def cmd_scene(root: Path, a: dict[str, Any]) -> Outcome:
         return Outcome(outputs=[str(p) for p in paths], data=manifest, warnings=warnings,
                        text=text)  # fmt: skip
     if action == "pixels":
-        return _pixels(scene)
+        return _guided(scene, _pixels, "pixels")
+    if action == "finish":
+        return _guided(scene, _finish, "finish")
     states = _states(a["state"])
     out = sc.compose(scene, project, states=states, frame=a["frame"], shadows=not a["no_shadows"])
     paths = sc.write_outputs(

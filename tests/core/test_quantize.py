@@ -105,3 +105,15 @@ def test_white_keeps_a_neutral_entry() -> None:
     image = RGBImage.from_array(art)
     found = discover_palette(image, 2, importance=importance_map(image))
     assert min(sum(abs(c - 255) for c in (col.r, col.g, col.b)) for col in found) < 12
+
+
+def test_rare_palette_keeps_a_small_distinct_colour() -> None:
+    """Nine pixels of green in a brown gradient survive a palette of eight."""
+    rgba = np.full((64, 64, 4), 255, np.uint8)
+    rgba[..., 0] = np.linspace(40, 200, 64).astype(np.uint8)
+    rgba[..., 1] = rgba[..., 0] // 2
+    rgba[..., 2] = rgba[..., 0] // 3
+    rgba[10:13, 10:13, :3] = (30, 160, 60)
+    palette = discover_palette(RGBImage(rgba), 8, method="rare")
+    assert len(palette) <= 8
+    assert min(np.abs(np.subtract(c.rgb, (30, 160, 60))).max() for c in palette) <= 2

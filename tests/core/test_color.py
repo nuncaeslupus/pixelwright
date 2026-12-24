@@ -56,3 +56,11 @@ def test_delta_e_is_symmetric_and_zero_on_identity() -> None:
 def test_rejects_wrong_channel_count() -> None:
     with pytest.raises(ValueError, match="3 channels"):
         color.srgb_to_oklab([0.1, 0.2])
+
+
+def test_cielab_known_values_and_round_trip() -> None:
+    lab = color.srgb8_to_cielab([[255, 255, 255], [0, 0, 0], [255, 0, 0]])
+    known = np.array([[100, 0, 0], [0, 0, 0], [53.24, 80.09, 67.20]])
+    assert np.allclose(lab, known, atol=0.05)
+    rgb = np.random.default_rng(1).integers(0, 256, (500, 3)).astype(np.uint8)
+    assert (color.cielab_to_srgb8(color.srgb8_to_cielab(rgb)) == rgb).all()
