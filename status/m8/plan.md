@@ -61,22 +61,22 @@ the painting back.
 
 | T# | Description | Service | Size | Depends | Touches | Gate | Tests |
 |----|-------------|---------|------|---------|---------|------|-------|
-| T83 | Freeze the tavern as test data: model, painting, maps, output of each phase, lessons | tests | S | — | — | `fixture_mb <= 8` | `test_tavern_fixture_complete_loads` in `tests/guided/test_fixture.py`: every file of the contract is there and opens |
+| T83 | Freeze the tavern: model, painting, maps, output of each phase, lessons | tests | S | — | — | `fixture_mb <= 8` | `test_tavern_fixture_complete_loads` in `tests/guided/test_fixture.py`: every file of the contract is there and opens |
 | T84 | Maps contract: reader, checks, converter from the prototype's files | guided | M | T83 | `pyproject.toml` | `bad_maps_refused == 6` | `test_maps_missing_array_names_it` in `tests/guided/test_maps.py`: each of six broken folders is refused by a message naming the fault |
 | T85 | `pw scene maps`: start Blender, render maps with `contact` and `floor`, simplified model and camera | guided | M | T84 | `cli/scene_commands.py` | `object_pixels_changed_pct <= 0.1` | `test_maps_without_blender_explains` in `tests/guided/test_blender.py`: absent Blender gives a clear error and exit code; the comparison runs where Blender exists |
 | T86 | Phase 4: the pixel plan by roles, with its picture | guided | L | T84 | — | `mean_delta_e <= 1.0` | `test_pixels_tavern_matches_frozen` in `tests/guided/test_pixels.py`: same picture as the prototype; `test_pixels_no_object_names_in_src`: rules never use a name |
 | T87 | Phase 5: icons, light by groups, palette with lit and shaded steps, ramps file | guided | L | T86 | — | `mean_delta_e <= 1.0` | `test_finish_tavern_matches_approved` in `tests/guided/test_finish.py`: matches the approved still with at most 256 colours |
 | T88 | Phase 6: export for an engine, manifest, preview | guided | M | T85, T87 | — | `new_colours == 0` | `test_export_frames_use_still_palette` in `tests/guided/test_export.py`: no preview frame adds a colour |
 | T89 | `pw scene build`, restart points and `review.html` | guided | M | T88 | `cli/scene_commands.py` | `build_seconds <= 60` | `test_build_light_change_keeps_plan` in `tests/guided/test_build.py`: a new light setting leaves the files of phases 2 and 4 identical |
-| T90 | Coherence review: brief, `check3d`, checklist, waivers | guided | L | T89 | `cli/scene_commands.py` | `planted_faults_found >= 7` | `test_check3d_planted_faults_reported` in `tests/guided/test_check3d.py`: a model with seven planted faults (thin rail, hidden icon, narrow passage, blocked door, low ceiling, floating jug, unwaived item) reports all |
-| T91 | Styles: `default`, copy and change, types of scene, shared colours, library of ramps | guided | M | T89 | `style.py` | `order_cases_passed == 4` | `test_style_order_scene_wins` in `tests/guided/test_styles.py`: default, scene type, own style and scene apply in that order |
-| T92 | Prompt with the lights and their shadows, plus the lit render; compare on the tavern | guided | M | T90, T91 | `cli/scene_commands.py` | owner picks between plain and lit render | `test_prompt_lists_lights_by_strength` in `tests/guided/test_prompt.py`: lights appear strongest first, each with where its shadow falls |
-| T93 | Light on a 2D character: small reference program over the export, with window bars, own shadow and hiding | guided | M | T88 | — | `new_colours == 0` | `test_sprite_light_bar_blocks_moon` in `tests/guided/test_sprite_light.py`: a pixel behind a bar is darker than one behind glass, and a pixel behind the bench is not drawn |
-| T94 | Measure the classics: script and table per game | benchmarks | M | — | — | `screens_measured >= 200` | `test_measure_known_image_gives_known_numbers` in `tests/bench/test_classics.py`: a drawn image with two known ramps gives their length and contrast; image output inside the repository is refused |
-| T95 | Check defaults of `pw` (palette, ramps, checks, `default` style) against those numbers and correct them | core | M | T91, T94 | `style.py` | `defaults_reviewed_pct == 100` | `test_checks_classic_statistics_not_flagged` in `tests/core/test_checks.py`: synthetic images with the measured statistics raise no false warning |
-| T96 | Village square at dusk: brief, simple views, model, review, painting by the owner, build | scenes | L | T92, T95 | — | `code_changes == 0` | owner compares it with the tavern; `test_square_builds_from_settings` in `tests/guided/test_square.py`: builds with settings only |
-| T97 | Guide for people and agents, with the lessons by scope | docs | M | T93, T96 | docs index | `commands_documented_pct == 100` | `test_guide_names_every_command` in `tests/guided/test_guide.py`: every phase command is in the guide |
-| T98 | One agent other than Claude builds the tavern from the guide on the owner's computer | docs | S | T97 | — | owner decides whether the app stays | none (manual) |
+| T90 | Review: brief, `check3d`, checklist, waivers | guided | L | T89 | `cli/scene_commands.py` | `planted_faults_found >= 7` | `test_check3d_planted_faults_reported` in `tests/guided/test_check3d.py`: a model with seven planted faults (thin rail, hidden icon, narrow passage, blocked door, low ceiling, floating jug, unwaived item) reports all |
+| T91 | Styles: `default`, copy and change, types of scene, shared colours, library of ramps | guided | M | T90 | `style.py` | `order_cases_passed == 4` | `test_style_order_scene_wins` in `tests/guided/test_styles.py`: default, scene type, own style and scene apply in that order |
+| T92 | Lit prompt: lights and their shadows, plus the lit render; compare on the tavern | guided | M | T91 | `cli/scene_commands.py` | owner picks between plain and lit render | `test_prompt_lists_lights_by_strength` in `tests/guided/test_prompt.py`: lights appear strongest first, each with where its shadow falls |
+| T93 | Lit sprite: small reference program over the export, with window bars, own shadow and hiding | guided | M | T88 | — | `new_colours == 0` | `test_sprite_light_bar_blocks_moon` in `tests/guided/test_sprite_light.py`: a pixel behind a bar is darker than one behind glass, and a pixel behind the bench is not drawn |
+| T94 | Classics: script to measure them, and a table per game | benchmarks | M | — | — | `screens_measured >= 200` | `test_measure_known_image_gives_known_numbers` in `tests/bench/test_classics.py`: a drawn image with two known ramps gives their length and contrast; image output inside the repository is refused |
+| T95 | Defaults: check palette, ramps, checks and `default` style against those numbers and correct them | core | M | T91, T94 | `style.py` | `defaults_reviewed_pct == 100` | `test_checks_classic_statistics_not_flagged` in `tests/core/test_checks.py`: synthetic images with the measured statistics raise no false warning |
+| T96 | Square: village square at dusk, brief, simple views, model, review, painting by the owner, build | scenes | L | T92, T95 | — | `code_changes == 0` | owner compares it with the tavern; `test_square_builds_from_settings` in `tests/guided/test_square.py`: builds with settings only |
+| T97 | Guide: for people and agents, with the lessons by scope | docs | M | T93, T96 | docs index | `commands_documented_pct == 100` | `test_guide_names_every_command` in `tests/guided/test_guide.py`: every phase command is in the guide |
+| T98 | Other agent: one that is not Claude builds the tavern from the guide on the owner's computer | docs | S | T97 | — | owner decides whether the app stays | none (manual) |
 
 **Status legend**: ☐ not started · ◐ in progress · ☑ merged
 
@@ -104,8 +104,8 @@ one test on their computer (T98). Everything else runs without them.
 ```drawspec
 {"version": 1, "kind": "flow", "title": "Task dependencies — phase 1",
  "nodes": [
-  {"id": "T83", "text": "T83\nFreeze the tavern as test data: mod…"},
-  {"id": "T94", "text": "T94\nMeasure the classics: script and ta…"},
+  {"id": "T83", "text": "T83\nFreeze the tavern: model, painting,…"},
+  {"id": "T94", "text": "T94\nClassics: script to measure them, a…"},
   {"id": "T84", "text": "T84\nMaps contract: reader, checks, conv…"},
   {"id": "T85", "text": "T85\npw scene maps: start Blender, rende…"},
   {"id": "T86", "text": "T86\nPhase 4: the pixel plan by roles, w…"},
@@ -132,19 +132,18 @@ one test on their computer (T98). Everything else runs without them.
   {"id": "T88", "text": "T88\nphase 1"},
   {"id": "T89", "text": "T89\nphase 1"},
   {"id": "T94", "text": "T94\nphase 1"},
-  {"id": "T93", "text": "T93\nLight on a 2D character: small refe…"},
-  {"id": "T90", "text": "T90\nCoherence review: brief, check3d, c…"},
+  {"id": "T93", "text": "T93\nLit sprite: small reference program…"},
+  {"id": "T90", "text": "T90\nReview: brief, check3d, checklist,…"},
   {"id": "T91", "text": "T91\nStyles: default, copy and change, t…"},
-  {"id": "T92", "text": "T92\nPrompt with the lights and their sh…"},
-  {"id": "T95", "text": "T95\nCheck defaults of pw (palette, ramp…"},
-  {"id": "T96", "text": "T96\nVillage square at dusk: brief, simp…"},
-  {"id": "T97", "text": "T97\nGuide for people and agents, with t…"},
-  {"id": "T98", "text": "T98\nOne agent other than Claude builds…"}
+  {"id": "T92", "text": "T92\nLit prompt: lights and their shadow…"},
+  {"id": "T95", "text": "T95\nDefaults: check palette, ramps, che…"},
+  {"id": "T96", "text": "T96\nSquare: village square at dusk, bri…"},
+  {"id": "T97", "text": "T97\nGuide: for people and agents, with…"},
+  {"id": "T98", "text": "T98\nOther agent: one that is not Claude…"}
  ],
  "edges": [
   {"from": "T89", "to": "T90"},
-  {"from": "T89", "to": "T91"},
-  {"from": "T90", "to": "T92"},
+  {"from": "T90", "to": "T91"},
   {"from": "T91", "to": "T92"},
   {"from": "T88", "to": "T93"},
   {"from": "T91", "to": "T95"},
