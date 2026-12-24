@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<meta name="arsenal-source-sha256" content="5ba967e956554a3fa4b62027c04bed8398712472a1c5732a37cdad0af5914e64">
+<meta name="arsenal-source-sha256" content="ba373401cfd4b459b7af5977961b4fad08fb37b7d020efd67453a30b59678ae9">
 <title>Scenes guided by a 3D model — Specification: scenes guided by a 3D model (M8) (annotatable)</title>
 <style>:root{
   --bg:#fbfaf7;--fg:#1d1c1a;--muted:#5f5c56;--line:#e3ded4;
@@ -231,7 +231,7 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
     <button class="btn primary" id="btn-export">Save / Export</button>
   </div>
 </div>
-<div class="statusbar"><div class="wrap"><span class="count" id="count">0 / 14 notes</span><span class="hint"> · notes save automatically; <strong>Save / Export</strong> keeps a file you can send back</span></div></div>
+<div class="statusbar"><div class="wrap"><span class="count" id="count">0 / 19 notes</span><span class="hint"> · notes save automatically; <strong>Save / Export</strong> keeps a file you can send back</span></div></div>
 <div id="warnbar"><div class="wrap"><strong>Heads up —</strong> this browser isn't storing your notes automatically (private/incognito mode or restricted file view). Tap <strong>Save / Export</strong> regularly.</div></div>
 
 <div class="wrap">
@@ -268,6 +268,12 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <li class="sub"><a href="#s-spec-out-of-scope">Out of scope</a></li>
 <li class="sub"><a href="#s-spec-order-of-the-test-scenes">Order of the test scenes</a></li>
 <li class="sub"><a href="#s-spec-open-questions">Open questions</a></li>
+<li><a href="#s-spec-5">§5 Contracts</a></li>
+<li class="sub"><a href="#s-spec-files-of-a-scene">Files of a scene</a></li>
+<li class="sub"><a href="#s-spec-maps">maps/</a></li>
+<li class="sub"><a href="#s-spec-commands">Commands</a></li>
+<li class="sub"><a href="#s-spec-export-for-a-game-engine">export/, for a game engine</a></li>
+<li><a href="#s-spec-6">§6 Risks &amp; Validation</a></li>
 </ul>
 </details>
   <section class="part">
@@ -277,7 +283,7 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
 <strong>Ticket / PR</strong>: none yet<br />
 <strong>Author</strong>: nuncaeslupus, with Claude<br />
 <strong>Revision</strong>: 4<br />
-<strong>Status</strong>: draft<br />
+<strong>Status</strong>: approved (2026-12-24, revision 4)<br />
 <strong>Revision log</strong>:
 - r1: first draft
 - r2: the owner decided that the tavern is a test, not part of the game; D-M8-10 changed, two questions closed
@@ -287,7 +293,7 @@ body.baked .bn-btn,body.baked #warnbar{display:none!important}
   are put as questions
 - r4: applied <code>pixelwright-spec-v3-2026-12-24-1332-notes.md</code>. Both questions closed (D-M8-16,
   D-M8-17); a model may start from plan and section views; light never adds colours; the game is 2D
-  with the 3D scene underneath (D-M8-15)</p></div>
+  with the 3D scene underneath (D-M8-15). Approved the same day; sections 5 and 6 added with the plan</p></div>
 <div class="note" data-for="s-spec-intro"><label class="note-head" for="n-s-spec-intro"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC · intro</span></label><textarea class="note-ta" data-key="s-spec-intro" id="n-s-spec-intro" data-label="Preamble &amp; scope" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
 <article class="sec l2" id="s-spec-1" data-ref="SPEC §1" data-label="§1 Problem statement" data-part="Spec">
@@ -781,6 +787,219 @@ changes it.</p></div>
 <h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Open questions</span></h4>
 <div class="sec-body"><p>None. Q1 became D-M8-16 and Q2 became D-M8-17.</p></div>
 <div class="note" data-for="s-spec-open-questions"><label class="note-head" for="n-s-spec-open-questions"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Open questions</span></label><textarea class="note-ta" data-key="s-spec-open-questions" id="n-s-spec-open-questions" data-label="Open questions" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l2 bare" id="s-spec-5" data-ref="SPEC §5" data-label="§5 Contracts" data-part="Spec">
+<h3 class="sec-h"><span class="chip">§5</span><span class="sec-title">Contracts</span></h3>
+</article>
+<article class="sec l3" id="s-spec-files-of-a-scene" data-ref="SPEC › Files of a scene" data-label="Files of a scene" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Files of a scene</span></h4>
+<div class="sec-body"><pre><code class="language-text">scenes/&lt;name&gt;.toml           what changes from the style (D-M8-4), and the paths below
+scenes/&lt;name&gt;/brief.md       place, period, people, openings, light, how real (D-M8-9)
+scenes/&lt;name&gt;/model.py       the 3D model, run by Blender, never by pixelwright itself
+scenes/&lt;name&gt;/review.json    coherence review: one entry per item
+scenes/&lt;name&gt;/maps/          phase 2: maps.npz and objects.json
+scenes/&lt;name&gt;/painting.png   phase 3
+scenes/&lt;name&gt;/plan/          phase 4: plan.npz, plan.png
+scenes/&lt;name&gt;/finish/        phase 5: still.png, palette.gpl, ramps.json
+scenes/&lt;name&gt;/export/        phase 6, see below
+</code></pre></div>
+<div class="note" data-for="s-spec-files-of-a-scene"><label class="note-head" for="n-s-spec-files-of-a-scene"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Files of a scene</span></label><textarea class="note-ta" data-key="s-spec-files-of-a-scene" id="n-s-spec-files-of-a-scene" data-label="Files of a scene" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-maps" data-ref="SPEC › maps/" data-label="maps/" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title"><code>maps/</code></span></h4>
+<div class="sec-body"><p><code>maps.npz</code>, at a whole multiple (4 or more) of the scene's size, all arrays the same height and width:</p>
+<table>
+<thead>
+<tr>
+<th>Array</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>object</code></td>
+<td>uint16</td>
+<td>Object number, 0 for none</td>
+</tr>
+<tr>
+<td><code>distance</code></td>
+<td>float32</td>
+<td>Metres along the view axis</td>
+</tr>
+<tr>
+<td><code>normal</code></td>
+<td>int8 x 3</td>
+<td>Direction of the surface, -127 to 127</td>
+</tr>
+<tr>
+<td><code>contact</code></td>
+<td>uint8</td>
+<td>0 open, 255 in a closed corner</td>
+</tr>
+<tr>
+<td><code>floor</code></td>
+<td>uint8</td>
+<td>1 where a character can stand</td>
+</tr>
+<tr>
+<td><code>light_&lt;group&gt;</code></td>
+<td>float16 x 3</td>
+<td>Light of one group alone on white surfaces, shadows included</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-json">{&quot;version&quot;: 1, &quot;size&quot;: [1920, 1080], &quot;scene_size&quot;: [320, 180],
+ &quot;camera&quot;: {&quot;eye&quot;: [0, 0, 1.6], &quot;tilt&quot;: 0, &quot;focal_px&quot;: 230, &quot;horizon&quot;: 80},
+ &quot;lights&quot;: [{&quot;group&quot;: &quot;moon&quot;, &quot;kind&quot;: &quot;sun&quot;, &quot;direction&quot;: [2.1, -2.4, -1.6], &quot;colour&quot;: &quot;6ea2ff&quot;}],
+ &quot;objects&quot;: [{&quot;id&quot;: 12, &quot;name&quot;: &quot;bench leg&quot;, &quot;role&quot;: &quot;thin&quot;, &quot;material&quot;: &quot;oak&quot;,
+              &quot;group&quot;: &quot;bench&quot;, &quot;importance&quot;: 0.2, &quot;axis&quot;: [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]]}]}
+</code></pre>
+<p>A reader refuses an unknown <code>version</code>, a missing array or a size that is not a whole multiple, and
+names what is wrong. <code>name</code> is only for messages. Files from a painting or a download are read as
+data: no pickled arrays, and paths stay inside the project.</p></div>
+<div class="note" data-for="s-spec-maps"><label class="note-head" for="n-s-spec-maps"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › maps/</span></label><textarea class="note-ta" data-key="s-spec-maps" id="n-s-spec-maps" data-label="maps/" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-commands" data-ref="SPEC › Commands" data-label="Commands" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title">Commands</span></h4>
+<div class="sec-body"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Reads</th>
+<th>Writes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>pw scene check3d &lt;name&gt;</code></td>
+<td>maps, brief, <code>review.json</code></td>
+<td>measured items in <code>review.json</code></td>
+</tr>
+<tr>
+<td><code>pw scene maps &lt;name&gt;</code></td>
+<td><code>model.py</code></td>
+<td><code>maps/</code> (starts Blender; clear message when it is missing)</td>
+</tr>
+<tr>
+<td><code>pw scene paint-prompt &lt;name&gt;</code></td>
+<td>maps, style</td>
+<td>prompt text and the render to upload</td>
+</tr>
+<tr>
+<td><code>pw scene pixels &lt;name&gt;</code></td>
+<td>maps, painting</td>
+<td><code>plan/</code></td>
+</tr>
+<tr>
+<td><code>pw scene finish &lt;name&gt;</code></td>
+<td>maps, plan</td>
+<td><code>finish/</code></td>
+</tr>
+<tr>
+<td><code>pw scene export &lt;name&gt;</code></td>
+<td>all of the above</td>
+<td><code>export/</code></td>
+</tr>
+<tr>
+<td><code>pw scene build &lt;name&gt; [--from P]</code></td>
+<td>the scene file</td>
+<td>runs what changed, then <code>review.html</code></td>
+</tr>
+</tbody>
+</table>
+<p>Each prints the paths it wrote, and the same as JSON with <code>--json</code>, like the other <code>pw</code> commands.</p></div>
+<div class="note" data-for="s-spec-commands"><label class="note-head" for="n-s-spec-commands"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › Commands</span></label><textarea class="note-ta" data-key="s-spec-commands" id="n-s-spec-commands" data-label="Commands" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l3" id="s-spec-export-for-a-game-engine" data-ref="SPEC › export/, for a game engine" data-label="export/, for a game engine" data-part="Spec">
+<h4 class="sec-h"><span class="chip">▸</span><span class="sec-title"><code>export/</code>, for a game engine</span></h4>
+<div class="sec-body"><p><code>background.png</code>, <code>flames/</code>, <code>light_&lt;group&gt;.png</code>, <code>object.png</code>, <code>distance.png</code>, <code>normal.png</code>, <code>floor.png</code>,
+<code>palette.gpl</code>, <code>ramps.json</code>, <code>scene.glb</code> (simplified model and camera) and <code>manifest.json</code>, which
+also lists lights, importance and preview settings.</p>
+<p><strong>Light on a 2D character</strong> needs only that export:</p>
+<ol>
+<li>The drawing stands upright at its floor position, and gets some volume: from a normal map if
+   it has one, otherwise each row is treated as half a cylinder.</li>
+<li>For each of its pixels, the engine asks the hidden model whether each light reaches that point.</li>
+<li>The answer moves the pixel along its colour ramp. The character's shadow on the floor is the same
+   question asked from the floor.</li>
+</ol>
+<p>A proof on the tavern did this with a flat sprite: the bars of the window fall on the apron, the body
+cuts the moonlight on the floor, the bench covers the legs, and the picture keeps its 256 colours.</p></div>
+<div class="note" data-for="s-spec-export-for-a-game-engine"><label class="note-head" for="n-s-spec-export-for-a-game-engine"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC › export/, for a game engine</span></label><textarea class="note-ta" data-key="s-spec-export-for-a-game-engine" id="n-s-spec-export-for-a-game-engine" data-label="export/, for a game engine" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
+</article>
+<article class="sec l2" id="s-spec-6" data-ref="SPEC §6" data-label="§6 Risks &amp; Validation" data-part="Spec">
+<h3 class="sec-h"><span class="chip">§6</span><span class="sec-title">Risks &amp; Validation</span></h3>
+<div class="sec-body"><table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Likelihood</th>
+<th>Impact</th>
+<th>Mitigation</th>
+<th>Validation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Moving the prototype into <code>src/</code> changes the approved look</td>
+<td>High</td>
+<td>High</td>
+<td>Port one phase at a time against frozen files of the prototype. Undo: each phase is its own commit</td>
+<td>integration: colour difference per phase</td>
+</tr>
+<tr>
+<td>Rules tuned on one tavern fail on an exterior</td>
+<td>High</td>
+<td>High</td>
+<td>The square is built before the defaults are called final; failures become rules by role</td>
+<td>manual: owner's side-by-side judgement</td>
+</tr>
+<tr>
+<td>The painting moves things away from the 3D</td>
+<td>Med</td>
+<td>High</td>
+<td>Measure the drift between painting edges and object edges, and warn with the object's name</td>
+<td>unit: a shifted painting is reported</td>
+</tr>
+<tr>
+<td>Blender is missing or a different version</td>
+<td>Med</td>
+<td>Med</td>
+<td>It is only needed for <code>pw scene maps</code>; every other phase works from saved maps</td>
+<td>unit: message when it is absent</td>
+</tr>
+<tr>
+<td><code>scipy</code> makes the install heavier</td>
+<td>Low</td>
+<td>Low</td>
+<td>Optional extra <code>[scene3d]</code>; the rest of <code>pw</code> never imports it</td>
+<td>unit: import check without it</td>
+</tr>
+<tr>
+<td>Test files make the repository heavy</td>
+<td>Med</td>
+<td>Med</td>
+<td>Frozen tavern at most 8 MB; later scenes keep maps at 4x, compressed</td>
+<td>size gate in T83</td>
+</tr>
+<tr>
+<td>Commercial art ends up in the repository</td>
+<td>Low</td>
+<td>High</td>
+<td>The measuring script writes only numbers and refuses an output folder inside the repository for images</td>
+<td>unit, and a look at the diff</td>
+</tr>
+<tr>
+<td>The light in the painting contradicts the 3D</td>
+<td>Med</td>
+<td>Med</td>
+<td>Lit render and list of lights in the prompt (T92). Undo: the plain render still works</td>
+<td>manual: same scene painted both ways</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note" data-for="s-spec-6"><label class="note-head" for="n-s-spec-6"><span class="note-ico" aria-hidden="true"><svg class="bubble" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4.5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="note-label">Your note</span><span class="note-ref">SPEC §6</span></label><textarea class="note-ta" data-key="s-spec-6" id="n-s-spec-6" data-label="§6 Risks &amp; Validation" data-part="Spec" rows="1" placeholder="Add a note on this section…"></textarea></div>
 </article>
 </section>
 </div>
@@ -1280,7 +1499,7 @@ changes it.</p></div>
     // Which picture files belong to which note. Its own block, so a reader or
     // seeder from before pictures reads the notes and ignores it.
     if(files.length){lines.push('<!-- SPEC-NOTES-PICTURES');lines.push(JSON.stringify(picmap));lines.push('-->');}
-    lines.push(reviewNotesBlock({v:1,page:'pixelwright-spec-v4',built:'2026-12-24T12:34Z',source:'5ba967e956554a3fa4b62027c04bed8398712472a1c5732a37cdad0af5914e64',items:items}));
+    lines.push(reviewNotesBlock({v:1,page:'pixelwright-spec-v4',built:'2026-12-24T12:50Z',source:'ba373401cfd4b459b7af5977961b4fad08fb37b7d020efd67453a30b59678ae9',items:items}));
     lines.push('<!-- SPEC-NOTES-DATA');
     lines.push(JSON.stringify(data));
     lines.push('-->');
@@ -1638,7 +1857,7 @@ changes it.</p></div>
   });
 })();
 </script>
-<script>var SPEC_SINCE={"label": "HEAD", "hashes": ["10krv63", "10rp4x6", "116lbhr", "12xrsr4", "12z62x9", "12z6cn6", "13kb0jx", "13syvlh", "143p9p1", "14h5qf7", "1788dx0", "17hcub8", "18mpzs", "18prhes", "19jht16", "1a3v9r7", "1aw9syp", "1cvwtah", "1exdww0", "1fph2e1", "1gnmlka", "1j3zfhy", "1m624wp", "1mg7q7l", "1ontoec", "1otizfq", "1pti7b6", "1q1okym", "1q60kfs", "1qyhppc", "1r2gm6y", "1rbz4j4", "1rh5wke", "1rs70kg", "1rwhz6", "1ry96as", "1syumul", "1t4wkg9", "1vlzksf", "1wdwkhs", "1ws6q7j", "1x6bzdb", "1xv0q9q", "1ygrje3", "1z0lfwl", "2m57br", "3b5qxj", "3tar2e", "5nz0sb", "5ygfap", "6etey8", "7f8ru7", "96naqr", "99gp8x", "apn8qv", "b10ocp", "bg2klo", "d0xvi", "d2eqx5", "dz6af2", "ehzupj", "eu4onq", "ga97ik", "gttl75", "gx8p0x", "h1th7l", "i182tr", "i2egt0", "ihdghm", "jaz0gx", "jqit08", "lnr5iz", "mevpmp", "mpzoan", "nlu1o1", "rxcx5q", "snzuyk", "u4ykvc", "v9kel0", "wv5t12", "xvp3tn", "xwkh7", "ytytyr", "zi1msw", "zkaaqr", "zxbm5"]};(function(){
+<script>var SPEC_SINCE=null;(function(){
   if(!SPEC_SINCE)return;var S={},n=0;SPEC_SINCE.hashes.forEach(function(x){S[x]=1;});
   function hash(s){var h=5381;for(var i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0;}return (h>>>0).toString(36);}
   Array.prototype.forEach.call(document.querySelectorAll('article.sec'),function(art){

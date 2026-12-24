@@ -1,6 +1,6 @@
 # Scenes guided by a 3D model — Specification
 
-> Readable copy of the specification: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-spec-v4-2026-12-24-1234-reader.html`](pixelwright-spec-v4-2026-12-24-1234-reader.html).
+> Readable copy of the specification: the document and its pictures. Generated 2026-12-24. The annotatable version is [`pixelwright-spec-v4-2026-12-24-1250-reader.html`](pixelwright-spec-v4-2026-12-24-1250-reader.html).
 
 ## Preamble & scope
 
@@ -8,7 +8,7 @@
 **Ticket / PR**: none yet
 **Author**: nuncaeslupus, with Claude
 **Revision**: 4
-**Status**: draft
+**Status**: approved (2026-12-24, revision 4)
 **Revision log**:
 - r1: first draft
 - r2: the owner decided that the tavern is a test, not part of the game; D-M8-10 changed, two questions closed
@@ -18,7 +18,7 @@
   are put as questions
 - r4: applied `pixelwright-spec-v3-2026-12-24-1332-notes.md`. Both questions closed (D-M8-16,
   D-M8-17); a model may start from plan and section views; light never adds colours; the game is 2D
-  with the 3D scene underneath (D-M8-15)
+  with the 3D scene underneath (D-M8-15). Approved the same day; sections 5 and 6 added with the plan
 
 ## §1 Problem statement
 
@@ -61,7 +61,7 @@ objects of that one tavern ("settle", "stool"). It cannot be trusted on a second
 
 ### The phases
 
-![diagram](pixelwright-spec-v4-2026-12-24-1234-img/01-the-phases-diagram.svg)
+![diagram](pixelwright-spec-v4-2026-12-24-1250-img/01-the-phases-diagram.svg)
 
 
 | Phase | What it does | What can be adjusted | Who does it |
@@ -302,3 +302,88 @@ changes it.
 ### Open questions
 
 None. Q1 became D-M8-16 and Q2 became D-M8-17.
+
+## §5 Contracts
+
+### Files of a scene
+
+```text
+scenes/<name>.toml           what changes from the style (D-M8-4), and the paths below
+scenes/<name>/brief.md       place, period, people, openings, light, how real (D-M8-9)
+scenes/<name>/model.py       the 3D model, run by Blender, never by pixelwright itself
+scenes/<name>/review.json    coherence review: one entry per item
+scenes/<name>/maps/          phase 2: maps.npz and objects.json
+scenes/<name>/painting.png   phase 3
+scenes/<name>/plan/          phase 4: plan.npz, plan.png
+scenes/<name>/finish/        phase 5: still.png, palette.gpl, ramps.json
+scenes/<name>/export/        phase 6, see below
+```
+
+### maps/
+
+`maps.npz`, at a whole multiple (4 or more) of the scene's size, all arrays the same height and width:
+
+| Array | Type | Meaning |
+|---|---|---|
+| `object` | uint16 | Object number, 0 for none |
+| `distance` | float32 | Metres along the view axis |
+| `normal` | int8 x 3 | Direction of the surface, -127 to 127 |
+| `contact` | uint8 | 0 open, 255 in a closed corner |
+| `floor` | uint8 | 1 where a character can stand |
+| `light_<group>` | float16 x 3 | Light of one group alone on white surfaces, shadows included |
+
+```json
+{"version": 1, "size": [1920, 1080], "scene_size": [320, 180],
+ "camera": {"eye": [0, 0, 1.6], "tilt": 0, "focal_px": 230, "horizon": 80},
+ "lights": [{"group": "moon", "kind": "sun", "direction": [2.1, -2.4, -1.6], "colour": "6ea2ff"}],
+ "objects": [{"id": 12, "name": "bench leg", "role": "thin", "material": "oak",
+              "group": "bench", "importance": 0.2, "axis": [[-1.9, 6.1, 0], [-1.9, 6.1, 0.4]]}]}
+```
+
+A reader refuses an unknown `version`, a missing array or a size that is not a whole multiple, and
+names what is wrong. `name` is only for messages. Files from a painting or a download are read as
+data: no pickled arrays, and paths stay inside the project.
+
+### Commands
+
+| Command | Reads | Writes |
+|---|---|---|
+| `pw scene check3d <name>` | maps, brief, `review.json` | measured items in `review.json` |
+| `pw scene maps <name>` | `model.py` | `maps/` (starts Blender; clear message when it is missing) |
+| `pw scene paint-prompt <name>` | maps, style | prompt text and the render to upload |
+| `pw scene pixels <name>` | maps, painting | `plan/` |
+| `pw scene finish <name>` | maps, plan | `finish/` |
+| `pw scene export <name>` | all of the above | `export/` |
+| `pw scene build <name> [--from P]` | the scene file | runs what changed, then `review.html` |
+
+Each prints the paths it wrote, and the same as JSON with `--json`, like the other `pw` commands.
+
+### export/, for a game engine
+
+`background.png`, `flames/`, `light_<group>.png`, `object.png`, `distance.png`, `normal.png`, `floor.png`,
+`palette.gpl`, `ramps.json`, `scene.glb` (simplified model and camera) and `manifest.json`, which
+also lists lights, importance and preview settings.
+
+**Light on a 2D character** needs only that export:
+
+1. The drawing stands upright at its floor position, and gets some volume: from a normal map if
+   it has one, otherwise each row is treated as half a cylinder.
+2. For each of its pixels, the engine asks the hidden model whether each light reaches that point.
+3. The answer moves the pixel along its colour ramp. The character's shadow on the floor is the same
+   question asked from the floor.
+
+A proof on the tavern did this with a flat sprite: the bars of the window fall on the apron, the body
+cuts the moonlight on the floor, the bench covers the legs, and the picture keeps its 256 colours.
+
+## §6 Risks & Validation
+
+| Risk | Likelihood | Impact | Mitigation | Validation |
+|------|-----------|--------|------------|------------|
+| Moving the prototype into `src/` changes the approved look | High | High | Port one phase at a time against frozen files of the prototype. Undo: each phase is its own commit | integration: colour difference per phase |
+| Rules tuned on one tavern fail on an exterior | High | High | The square is built before the defaults are called final; failures become rules by role | manual: owner's side-by-side judgement |
+| The painting moves things away from the 3D | Med | High | Measure the drift between painting edges and object edges, and warn with the object's name | unit: a shifted painting is reported |
+| Blender is missing or a different version | Med | Med | It is only needed for `pw scene maps`; every other phase works from saved maps | unit: message when it is absent |
+| `scipy` makes the install heavier | Low | Low | Optional extra `[scene3d]`; the rest of `pw` never imports it | unit: import check without it |
+| Test files make the repository heavy | Med | Med | Frozen tavern at most 8 MB; later scenes keep maps at 4x, compressed | size gate in T83 |
+| Commercial art ends up in the repository | Low | High | The measuring script writes only numbers and refuses an output folder inside the repository for images | unit, and a look at the diff |
+| The light in the painting contradicts the 3D | Med | Med | Lit render and list of lights in the prompt (T92). Undo: the plain render still works | manual: same scene painted both ways |
