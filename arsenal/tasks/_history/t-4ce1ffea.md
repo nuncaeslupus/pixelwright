@@ -5,6 +5,7 @@ label: "person role in cli"
 priority: 10
 requires: [access:human]
 tags: [REVIEW, RETHINK]
+status: merged
 ---
 
 `pw fix accept`, `pw issues reject` and `pw finish` default to `--by person`, and the same tools are open over MCP, so an AI session can accept its own fixes and finish an asset. If the person is meant to decide, the CLI/MCP side needs a rule (e.g. MCP calls are always `ai`, and accept by `ai` is refused or marked). Needs Ivan's decision.

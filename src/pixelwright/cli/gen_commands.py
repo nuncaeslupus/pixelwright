@@ -65,7 +65,11 @@ def cmd_cost(root: Path, a: dict[str, Any]) -> Outcome:
     Param("prompt_file", help="read the prompt from this file"),
     Param("init", help="start from `input` (the newest, default), `none` or a version"),
     Param("n", "int", help="candidates, 1-4", default=1),
-    Param("seed", "int", help="seed, for reproducible calls"),
+    Param(
+        "seed",
+        "int",
+        help="default: random; the same request and seed again is free",
+    ),
     Param("size", help="generation size WIDTHxHEIGHT (default: canvas x 4)"),
     Param("dry_run", "bool", help="show the request hash and estimated cost; send nothing"),
     Param("budget_override", "bool", help="allow this call to pass the monthly budget"),

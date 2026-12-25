@@ -8,8 +8,13 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from pixelwright.asset import Asset
 from pixelwright.budget import Ledger
 from pixelwright.cli import main
+from pixelwright.core.providers import registry
+from pixelwright.core.providers.base import GenRequest, GenResult
+from pixelwright.core.providers.replay import ReplayProvider
+from pixelwright.project import load_project
 
 COLORS = [(20, 24, 33), (107, 74, 58), (233, 216, 166), (242, 165, 65), (91, 140, 133)]
 
@@ -137,3 +142,29 @@ def test_rich_scene_texture_is_not_flagged(
     pw(capsys, project, "check", "scenes/rich")
     issues = pw(capsys, project, "issues", "scenes/rich", "list")["data"]["issues"]
     assert not any("orphans" in i["message"] for i in issues)
+
+
+class _Painter(ReplayProvider):
+    name = "painter"
+
+    def generate(self, req: GenRequest) -> GenResult:
+        SEEDS.append(req.seed)
+        return super().generate(req)
+
+
+SEEDS: list[int | None] = []
+
+
+def test_no_seed_paints_another_picture_and_tells_its_seed(
+    project: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(registry._FACTORIES, "painter", lambda **_: _Painter(project / "replay"))
+    SEEDS.clear()
+    Asset.create(load_project(project), "scenes/harbour")
+    ask = ("generate", "scenes/harbour", "--provider", "painter", "--init", "none", "--prompt", "x")
+    first, second = pw(capsys, project, *ask)["data"], pw(capsys, project, *ask)["data"]
+    assert first["seed"] != second["seed"] and [first["seed"], second["seed"]] == SEEDS
+    assert not first["cache_hit"] and not second["cache_hit"]
+    again = pw(capsys, project, *ask, "--seed", str(first["seed"]))["data"]
+    assert again["cache_hit"] and again["request_hash"] == first["request_hash"]
+    assert len(SEEDS) == 2

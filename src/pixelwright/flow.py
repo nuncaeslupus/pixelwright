@@ -18,7 +18,13 @@ from PIL import Image as PILImage
 
 from pixelwright.asset import Asset, AssetError
 from pixelwright.core.abstract import kuwahara, remove_small_clusters
-from pixelwright.core.checks import CheckResult, check_banding, check_line_runs, check_orphans
+from pixelwright.core.checks import (
+    CheckResult,
+    check_banding,
+    check_line_runs,
+    check_orphans,
+    check_palette,
+)
 from pixelwright.core.clean import clean
 from pixelwright.core.color import oklab_to_srgb8, srgb8_to_oklab
 from pixelwright.core.image import IndexedImage, RGBImage
@@ -506,6 +512,8 @@ def run_checks(asset: Asset, version: str | None = None) -> tuple[list[CheckResu
         ]
     else:
         results = [check_orphans(indexed), check_line_runs(indexed), check_banding(indexed)]
+    if asset_palette(asset) is not None:  # the asset has a palette of its own to keep to
+        results.append(check_palette(native, palette))
     log = IssueLog(asset)
     issues = raise_check_issues(log, version, results)
     for issue in issues:  # the scripts can propose a fix for jaggy lines themselves

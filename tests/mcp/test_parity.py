@@ -4,11 +4,17 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pytest
+from PIL import Image
 
-from pixelwright.cli import REGISTRY, build_parser
+from pixelwright.asset import Asset
+from pixelwright.cli import REGISTRY, build_parser, main
+from pixelwright.cli.registry import ANY, Command
 from pixelwright.core.image import RGBImage
 from pixelwright.io.png import write_png
+from pixelwright.issues import IssueLog
 from pixelwright.mcp import handle, serve, tools
+from pixelwright.project import load_project
 
 
 def _cli_params(name: str) -> set[str]:
@@ -17,17 +23,24 @@ def _cli_params(name: str) -> set[str]:
     return {a.dest for a in parser._actions if a.dest not in ("help", "json")}
 
 
+def _offered() -> dict[str, Command]:
+    return {name: cmd for name, cmd in REGISTRY.items() if ANY not in cmd.person}
+
+
 def test_every_cli_command_has_matching_mcp_tool() -> None:
     listed = {t["name"]: t for t in tools()}
-    assert set(listed) == set(REGISTRY)
-    for name, cmd in REGISTRY.items():
+    assert set(REGISTRY) - set(listed) == {"finish", "undo", "redo"}  # for the person only
+    assert set(listed) == set(_offered())
+    for name, cmd in _offered().items():
         schema = listed[name]["inputSchema"]
         assert set(schema["properties"]) == _cli_params(name)
         assert set(schema["required"]) == {p.name for p in cmd.params if p.required}
         for p in cmd.params:
             prop = schema["properties"][p.name]
             enum = prop.get("items", prop).get("enum")
-            assert enum == (list(p.choices) if p.choices else None)
+            for_person = (*cmd.person, "person") if p.name in ("action", "by") else ()
+            choices = [c for c in p.choices if c not in for_person]
+            assert enum == (choices or None)
 
 
 def call(ws: Path, name: str, **arguments: Any) -> dict[str, Any]:
@@ -70,5 +83,44 @@ def test_stdio_protocol() -> None:
     replies = [json.loads(line) for line in out.getvalue().splitlines()]
     assert [r["id"] for r in replies] == [1, 2, 3, None]
     assert replies[0]["result"]["protocolVersion"] == "x"
-    assert len(replies[1]["result"]["tools"]) == len(REGISTRY)
+    assert len(replies[1]["result"]["tools"]) == len(_offered())
     assert replies[2]["error"]["code"] == -32601 and replies[3]["error"]["code"] == -32700
+
+
+def test_an_ai_signs_as_ai_and_cannot_decide(tmp_path: Path) -> None:
+    ws = tmp_path / "art"
+    call(ws, "init")
+    asset = Asset.create(load_project(ws), "props/crate")
+    asset.add_version(Image.new("RGBA", (4, 4), (0, 0, 0, 255)))
+    log = IssueLog(asset)
+    raised = call(ws, "issues", asset="props/crate", action="raise", message="too dark")
+    issue = raised["structuredContent"]["data"]["issue"]
+    assert issue["author"] == "ai"
+    fix = log.propose_fix(issue["id"], Image.new("RGBA", (4, 4), (9, 9, 9, 255)), by="ai").id
+    for name, args in (
+        ("fix", {"action": "accept", "ids": [fix]}),
+        ("fix", {"action": "reject", "ids": [fix], "reason": "no"}),
+        ("issues", {"action": "reject", "id": issue["id"], "message": "no"}),
+        ("issues", {"action": "mark-fixed", "id": issue["id"]}),
+        ("finish", {}),
+        ("undo", {}),
+        ("redo", {}),
+    ):
+        env = call(ws, name, asset="props/crate", **args)["structuredContent"]
+        assert env["error"]["code"] == "person_only", (name, args)
+    signed = call(ws, "issues", asset="props/crate", action="raise", message="x", by="person")
+    assert signed["structuredContent"]["error"]["code"] == "usage"
+    assert asset.latest() == "v001" and log.state().fixes[fix].state == "proposed"
+
+
+def test_by_ai_cannot_decide_on_the_command_line(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = str(tmp_path)
+    call(tmp_path, "init")
+    for argv in (
+        ["fix", "props/crate", "accept", "--ids", "f-1"],
+        ["issues", "props/crate", "reject", "--id", "i-1"],
+    ):
+        assert main([*argv, "--by", "ai", "--workspace", root, "--json"]) != 0
+        assert json.loads(capsys.readouterr().out)["error"]["code"] == "person_only"

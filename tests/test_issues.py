@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import tomllib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -424,3 +427,73 @@ def test_bad_lines_stop_pruning_and_reach_the_listening_ai(
     assert "cannot be read" in hook_message(asset.project)
     assert main(["wait", "--timeout", "0", *root]) == 0
     assert "line skipped" in capsys.readouterr().err
+
+
+_WRITER = """
+import sys
+from pathlib import Path
+from pixelwright.asset import Asset
+from pixelwright.issues import IssueLog
+from pixelwright.project import load_project
+asset = Asset(load_project(Path(sys.argv[1])), Path(sys.argv[2]))
+print("ready", flush=True)
+sys.stdin.readline()
+for _ in range(20):
+    IssueLog(asset).raise_issue("m" * 9000, author="ai")
+for _ in range(100):
+    asset.star(sys.argv[3])
+    assert sys.argv[3] in asset.meta().starred
+    asset.star(sys.argv[3], on=False)
+    assert sys.argv[3] not in asset.meta().starred
+asset.star(sys.argv[3])
+"""
+
+
+def test_several_programs_write_at_once_and_nothing_is_lost(asset: Asset) -> None:
+    names = [asset.add_version(_img()) for _ in range(3)]
+    args = [sys.executable, "-c", _WRITER, str(asset.project.root), str(asset.path)]
+    writers = [
+        subprocess.Popen([*args, n], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        for n in names
+    ]
+    for w in writers:
+        assert w.stdout is not None and w.stdout.readline() == "ready\n"
+    for w in writers:  # all of them start before anybody is waited for
+        assert w.stdin is not None
+        w.stdin.write("go\n")
+        w.stdin.flush()
+    for w in writers:
+        w.communicate(timeout=60)
+        assert w.returncode == 0
+    state = IssueLog(asset).state()
+    assert len(state.issues) == 60 and not state.problems
+    assert set(asset.meta().starred) == set(names)
+
+
+def test_only_one_of_many_accepts_of_a_fix_wins(asset: Asset) -> None:
+    log = IssueLog(asset)
+    fix = log.propose_fix(log.raise_issue("x", author="ai").id, _img({(0, 0): RED}), by="ai").id
+    before = len(asset.versions())
+
+    def accept(_: int) -> bool:
+        try:
+            IssueLog(asset).accept([fix])
+        except IssueError:
+            return False
+        return True
+
+    with ThreadPoolExecutor(8) as pool:
+        assert sum(pool.map(accept, range(8))) == 1
+    assert len(asset.versions()) == before + 1
+
+
+def test_the_log_is_folded_again_only_when_it_changes(
+    asset: Asset, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    IssueLog(asset).raise_issue("one", author="ai")
+    first = IssueLog(asset).state()
+    with monkeypatch.context() as m:
+        m.setattr("pixelwright.issues._apply_record", None)  # a new fold would fail
+        assert IssueLog(asset).state() is first
+    IssueLog(asset).raise_issue("two", author="ai")
+    assert len(IssueLog(asset).state().issues) == 2 and len(first.issues) == 1

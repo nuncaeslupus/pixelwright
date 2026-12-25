@@ -8,11 +8,14 @@ the whole history; the current state is a fold over it.
 from __future__ import annotations
 
 import json
+import os
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import wraps
 from pathlib import Path
-from typing import Any
+from typing import Any, Concatenate
 
 import numpy as np
 from PIL import Image
@@ -238,6 +241,25 @@ def _check(value: str, allowed: tuple[str, ...], what: str) -> str:
     return value
 
 
+def _writes[**P, T](
+    method: Callable[Concatenate[IssueLog, P], T],
+) -> Callable[Concatenate[IssueLog, P], T]:
+    """Nobody else writes to the asset between what the method checks and what it writes."""
+
+    @wraps(method)
+    def alone(self: IssueLog, /, *args: P.args, **kwargs: P.kwargs) -> T:
+        with self.asset.locked():
+            return method(self, *args, **kwargs)
+
+    return alone
+
+
+# Folded logs by file, each with the (device, inode, size, mtime) it was read at. A screen of the
+# app asks for the state of every asset several times.
+_FOLDED: dict[Path, tuple[tuple[int, ...], LogState]] = {}
+_FOLDED_MAX = 512
+
+
 class IssueLog:
     def __init__(self, asset: Asset) -> None:
         self.asset = asset
@@ -246,12 +268,18 @@ class IssueLog:
     # --- reading ---------------------------------------------------------------
 
     def state(self) -> LogState:
-        """Fold the log. A line that cannot be read is skipped and named in `problems`,
-        so one bad line never hides the asset or its project."""
-        st = LogState()
+        """The folded log, shared by everybody who asks until the file changes: read it, do
+        not change it. A line that cannot be read is skipped and named in `problems`, so one
+        bad line never hides the asset or its project."""
         if not self.file.is_file():
-            return st
+            return LogState()
         with self.file.open(encoding="utf-8", errors="replace") as fh:
+            at = os.fstat(fh.fileno())
+            stamp = (at.st_dev, at.st_ino, at.st_size, at.st_mtime_ns)
+            known = _FOLDED.get(self.file)
+            if known is not None and known[0] == stamp:
+                return known[1]
+            st = LogState()
             for n, line in enumerate(fh, 1):
                 if not line.strip():
                     continue
@@ -260,6 +288,9 @@ class IssueLog:
                 except (ValueError, KeyError, RecursionError) as exc:
                     why = f"no field {exc}" if isinstance(exc, KeyError) else str(exc)
                     st.problems.append(f"{self.asset.rel}/{ISSUES_FILE}:{n}: line skipped, {why}")
+        if len(_FOLDED) >= _FOLDED_MAX:
+            _FOLDED.clear()
+        _FOLDED[self.file] = (stamp, st)
         return st
 
     def issue(self, issue_id: str) -> Issue:
@@ -281,6 +312,7 @@ class IssueLog:
         append_jsonl(self.file, record)
         return record
 
+    @_writes
     def raise_issue(
         self,
         message: str,
@@ -316,6 +348,7 @@ class IssueLog:
         )
         return self.issue(issue_id)
 
+    @_writes
     def propose_fix(
         self,
         issue_id: str,
@@ -344,11 +377,13 @@ class IssueLog:
         )  # fmt: skip
         return self.state().fixes[fix_id]
 
+    @_writes
     def reply(self, issue_id: str, message: str, *, by: str) -> None:
         _check(by, AUTHORS, "by")
         self.issue(issue_id)
         self._append({"id": issue_id, "event": "reply", "by": by, "message": message})
 
+    @_writes
     def reject_issue(
         self,
         issue_id: str,
@@ -378,6 +413,7 @@ class IssueLog:
             {"id": issue_id, "event": "rejected", "by": by, "reason": reason, "promote": promote}
         )
 
+    @_writes
     def reject_fix(self, fix_id: str, reason: str, *, by: str = "person") -> None:
         if not reason.strip():
             raise IssueError("a rejection needs a reason")
@@ -386,6 +422,7 @@ class IssueLog:
             raise IssueError(f"fix {fix_id} is {fix.state}")
         self._append({"id": fix_id, "event": "rejected", "by": by, "reason": reason})
 
+    @_writes
     def mark_fixed(self, issue_id: str, *, by: str = "person") -> None:
         """For a fix made outside the app (e.g. in Aseprite, saved as a new version)."""
         if self.issue(issue_id).state != "open":
@@ -398,6 +435,7 @@ class IssueLog:
             raise IssueError(f"{self.asset.rel}: no fix {fix_id}")
         return fixes[fix_id]
 
+    @_writes
     def accept(self, fix_ids: list[str], *, by: str = "person") -> str:
         """Accept one or several fixes together; writes exactly one new version.
 
@@ -458,6 +496,7 @@ class IssueLog:
             img.load()
             return self.asset.add_version(img)
 
+    @_writes
     def undo(self, *, by: str = "person") -> str:
         """Undo the last accept: its fixes and issues reopen, and the version before it
         is current again (written as a new version, so nothing is overwritten). Refused
@@ -471,6 +510,7 @@ class IssueLog:
         self._append({"id": group.version, "event": "undone", "by": by, "result_version": version})
         return version
 
+    @_writes
     def redo(self, *, by: str = "person") -> str:
         """Bring back the group undone last. A new accept empties what can be redone."""
         st = self.state()

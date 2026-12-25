@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import sys
 import time
+from dataclasses import replace
 from importlib.metadata import version as package_version
 from pathlib import Path
 from typing import IO, Any
 
 from pixelwright.cli import as_error, envelope, run
-from pixelwright.cli.registry import EXIT_USAGE, REGISTRY, Command, Param, PwError
+from pixelwright.cli.registry import ANY, EXIT_USAGE, REGISTRY, Command, Param, PwError
 
 PROTOCOL = "2025-06-18"
 _JSON_TYPES = {"str": "string", "int": "integer", "float": "number", "bool": "boolean"}
@@ -21,6 +22,19 @@ _PY_TYPES: dict[str, tuple[type, ...]] = {
     "bool": (bool,),
 }
 WORKSPACE = Param("workspace", help="workspace folder (default: the server's)")
+
+
+def _for_ai(cmd: Command) -> tuple[Param, ...]:
+    """The parameters as an AI has them: it signs as `ai`, and what only the person decides
+    is not among the actions."""
+    out = []
+    for p in cmd.params:
+        if p.name == "by" and "person" in p.choices:
+            p = replace(p, choices=tuple(c for c in p.choices if c != "person"), default="ai")
+        elif p.name == "action" and cmd.person:
+            p = replace(p, choices=tuple(c for c in p.choices if c not in cmd.person))
+        out.append(p)
+    return (*out, WORKSPACE)
 
 
 def _property(p: Param) -> dict[str, Any]:
@@ -36,7 +50,7 @@ def _property(p: Param) -> dict[str, Any]:
 
 
 def tool_schema(cmd: Command) -> dict[str, Any]:
-    params = (*cmd.params, WORKSPACE)
+    params = _for_ai(cmd)
     return {
         "name": cmd.name,
         "description": cmd.help,
@@ -50,12 +64,17 @@ def tool_schema(cmd: Command) -> dict[str, Any]:
 
 
 def tools() -> list[dict[str, Any]]:
-    return [tool_schema(cmd) for cmd in REGISTRY.values()]
+    return [tool_schema(cmd) for cmd in REGISTRY.values() if ANY not in cmd.person]
 
 
 def _arguments(cmd: Command, raw: object) -> dict[str, Any]:
     args = dict(raw) if isinstance(raw, dict) else {}
-    known = {p.name: p for p in (*cmd.params, WORKSPACE)}
+    if cmd.person_only(args):
+        what = cmd.name if ANY in cmd.person else f"{cmd.name} {args['action']}"
+        raise PwError(
+            "person_only", f"{what}: only the person decides this, in the app or with `pw`"
+        )
+    known = {p.name: p for p in _for_ai(cmd)}
     unknown = set(args) - set(known)
     if unknown:
         raise PwError("usage", f"unknown arguments: {sorted(unknown)}", exit_code=EXIT_USAGE)
@@ -73,6 +92,8 @@ def _arguments(cmd: Command, raw: object) -> dict[str, Any]:
         )
         if not ok or (p.choices and any(v not in p.choices for v in values)):
             raise PwError("usage", f"invalid value for {name}: {value!r}", exit_code=EXIT_USAGE)
+    if "by" in known and args.get("by") is None and known["by"].default:
+        args["by"] = known["by"].default
     return args
 
 

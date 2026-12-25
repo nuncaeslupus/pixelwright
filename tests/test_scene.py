@@ -342,3 +342,12 @@ def test_suggested_sizes_near_horizon(root: Path) -> None:
     for rows in ({"far_y": scene.horizon}, {"far_y": 1.0}, {"near_y": scene.horizon}):
         with pytest.raises(SceneError, match="horizon"):
             suggested_sizes(scene, **rows)
+
+
+def test_an_option_of_another_action_is_refused(
+    root: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    argv = ["scene", "show", "crypt", "--zoom", "2", "--gif", "--workspace", str(root), "--json"]
+    assert main(argv) == 2
+    message = json.loads(capsys.readouterr().out)["error"]["message"]
+    assert message == "scene show does not take --gif, --zoom"

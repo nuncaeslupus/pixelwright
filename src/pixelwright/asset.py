@@ -16,13 +16,16 @@ import re
 import shutil
 import tempfile
 import tomllib
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
+from functools import wraps
 from pathlib import Path
-from typing import Any
+from typing import Any, Concatenate
 
 from PIL import Image
 
-from pixelwright.files import write_toml
+from pixelwright.files import file_lock, write_toml
 from pixelwright.project import ASSET_FILE, Project, ProjectError, Settings
 
 STATES = ("processing", "review", "finished")
@@ -38,6 +41,20 @@ class AssetError(ValueError):
 
 
 META_KEYS = ("brief", "state", "final", "starred", "kind", "palettes", "problem")
+
+
+def _writes[**P, T](
+    method: Callable[Concatenate[Asset, P], T],
+) -> Callable[Concatenate[Asset, P], T]:
+    """The app, the command line and an AI session may write to an asset at once: a method
+    that reads, decides and writes runs alone."""
+
+    @wraps(method)
+    def alone(self: Asset, /, *args: P.args, **kwargs: P.kwargs) -> T:
+        with self.locked():
+            return method(self, *args, **kwargs)
+
+    return alone
 
 
 @dataclass
@@ -129,6 +146,11 @@ class Asset:
         parts = Path(self.rel).parts
         return parts[0] if len(parts) > 1 else None
 
+    def locked(self) -> AbstractContextManager[None]:
+        """Held around anything that writes to the asset's folder (see `files.file_lock`)."""
+        name = self.rel.replace("/", "--")
+        return file_lock(self.project.root.resolve() / "cache" / "locks" / f"{name}.lock")
+
     def settings(self) -> Settings:
         return self.project.settings_for(self.path)
 
@@ -142,6 +164,7 @@ class Asset:
         except tomllib.TOMLDecodeError as exc:
             raise AssetError(f"{file}: {exc}") from exc
 
+    @_writes
     def save_meta(self, meta: AssetMeta) -> None:
         """Write the metadata, keeping the settings it does not manage (canvas, checks,
         colors, ...) as they are in the file."""
@@ -206,6 +229,7 @@ class Asset:
             raise AssetError(f"{self.rel}: no version {name}")
         return path
 
+    @_writes
     def add_version(self, image: Image.Image) -> str:
         """Write the next version as PNG; an existing version is never overwritten."""
         versions_dir = self.own_folder(VERSIONS)
@@ -229,6 +253,7 @@ class Asset:
                 self.save_meta(meta)
             return name
 
+    @_writes
     def star(self, name: str, on: bool = True) -> None:
         self.version_path(name)
         meta = self.meta()
@@ -238,12 +263,14 @@ class Asset:
             meta.starred.remove(name)
         self.save_meta(meta)
 
+    @_writes
     def set_problem(self, problem: str | None) -> None:
         meta = self.meta()
         if meta.problem != problem:
             meta.problem = problem
             self.save_meta(meta)
 
+    @_writes
     def set_state(self, state: str) -> None:
         if state not in STATES:
             raise AssetError(f"state must be one of {', '.join(STATES)}")
@@ -256,6 +283,7 @@ class Asset:
     def export_path(self) -> Path:
         return self.project.export_dir / f"{self.rel}.png"
 
+    @_writes
     def finish(self, name: str | None = None) -> Path:
         """Make a version final: write `final.png`, copy it to the export folder."""
         name = name or self.latest()
@@ -289,6 +317,7 @@ class Asset:
             keep.add(latest)
         return keep
 
+    @_writes
     def prune(self) -> list[str]:
         """Delete unprotected versions; inputs are never touched. Returns what was removed.
 

@@ -84,9 +84,24 @@ def find_workspace(start: Path) -> Path:
     raise PwError("no_workspace", f"no {CONFIG_NAME} in {start} or its parents; run `pw init`")
 
 
+def _unset(p: Param) -> Any:
+    return [] if p.kind == "list" else bool(p.default) if p.kind == "bool" else p.default
+
+
 def run(cmd: Command, args: dict[str, Any], workspace: Path | None = None) -> Outcome:
     """Run one command with already-parsed arguments (also used by the MCP server)."""
-    full = {p.name: args.get(p.name, [] if p.kind == "list" else p.default) for p in cmd.params}
+    full = {p.name: args.get(p.name, _unset(p)) for p in cmd.params}
+    if full.get("by") in ("ai", "script") and cmd.person_only(full):
+        raise PwError("person_only", f"{cmd.name} {full['action']}: only the person decides this")
+    if full.get("action") in cmd.uses:
+        takes = ("action", *cmd.uses[full["action"]])
+        odd = [p.flag for p in cmd.params if p.name not in takes and full[p.name] != _unset(p)]
+        if odd:
+            raise PwError(
+                "usage",
+                f"{cmd.name} {full['action']} does not take {', '.join(odd)}",
+                exit_code=EXIT_USAGE,
+            )
     if cmd.needs_workspace:
         root = find_workspace((workspace or Path.cwd()).resolve())
     else:

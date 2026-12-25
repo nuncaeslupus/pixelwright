@@ -11,6 +11,7 @@ per kind) and `[budget] monthly_usd`. Every prompt carries the game's style kit
 from __future__ import annotations
 
 import io
+import secrets
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -40,6 +41,7 @@ class GenerateResult:
     mode: str
     prompt: str
     request_hash: str
+    seed: int | None = None  # what the pictures are cached under: ask with it to get them again
     estimate_usd: float = 0.0
     cost_usd: float = 0.0
     cache_hit: bool = False
@@ -94,6 +96,12 @@ def _provider(asset: Asset, name: str | None, *, key: bool = True) -> tuple[str,
     return name, pv.get(name, **provider_config(asset.project, name, key=key))
 
 
+def _new_seed(provider: str) -> int | None:
+    """Asking again without a seed paints another picture: a random seed, told in the result.
+    `replay` has none, because it finds its recorded pictures by the request."""
+    return None if provider == "replay" else secrets.randbelow(2**31 - 1000)  # some add 0..n
+
+
 def generate(
     asset: Asset,
     prompt: str = "",
@@ -110,13 +118,15 @@ def generate(
 ) -> GenerateResult:
     """Paint with a provider; each image becomes an input and then a normalised version.
 
-    `init` is `input` (the newest input, the default when there is one), `none`, or a
-    version name.
+    With no `seed` a random one is used and told in the result; the same request with the
+    same seed comes from the cache, free. `init` is `input` (the newest input, the default
+    when there is one), `none`, or a version name.
     """
     project = asset.project
     name, prov = _provider(asset, provider, key=not dry_run)
     preset = _preset(project, name)
     text = _prompt(asset, preset, prompt)
+    seed = _new_seed(name) if seed is None else seed
     init_path: Path | None = None
     if init not in (None, "input", "none"):
         init_path = asset.version_path(str(init))
@@ -143,7 +153,7 @@ def generate(
         params=dict(preset.get("params", {})),
     )
     pv.check_capability(prov, req)
-    out = GenerateResult(name, mode, text, pv.request_hash(name, req))
+    out = GenerateResult(name, mode, text, pv.request_hash(name, req), seed)
     if dry_run:
         out.estimate_usd = prov.estimate(req).usd
         return out
@@ -225,6 +235,7 @@ def repaint(
     name, prov = _provider(asset, provider, key=not dry_run)
     preset = _preset(project, name)
     text = _prompt(asset, preset, prompt or issue.message)
+    seed = _new_seed(name) if seed is None else seed
     scale = int(preset.get("scale", DEFAULT_SCALE))
     big = np.repeat(np.repeat(base, scale, axis=0), scale, axis=1)
     big_mask = np.repeat(np.repeat(region, scale, axis=0), scale, axis=1)
@@ -244,7 +255,7 @@ def repaint(
             params=dict(preset.get("params", {})),
         )
         pv.check_capability(prov, req)
-        out = GenerateResult(name, "inpaint", text, pv.request_hash(name, req))
+        out = GenerateResult(name, "inpaint", text, pv.request_hash(name, req), seed)
         if dry_run:
             out.estimate_usd = prov.estimate(req).usd
             return out

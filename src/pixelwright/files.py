@@ -5,7 +5,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 import tempfile
+import threading
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -48,12 +54,78 @@ def append_jsonl(path: Path, record: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_symlink():
         raise OSError(f"{path} is a link to another file; nothing is written through it")
-    with path.open("ab+") as fh:
+    with path.open("ab+", buffering=0) as fh:
         if fh.seek(0, os.SEEK_END):
             fh.seek(-1, os.SEEK_END)
             if fh.read(1) != b"\n":
                 line = "\n" + line
-        fh.write(line.encode("utf-8"))
+        data = memoryview(line.encode("utf-8"))
+        while data:
+            data = data[fh.write(data) :]
+
+
+if sys.platform == "win32":
+    import msvcrt
+
+    def _os_lock(fd: int) -> None:
+        while True:
+            try:
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                return
+            except OSError:  # somebody else has it
+                time.sleep(0.02)
+
+    def _os_unlock(fd: int) -> None:
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+else:
+    import fcntl
+
+    def _os_lock(fd: int) -> None:
+        with suppress(OSError):  # a network folder without locks: only this process is in order
+            fcntl.flock(fd, fcntl.LOCK_EX)
+
+    def _os_unlock(fd: int) -> None:
+        pass  # closing the file lets go of it
+
+
+@dataclass
+class _Held:
+    lock: threading.RLock = field(default_factory=threading.RLock)
+    depth: int = 0
+
+
+_held: dict[Path, _Held] = {}
+_held_guard = threading.Lock()
+
+
+@contextmanager
+def file_lock(path: Path) -> Iterator[None]:
+    """Only one thread of one process at a time is inside, for the same `path`. The same
+    thread may enter again. The file stays: deleting it would let two writers in."""
+    with _held_guard:
+        held = _held.setdefault(path, _Held())
+    with held.lock:
+        if held.depth:
+            held.depth += 1
+            try:
+                yield
+            finally:
+                held.depth -= 1
+            return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o644)
+        try:
+            _os_lock(fd)
+            held.depth = 1
+            try:
+                yield
+            finally:
+                held.depth = 0
+                _os_unlock(fd)
+        finally:
+            os.close(fd)
 
 
 def sha256_bytes(data: bytes) -> str:

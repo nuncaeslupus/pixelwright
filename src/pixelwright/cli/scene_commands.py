@@ -25,6 +25,19 @@ from pixelwright.guided.look import LOOK, with_look
 if TYPE_CHECKING:
     from pixelwright.guided.maps import Maps  # needs [scene3d]
 
+# What each action takes besides the scene's name.
+USES: dict[str, tuple[str, ...]] = {
+    "new": ("background", "horizon", "door", "camera"),
+    "analyze": ("apply",),
+    "scale": ("at",),
+    "sizes": ("near", "far"),
+    "prompt": ("at", "height"),
+    "compose": ("state", "frame", "gif", "viewport", "no_shadows", "guides"),
+    "layers": ("zoom",),
+    "maps": ("compare",),
+    "build": ("from",),
+    "desk": ("look",),
+}
 ACTIONS = (
     "new", "show", "analyze", "scale", "sizes", "prompt", "compose", "layers", "maps", "pixels",
     "finish", "export", "build", "check3d",
@@ -412,6 +425,7 @@ def _build(scene: sc.Scene, start: str | None) -> Outcome:
     Param("from", help="build: start again at this phase", choices=gd.PHASES),
     Param("look", help="desk: keep this look, the settings that the page copies: text or a file"),
     Param("zoom", "int", help="layers: scale the preview GIF by this whole factor", default=1),
+    uses={action: ("name", *USES.get(action, ())) for action in ACTIONS},
 )
 @_guard
 def cmd_scene(root: Path, a: dict[str, Any]) -> Outcome:
