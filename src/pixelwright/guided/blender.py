@@ -1,4 +1,8 @@
-"""Phase 2: run the 3D model in Blender, as a separate program, and keep the maps it gives."""
+"""Phase 2: run the 3D model in Blender, as a separate program, and keep the maps it gives.
+
+A scene's `model.py` is a program: it runs with the permissions of whoever builds the scene,
+with nothing around it. That is by design, and docs/guide/scenes.md says so.
+"""
 
 from __future__ import annotations
 

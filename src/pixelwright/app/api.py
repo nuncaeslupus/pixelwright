@@ -86,6 +86,7 @@ def _data_uri(path: Path) -> str:
 class AppApi:
     def __init__(self, project: Path | None = None) -> None:
         self._project: Project | None = None
+        self._seen: flow.Seen = {}
         self._pick_folder: Callable[[], str | None] | None = None
         self._pick_files: Callable[[], list[str]] | None = None
         if project is not None:
@@ -161,7 +162,14 @@ class AppApi:
         category = category.strip().strip("/")
         if not category or not all(flow.asset_name(p) == p for p in category.split("/")):
             raise ProjectError(f"category must be lowercase words joined by '-': {category!r}")
-        made = [flow.ingest(project, Path(p), category).rel for p in paths]
+        made, bad = [], []
+        for path in paths:
+            try:
+                made.append(flow.ingest(project, Path(path), category).rel)
+            except (OSError, ValueError, SyntaxError) as exc:
+                bad.append(f"{Path(path).name}: {exc}")
+        if bad:
+            raise ProjectError(f"{len(made)} image(s) added; not read: {'; '.join(bad)}")
         return {"added": made}
 
     @_safe
@@ -180,12 +188,24 @@ class AppApi:
     @_safe
     def scan(self) -> Result:
         """Images saved into a category folder outside the app become assets."""
-        added = [a.rel for a in flow.scan(self.project)]
+        found = flow.scan(self.project, self._seen)
         edited = []
         for asset in list_assets(self.project):
-            if _take_edit(asset):
-                edited.append(asset.rel)
-        return {"added": added, "edited": edited}
+            try:
+                if _take_edit(asset):
+                    edited.append(asset.rel)
+            except (OSError, ValueError) as exc:
+                found.problems.append(f"{asset.rel}/{EDIT_FILE}: not read, {exc}")
+        added = [a.rel for a in found.added]
+        return {"added": added, "edited": edited, "problems": found.problems}
+
+    @_safe
+    def retry(self, rel: str) -> Result:
+        """Run the scripts again on an asset where they failed."""
+        asset = self._asset(rel)
+        if not flow.process(asset):
+            raise AssetError(asset.meta().problem or "the scripts failed again")
+        return {}
 
     @_safe
     def review_all_new(self) -> Result:
@@ -213,7 +233,9 @@ class AppApi:
         """Everything the Asset screen shows: versions, issues with their fixes, next step."""
         asset = self._asset(rel)
         meta = asset.meta()
-        st = IssueLog(asset).state()
+        log = IssueLog(asset)
+        st = log.state()
+        problems = [*([meta.problem] if meta.problem else []), *st.problems]
         versions = [
             {
                 "name": v,
@@ -225,16 +247,22 @@ class AppApi:
         ]
         issues = []
         for issue in st.issues.values():
-            fixes = [
-                {
-                    "id": st.fixes[f].id,
-                    "by": st.fixes[f].by,
-                    "state": st.fixes[f].state,
-                    "base": st.fixes[f].base,
-                    "image": _data_uri(asset.path / st.fixes[f].image),
-                }
-                for f in issue.fixes
-            ]
+            fixes = []
+            for fix in (st.fixes[f] for f in issue.fixes):
+                try:
+                    image = _data_uri(log.fix_image(fix))
+                except (IssueError, OSError) as exc:  # the rest of the asset still opens
+                    problems.append(str(exc))
+                    continue
+                fixes.append(
+                    {
+                        "id": fix.id,
+                        "by": fix.by,
+                        "state": fix.state,
+                        "base": fix.base,
+                        "image": image,
+                    }
+                )
             issues.append({**issue.__dict__, "fixes": fixes})
         canvas = asset.settings().canvas
         return {
@@ -249,7 +277,7 @@ class AppApi:
             "next": flow.next_step(asset).to_dict(),
             "can_undo": bool(st.done),
             "can_redo": bool(st.undone),
-            "problems": st.problems,
+            "problems": problems,
         }
 
     @_safe

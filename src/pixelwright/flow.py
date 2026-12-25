@@ -6,7 +6,8 @@ Scripts always run first (normalise, check); the AI and the person act on the is
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import shutil
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -413,6 +414,12 @@ def floating_scene(image: RGBImage) -> bool:
     return bool(margin > FLOAT_RING)
 
 
+def _reviewable(asset: Asset) -> None:
+    asset.set_problem(None)
+    if asset.meta().state == "processing":
+        asset.set_state("review")
+
+
 def normalize(asset: Asset, source: Path | None = None) -> NormalizeResult:
     """Input → next version: pixel grid (or reduce to the canvas), palette, stray pixels."""
     prep = prepare(asset, source)
@@ -432,8 +439,7 @@ def normalize(asset: Asset, source: Path | None = None) -> NormalizeResult:
         # already pixel art on its grid: its colours are meant, keep every pixel as drawn
         warnings.append(f"palette {palette_name!r} not in style/palettes; own colours kept")
         version = asset.add_version(_pil(quantize_fixed(native, Palette(own))[0]))
-        if asset.meta().state == "processing":
-            asset.set_state("review")
+        _reviewable(asset)
         size = (native.width, native.height)
         return NormalizeResult(version, prep.scale, size, f"own ({len(own)})", warnings)
     elif palette is None:
@@ -452,8 +458,7 @@ def normalize(asset: Asset, source: Path | None = None) -> NormalizeResult:
     if prep.reduced and settings.reduce == "flat":  # fold leftover texture specks
         cleaned, _ = remove_small_clusters(cleaned, SPECK, protect=protect)
     version = asset.add_version(_pil(cleaned))
-    if asset.meta().state == "processing":
-        asset.set_state("review")
+    _reviewable(asset)
     size = (native.width, native.height)
     return NormalizeResult(version, prep.scale, size, palette_name, warnings, prep.reduced)
 
@@ -527,6 +532,8 @@ def next_step(asset: Asset) -> NextStep:
     meta = asset.meta()
     latest = asset.latest()
     if latest is None:
+        if asset.inputs() and meta.problem:
+            return NextStep("retry", "you", f"The scripts failed: {meta.problem}")
         if asset.inputs():
             return NextStep("normalize", "scripts", "Clean up the input into v001")
         return NextStep("add", "you", "Add an image to start")
@@ -557,7 +564,10 @@ def status(assets: list[Asset]) -> list[dict[str, Any]]:
                 "latest": asset.latest(),
                 "final": meta.final,
                 "next": next_step(asset).to_dict(),
-                "problems": IssueLog(asset).state().problems,
+                "problems": [
+                    *([meta.problem] if meta.problem else []),
+                    *IssueLog(asset).state().problems,
+                ],
             }
         )
     return rows
@@ -574,7 +584,8 @@ def asset_name(stem: str) -> str:
 
 def ingest(project: Project, image: Path, category: str, *, move: bool = False) -> Asset:
     """Make an asset from an image under `category`, then let the scripts run
-    (normalise, check). Script failures leave the asset in Processing, never lose the input."""
+    (normalise, check). Script failures leave the asset in Processing with the reason, never
+    lose the input. With `move`, the original goes only once its copy is verified."""
     from pixelwright.asset import Asset as AssetCls
 
     base = asset_name(image.stem)
@@ -582,32 +593,83 @@ def ingest(project: Project, image: Path, category: str, *, move: bool = False) 
     while (project.assets_dir / category / name).exists():
         name, n = f"{base}-{n}", n + 1
     asset = AssetCls.create(project, f"{category}/{name}")
-    asset.add_input(image)
+    try:
+        copy = asset.add_input(image)
+        with PILImage.open(copy) as im:
+            im.load()  # a file cut short fails here
+        if move and copy.read_bytes() != image.read_bytes():
+            raise AssetError("the file changed while it was copied")
+    except Exception:
+        shutil.rmtree(asset.path)  # only what was made above; the image is still in place
+        raise
     if move:
         image.unlink()
-    try:
-        normalize(asset)
-        run_checks(asset)
-    except (ValueError, OSError):
-        pass  # stays in Processing; the app shows it and the person can retry
+    process(asset)
     return asset
 
 
-def scan(project: Project) -> list[Asset]:
-    """Pick up images saved straight into a category folder (not inside an asset)."""
-    found: list[Asset] = []
+def process(asset: Asset) -> bool:
+    """Normalise the newest input and check it. A failure is kept on the asset, for the
+    person to read and try again."""
+    try:
+        normalize(asset)
+        run_checks(asset)
+    except (ValueError, OSError) as exc:
+        asset.set_problem(str(exc) or type(exc).__name__)
+        return False
+    return True
+
+
+Seen = dict[Path, tuple[int, int]]  # size and mtime of a file at the previous look
+
+
+@dataclass
+class ScanResult:
+    added: list[Asset] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)  # what was left where it is, and why
+
+
+def scan(project: Project, seen: Seen) -> ScanResult:
+    """Pick up images saved straight into a category folder (not inside an asset).
+
+    `seen` remembers the last look: a file is taken only when it has not changed since, so
+    one still being written is left alone. One bad folder or file never stops the others."""
+    from pixelwright.asset import NAME
+
+    out = ScanResult()
+    now: Seen = {}
     if not project.assets_dir.is_dir():
-        return found
+        return out
     for folder in sorted(p for p in project.assets_dir.rglob("*") if p.is_dir()):
         if (folder / "asset.toml").is_file() or any(
             (parent / "asset.toml").is_file() for parent in folder.parents
         ):
             continue
         category = folder.relative_to(project.assets_dir).as_posix()
-        for image in sorted(folder.iterdir()):
-            if image.is_file() and image.suffix.lower() in IMAGE_SUFFIXES:
-                found.append(ingest(project, image, category, move=True))
-    return found
+        images = [
+            p
+            for p in sorted(folder.iterdir())
+            if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES and not p.name.startswith(".")
+        ]
+        if images and not all(NAME.fullmatch(part) for part in category.split("/")):
+            better = "/".join(asset_name(part) for part in category.split("/"))
+            out.problems.append(
+                f"{category}: {len(images)} image(s) not read, folder names are lowercase words "
+                f"joined by '-'; rename it to {better}"
+            )
+            continue
+        for image in images:
+            try:
+                stat = image.stat()
+                now[image] = (stat.st_size, stat.st_mtime_ns)
+                if seen.get(image) != now[image]:
+                    continue
+                out.added.append(ingest(project, image, category, move=True))
+            except (ValueError, OSError, SyntaxError) as exc:
+                out.problems.append(f"{category}/{image.name}: not read, {exc}")
+    seen.clear()
+    seen.update(now)
+    return out
 
 
 def _side_by_side(

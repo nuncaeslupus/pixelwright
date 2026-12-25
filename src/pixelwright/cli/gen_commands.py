@@ -16,6 +16,7 @@ from pixelwright.cli.flow_commands import _project, generate_v2
 from pixelwright.cli.registry import Outcome, Param, PwError, command
 from pixelwright.core import providers as pv
 from pixelwright.io.aseprite_cli import find_aseprite
+from pixelwright.userconfig import provider_settings
 
 
 def _settings(root: Path) -> tuple[Path, dict[str, Any]]:
@@ -83,7 +84,7 @@ def _check(name: str, ok: bool, detail: str, fix: str = "") -> dict[str, Any]:
 
 
 def _comfyui_row(settings: dict[str, Any]) -> dict[str, Any]:
-    cfg = settings.get("providers", {}).get("comfyui", {})
+    cfg = {**provider_settings("comfyui"), **settings.get("providers", {}).get("comfyui", {})}
     url = str(cfg.get("base_url", "http://127.0.0.1:8188")).rstrip("/")
     try:
         with urllib.request.urlopen(url + "/system_stats", timeout=2) as resp:

@@ -37,7 +37,7 @@ class AssetError(ValueError):
     """An asset folder or one of its files is invalid."""
 
 
-META_KEYS = ("brief", "state", "final", "starred", "kind", "palettes")
+META_KEYS = ("brief", "state", "final", "starred", "kind", "palettes", "problem")
 
 
 @dataclass
@@ -48,6 +48,7 @@ class AssetMeta:
     starred: list[str] = field(default_factory=list)
     kind: str | None = None
     palettes: list[str] | None = None
+    problem: str | None = None  # why the scripts could not finish, until they do
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"brief": self.brief, "state": self.state}
@@ -58,6 +59,8 @@ class AssetMeta:
         if self.final:
             data["final"] = self.final
         data["starred"] = list(self.starred)
+        if self.problem:
+            data["problem"] = self.problem
         return data
 
     @classmethod
@@ -80,6 +83,7 @@ class AssetMeta:
             starred=list(starred),
             kind=raw.get("kind"),
             palettes=palettes,
+            problem=str(raw["problem"]) if raw.get("problem") else None,
         )
 
 
@@ -179,7 +183,7 @@ class Asset:
 
     def version_path(self, name: str) -> Path:
         path = self.path / VERSIONS / f"{name}.png"
-        if not path.is_file():
+        if not VERSION.fullmatch(path.name) or not path.is_file():
             raise AssetError(f"{self.rel}: no version {name}")
         return path
 
@@ -213,6 +217,12 @@ class Asset:
         elif not on and name in meta.starred:
             meta.starred.remove(name)
         self.save_meta(meta)
+
+    def set_problem(self, problem: str | None) -> None:
+        meta = self.meta()
+        if meta.problem != problem:
+            meta.problem = problem
+            self.save_meta(meta)
 
     def set_state(self, state: str) -> None:
         if state not in STATES:

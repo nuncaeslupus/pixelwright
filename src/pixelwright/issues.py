@@ -11,6 +11,7 @@ import json
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -420,7 +421,7 @@ class IssueLog:
             result = cur.convert("RGBA")
         for fix in fixes:
             with (
-                Image.open(self.asset.path / fix.image) as cand_raw,
+                Image.open(self.fix_image(fix)) as cand_raw,
                 Image.open(self.asset.version_path(fix.base)) as base_raw,
             ):
                 cand, base = cand_raw.convert("RGBA"), base_raw.convert("RGBA")
@@ -439,6 +440,15 @@ class IssueLog:
              "result_version": version, "before": before}
         )  # fmt: skip
         return version
+
+    def fix_image(self, fix: Fix) -> Path:
+        """The candidate image of a fix; the log may only name files inside the asset."""
+        path = (self.asset.path / fix.image).resolve()
+        if not path.is_relative_to(self.asset.path):
+            raise IssueError(f"fix {fix.id}: its image is outside the asset folder")
+        if not path.is_file():
+            raise IssueError(f"fix {fix.id}: its image {fix.image} is missing")
+        return path
 
     def _write_copy(self, name: str) -> str:
         with Image.open(self.asset.version_path(name)) as img:

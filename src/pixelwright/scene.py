@@ -703,13 +703,16 @@ def suggested_sizes(
     scene: Scene, near_y: float | None = None, far_y: float | None = None
 ) -> list[int]:
     """Character heights to draw so every depth from `far_y` to `near_y` is within reach."""
+    for row in (near_y, far_y):
+        if row is not None and row <= scene.horizon:
+            raise SceneError(f"row {row:g} is at or above the horizon ({scene.horizon:g})")
     near = scene.person_height(near_y if near_y is not None else scene.viewport[1])
     far = scene.person_height(
         far_y if far_y is not None else scene.horizon + 0.3 * (scene.viewport[1] - scene.horizon)
     )
-    sizes = [round(near)]
-    while sizes[-1] * SIZE_STEP > far * (1 - SIZE_TOLERANCE):
-        sizes.append(round(sizes[-1] * SIZE_STEP))
+    sizes = [max(1, round(near))]
+    while sizes[-1] > 1 and sizes[-1] * SIZE_STEP > far * (1 - SIZE_TOLERANCE):
+        sizes.append(min(sizes[-1] - 1, round(sizes[-1] * SIZE_STEP)))  # 2 rounds to 2 again
     return sizes
 
 

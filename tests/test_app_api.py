@@ -10,8 +10,10 @@ from PIL import Image
 
 from pixelwright.app import recent, window
 from pixelwright.app.api import AppApi
-from pixelwright.asset import Asset
+from pixelwright.asset import Asset, AssetError
 from pixelwright.cli import main
+from pixelwright.files import append_jsonl
+from pixelwright.issues import IssueError, IssueLog
 from pixelwright.project import Project, init_project
 
 OPEN_BUDGET_S = 2.0
@@ -157,7 +159,7 @@ def test_scan_skips_half_written_edit_and_takes_a_resized_one(
     _dot(_version(asset, "v001"), (5, 5), BLUE).save(edit)
     whole = edit.read_bytes()
     edit.write_bytes(whole[: len(whole) // 2])
-    assert api.scan() == {"ok": True, "added": [], "edited": []}
+    assert api.scan() == {"ok": True, "added": [], "edited": [], "problems": []}
     edit.write_bytes(whole)
     assert api.scan()["edited"] == ["scenes/a00"]
     Image.new("RGBA", (10, 10), RED).save(edit)
@@ -182,3 +184,93 @@ def test_scan_ignores_an_old_edit_file_without_a_base(
     (edit.parent / "edit-base.png").unlink()
     asset.add_version(_dot(_version(asset, "v001"), (1, 1), RED))
     assert api.scan()["edited"] == [] and asset.latest() == "v002"
+
+
+def _painting(path: Path) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im = Image.new("RGB", (32, 18), (20, 24, 33))
+    im.paste((233, 216, 166), (4, 4, 20, 12))
+    im.save(path, format="PNG")
+    return path
+
+
+def test_scan_takes_a_file_only_when_it_stopped_changing(tmp_path: Path) -> None:
+    project = _project(tmp_path / "art", 0)
+    api = AppApi(project.root)
+    whole = _painting(tmp_path / "src.png").read_bytes()
+    image = project.assets_dir / "scenes" / "new.png"
+    image.parent.mkdir(parents=True, exist_ok=True)
+    image.write_bytes(whole[:60])
+    assert api.scan()["added"] == [] and image.exists()  # first look
+    image.write_bytes(whole)
+    assert api.scan()["added"] == [] and image.exists()  # it grew since
+    assert api.scan()["added"] == ["scenes/new"] and not image.exists()
+    asset = Asset(project, project.assets_dir / "scenes/new")
+    assert asset.inputs()[0].read_bytes() == whole and asset.latest() == "v001"
+
+
+def test_scan_skips_bad_folders_and_files_with_a_message(tmp_path: Path) -> None:
+    project = _project(tmp_path / "art", 0)
+    api = AppApi(project.root)
+    odd = _painting(project.assets_dir / "My Sprites" / "a.png")
+    _painting(project.assets_dir / "scenes" / "good.png")
+    cut = project.assets_dir / "scenes" / "bad.png"
+    cut.write_bytes(odd.read_bytes()[:60])
+    api.scan()
+    res = api.scan()
+    assert res["added"] == ["scenes/good"]
+    assert odd.exists() and cut.exists() and not (cut.parent / "bad").exists()
+    assert "rename it to my-sprites" in res["problems"][0] and "bad.png" in res["problems"][1]
+
+
+def test_scan_keeps_the_reason_when_the_scripts_fail(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = _project(tmp_path / "art", 0)
+    api = AppApi(project.root)
+    _painting(project.assets_dir / "scenes" / "a.png")
+
+    def broken(*_: Any) -> None:
+        raise ValueError("no grid found")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("pixelwright.flow.prepare", broken)
+        api.scan()
+        assert api.scan()["added"] == ["scenes/a"]
+        detail = api.asset_detail("scenes/a")
+        assert detail["problems"] == ["no grid found"] and detail["next"]["step"] == "retry"
+        assert api.retry("scenes/a") == {"ok": False, "error": "no grid found"}
+    assert api.retry("scenes/a")["ok"]
+    detail = api.asset_detail("scenes/a")
+    assert detail["problems"] == [] and detail["latest"] == "v001"
+
+
+def test_adding_a_broken_image_does_not_stop_the_others(tmp_path: Path) -> None:
+    project = _project(tmp_path / "art", 0)
+    bad = tmp_path / "bad.png"
+    bad.write_bytes(b"no")
+    res = AppApi(project.root).add_images([str(bad), str(_painting(tmp_path / "ok.png"))], "props")
+    assert not res["ok"] and "1 image(s) added; not read: bad.png" in res["error"]
+    assert (project.assets_dir / "props/ok/versions/v001.png").is_file()
+
+
+def test_untrusted_project_files_stay_inside_the_asset(tmp_path: Path) -> None:
+    project = _project(tmp_path / "art", 1)
+    asset = Asset(project, project.assets_dir / "scenes/a00")
+    log = IssueLog(asset)
+    issue = log.raise_issue("x", author="ai")
+    _painting(tmp_path / "secret.png")
+    (asset.path / "link.png").symlink_to(tmp_path / "secret.png")
+    good = log.propose_fix(issue.id, Image.new("RGBA", (320, 180)), by="ai").id
+    for n, image in enumerate((str(tmp_path / "secret.png"), "../../../../secret.png",
+                               "link.png", "fixes/gone.png")):  # fmt: skip
+        append_jsonl(log.file, {"id": f"f-{n}", "event": "fix", "issue": issue.id, "by": "ai",
+                                "image": image, "base": "v001"})  # fmt: skip
+    detail = AppApi(project.root).asset_detail(asset.rel)
+    assert [f["id"] for f in detail["issues"][0]["fixes"]] == [good]
+    assert len(detail["problems"]) == 4 and "outside the asset folder" in detail["problems"][0]
+    with pytest.raises(IssueError, match="outside"):
+        log.accept(["f-1"])
+    for name in ("../../../../../secret", "../inputs/x", "v001\n"):
+        with pytest.raises(AssetError, match="no version"):
+            asset.version_path(name)

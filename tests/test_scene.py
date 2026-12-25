@@ -332,3 +332,13 @@ def test_a_flame_in_the_scene_file_animates(root: Path) -> None:
     assert len(scene.flames) == 1
     frames = {compose(scene, project, frame=i).image[28:44, 98:108].tobytes() for i in range(8)}
     assert compose(scene, project).frames == 8 and len(frames) > 1
+
+
+def test_suggested_sizes_near_horizon(root: Path) -> None:
+    scene = load_scene(load_project(root), "crypt")
+    sizes = suggested_sizes(scene, far_y=scene.horizon + 0.5)
+    assert sizes[-1] == 1 and all(b < a for a, b in itertools.pairwise(sizes))
+    assert suggested_sizes(scene, near_y=scene.horizon + 0.1, far_y=scene.horizon + 0.1) == [1]
+    for rows in ({"far_y": scene.horizon}, {"far_y": 1.0}, {"near_y": scene.horizon}):
+        with pytest.raises(SceneError, match="horizon"):
+            suggested_sizes(scene, **rows)
