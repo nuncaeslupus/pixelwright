@@ -557,6 +557,7 @@ def status(assets: list[Asset]) -> list[dict[str, Any]]:
                 "latest": asset.latest(),
                 "final": meta.final,
                 "next": next_step(asset).to_dict(),
+                "problems": IssueLog(asset).state().problems,
             }
         )
     return rows

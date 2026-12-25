@@ -19,7 +19,9 @@ def pending_requests(project: Project) -> list[dict[str, Any]]:
     """Every open issue that waits on the AI, oldest asset path first."""
     found: list[dict[str, Any]] = []
     for asset in list_assets(project):
-        for issue in IssueLog(asset).pending_for_ai():
+        log = IssueLog(asset)
+        fixes = log.state().fixes
+        for issue in log.pending_for_ai():
             found.append(
                 {
                     "asset": asset.rel,
@@ -29,6 +31,11 @@ def pending_requests(project: Project) -> list[dict[str, Any]]:
                     "areas": issue.areas,
                     "replies": issue.replies,
                     "fixes": issue.fixes,
+                    "rejected": [
+                        {"fix": f, "reason": fixes[f].reason}
+                        for f in issue.fixes
+                        if fixes[f].state == "rejected"
+                    ],
                 }
             )
     return found

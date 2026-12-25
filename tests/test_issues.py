@@ -8,9 +8,13 @@ from typing import Any
 import pytest
 from PIL import Image
 
+from pixelwright.app.api import AppApi
 from pixelwright.asset import Asset
+from pixelwright.bridge import pending_requests
 from pixelwright.core.checks import CheckResult
+from pixelwright.flow import next_step
 from pixelwright.issues import IssueError, IssueLog
+from pixelwright.mcp.server import call_tool
 from pixelwright.project import init_project
 from pixelwright.rules import raise_check_issues
 
@@ -215,3 +219,142 @@ def test_accept_many_keeps_alpha_and_small_changes(asset: Asset) -> None:
     got = _pixels(asset, log.accept([fa.id, fb.id]))
     assert got[0] == (0, 0, 0, 0) and got[15] == (0, 0, 4, 255)
     assert got[1:15] == [BG] * 14
+
+
+def test_pending_for_ai_follows_last_speaker(asset: Asset) -> None:
+    log = IssueLog(asset)
+
+    def pending() -> list[str]:
+        return [i.id for i in log.pending_for_ai()]
+
+    ask = log.raise_issue("x", author="person", kind="request", target="ai")
+    assert pending() == [ask.id]
+    log.reply(ask.id, "It is on purpose", by="ai")
+    assert pending() == []  # answered without a fix: a listener must not spin on it
+    log.reply(ask.id, "No, thinner", by="person")
+    assert pending() == [ask.id]
+    fix = log.propose_fix(ask.id, _img({(1, 1): RED}), by="ai")
+    assert pending() == []
+    log.reject_fix(fix.id, "too bright")
+    assert pending() == [ask.id]
+    (request,) = pending_requests(asset.project)
+    assert request["rejected"] == [{"fix": fix.id, "reason": "too bright"}]
+    assert next_step(asset).actor == "ai"
+    log.accept([log.propose_fix(ask.id, _img({(1, 1): BLUE}), by="ai").id])
+    log.undo()
+    assert pending() == [] and next_step(asset).step == "decide"
+
+    note = log.raise_issue("mine to fix", author="person")
+    assert pending() == []
+    log.reply(note.id, "please help", by="person")
+    assert pending() == [note.id]
+    log.mark_fixed(note.id)
+    assert pending() == []
+
+
+BAD_LINES = [
+    "not json",
+    "[]",
+    '{"at": "x"}',
+    '{"id": "i-1"}',
+    '{"id": 7, "version": "v001", "author": "ai", "kind": "note", "message": "m"}',
+    '{"id": "i-2", "version": "v001", "author": "x", "kind": "note", "message": "m"}',
+    '{"id": "i-3", "version": "v001", "author": "ai", "kind": "note", "message": "m",'
+    ' "areas": [{"box": "x"}]}',
+    '{"id": "f-9", "event": "fix", "issue": "i-gone", "by": "ai", "image": "a", "base": "v001"}',
+    '{"id": "i-gone", "event": "reply", "by": "ai", "message": "m"}',
+    '{"id": "i-gone", "event": "fixed"}',
+    '{"id": "gone", "event": "rejected"}',
+    '{"id": "v009", "event": "accepted", "fixes": ["f-x"], "result_version": "v9", "before": "v"}',
+    '{"id": "v009", "event": "undone", "result_version": "v010"}',
+    '{"id": "v009", "event": "redone", "result_version": "v010"}',
+    '{"id": "v009", "event": "dance"}',
+]
+
+
+def test_bad_issue_record(asset: Asset, monkeypatch: pytest.MonkeyPatch) -> None:
+    log = IssueLog(asset)
+    good = log.raise_issue("ok", author="person")
+    clean = log.state()
+    with log.file.open("a", encoding="utf-8") as fh:
+        fh.write("\n".join(BAD_LINES) + "\n")
+    st = log.state()
+    assert len(st.problems) == len(BAD_LINES)
+    assert st.problems[0].startswith("scenes/harbour/issues.jsonl:2: line skipped")
+    st.problems = []
+    assert st == clean  # nothing half-applied
+    log.reply(good.id, "still works", by="person")
+
+    api = AppApi()
+    api._project = asset.project
+    assert api.list_assets()["ok"] and len(api.asset_detail(asset.rel)["problems"]) == 15
+
+    root = asset.project.root
+    listed = call_tool("issues", {"asset": asset.rel}, root)
+    assert not listed["isError"] and len(listed["structuredContent"]["warnings"]) == 15
+    for exc, code in ((PermissionError("no"), "io_error"), (KeyError("x"), "internal")):
+
+        def broken(*_: Any, exc: Exception = exc) -> None:
+            raise exc
+
+        monkeypatch.setattr("pixelwright.mcp.server.run", broken)
+        res = call_tool("issues", {"asset": asset.rel}, root)
+        assert res["isError"] and res["structuredContent"]["error"]["code"] == code
+
+
+def test_redo_after_new_accept(asset: Asset) -> None:
+    log = IssueLog(asset)
+    fixes = []
+    for n in range(3):
+        issue = log.raise_issue(str(n), author="ai")
+        fixes.append(log.propose_fix(issue.id, _img({(n, 0): RED}), by="ai").id)
+    log.accept([fixes[0]])
+    log.accept([fixes[1]])
+    log.undo()
+    log.accept([fixes[2]])  # this empties what could be redone
+    with pytest.raises(IssueError, match="nothing to redo"):
+        log.redo()
+    log.undo()
+    version = log.redo()
+    states = [log.state().fixes[f].state for f in fixes]
+    assert states == ["accepted", "proposed", "accepted"]
+    assert _pixels(asset, version)[:3] == [RED, BG, RED]
+    log.undo()
+    log.undo()
+    assert _pixels(asset, asset.latest() or "") == _pixels(asset, "v001")
+
+
+def test_undo_and_redo_refuse_to_drop_a_later_change(asset: Asset) -> None:
+    log = IssueLog(asset)
+    issue = log.raise_issue("x", author="ai")
+    log.accept([log.propose_fix(issue.id, _img({(0, 0): RED}), by="ai").id])
+    v3 = asset.add_version(_img({(0, 0): RED, (3, 3): BLUE}))
+    with pytest.raises(IssueError, match=f"cannot undo: {v3}"):
+        log.undo()
+    assert asset.latest() == v3 and log.issue(issue.id).state == "fixed"
+
+
+def test_redo_refuses_to_drop_a_later_change(asset: Asset) -> None:
+    log = IssueLog(asset)
+    issue = log.raise_issue("x", author="ai")
+    log.accept([log.propose_fix(issue.id, _img({(0, 0): RED}), by="ai").id])
+    log.undo()
+    asset.add_version(_img({(3, 3): BLUE}))
+    with pytest.raises(IssueError, match="cannot redo"):
+        log.redo()
+
+
+def test_prune_keeps_what_undo_and_open_fixes_need(asset: Asset) -> None:
+    log = IssueLog(asset)
+    for _ in range(3):
+        asset.add_version(_img())
+    a, b = (log.raise_issue(m, author="ai", version="v003") for m in "ab")
+    fa = log.propose_fix(a.id, _img({(0, 0): RED}), by="ai", base="v003")
+    fb = log.propose_fix(b.id, _img({(1, 0): RED}), by="ai", base="v003")
+    v5 = log.accept([fa.id])
+    asset.finish(v5)
+    assert asset.prune() == ["v002"]
+    log.undo()
+    assert "v005" not in asset.prune()
+    log.redo()
+    assert _pixels(asset, log.accept([fb.id]))[:2] == [RED, RED]

@@ -121,6 +121,7 @@ def as_error(exc: Exception) -> PwError:
         (SchemaError, "schema_error"),
         (FileNotFoundError, "not_found"),
         (FileExistsError, "exists"),
+        (OSError, "io_error"),
         (ValueError, "invalid"),
     ):
         if isinstance(exc, kind):
@@ -174,6 +175,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 indent=1,
             )
         )
+    if not as_json and isinstance(outcome, Outcome):
         for warning in outcome.warnings:
             print(f"warning: {warning}", file=sys.stderr)
     return outcome.exit_code if isinstance(outcome, PwError) else 0

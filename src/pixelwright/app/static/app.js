@@ -214,7 +214,7 @@ function issueHtml(i) {
       <button class="btn ghost sm rejissue">Not an issue…</button>
       <button class="btn ghost sm reply">Reply…</button>`;
   }
-  const state = i.state === "open" ? (i.target === "ai" && !fix ? "waiting on the AI" : fix ? "fix ready" : "open") : i.state;
+  const state = i.state === "open" ? (i.waits_on_ai ? "waiting on the AI" : fix ? "fix ready" : "open") : i.state;
   return `<div class="issue${A.selIssue === i.id ? " sel" : ""}" data-id="${i.id}">
     <div><b class="who ${i.author}">${AUTHOR[i.author]}</b> ${esc(i.message)}</div>
     <div class="dim small">${esc(state)} · on ${esc(i.version)}${i.replies.length ? ` · 💬 ${i.replies.length}` : ""}</div>
@@ -271,6 +271,7 @@ function drawAsset() {
           <div class="seg"><button class="${A.filter === "open" ? "on" : ""}" data-f="open">Open</button>
           <button class="${A.filter === "all" ? "on" : ""}" data-f="all">All</button></div></div>
         ${A.picked.size > 1 ? `<div class="ask"><span>${A.picked.size} fixes picked</span><button class="btn pri sm" id="acceptmany">Accept ${A.picked.size} fixes together</button></div>` : ""}
+        ${d.problems.map((p) => `<div class="ask error">${esc(p)}</div>`).join("")}
         <div class="issues">${issues.map(issueHtml).join("") || `<div class="empty">No open issues.</div>`}</div>
         <div class="ask"><b class="small">Ask the AI</b>
           <textarea class="field" id="askmsg" aria-label="Ask the AI" placeholder="What should the AI look at?"></textarea>
