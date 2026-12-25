@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import threading
 import time
+import zlib
 from pathlib import Path
 from typing import Any
 
@@ -263,14 +265,69 @@ def test_untrusted_project_files_stay_inside_the_asset(tmp_path: Path) -> None:
     (asset.path / "link.png").symlink_to(tmp_path / "secret.png")
     good = log.propose_fix(issue.id, Image.new("RGBA", (320, 180)), by="ai").id
     for n, image in enumerate((str(tmp_path / "secret.png"), "../../../../secret.png",
-                               "link.png", "fixes/gone.png")):  # fmt: skip
+                               "link.png", "fixes/gone.png", "a\0b")):  # fmt: skip
         append_jsonl(log.file, {"id": f"f-{n}", "event": "fix", "issue": issue.id, "by": "ai",
                                 "image": image, "base": "v001"})  # fmt: skip
     detail = AppApi(project.root).asset_detail(asset.rel)
     assert [f["id"] for f in detail["issues"][0]["fixes"]] == [good]
-    assert len(detail["problems"]) == 4 and "outside the asset folder" in detail["problems"][0]
+    assert len(detail["problems"]) == 5 and "outside the asset folder" in detail["problems"][0]
     with pytest.raises(IssueError, match="outside"):
         log.accept(["f-1"])
-    for name in ("../../../../../secret", "../inputs/x", "v001\n"):
+    out = _painting(tmp_path / "v001.png").with_suffix("")
+    (asset.path / "versions/v009.png").symlink_to(tmp_path / "secret.png")
+    for name in ("../../../../../v001", str(out), "../inputs/x", "v001\n", "v009"):
         with pytest.raises(AssetError, match="no version"):
             asset.version_path(name)
+
+
+def test_scan_from_two_threads_never_loses_an_image(tmp_path: Path) -> None:
+    project = _project(tmp_path / "art", 0)
+    painting = _painting(tmp_path / "src.png").read_bytes()
+    for n in range(20):
+        image = project.assets_dir / "scenes" / "same.png"
+        image.parent.mkdir(parents=True, exist_ok=True)
+        image.write_bytes(painting)
+        apis = [AppApi(project.root), AppApi(project.root)]  # two windows: no shared lock
+        for api in apis:
+            api.scan()
+        threads = [threading.Thread(target=api.scan) for api in apis]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        kept = [p for p in project.assets_dir.rglob("*.png") if p.parent.name == "inputs"]
+        assert len(kept) > n
+
+
+def test_scan_does_nothing_while_the_scripts_are_busy(tmp_path: Path) -> None:
+    api = AppApi(_project(tmp_path / "art", 0).root)
+    with api._scripts:
+        assert api.scan()["busy"]
+    assert "busy" not in api.scan()
+
+
+def test_scan_goes_on_after_an_oversized_or_stuck_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = _project(tmp_path / "art", 0)
+    api = AppApi(project.root)
+    huge = _painting(project.assets_dir / "scenes" / "a.png")
+    data = bytearray(huge.read_bytes())
+    data[16:24] = (20000).to_bytes(4, "big") * 2
+    data[29:33] = zlib.crc32(bytes(data[12:29])).to_bytes(4, "big")
+    huge.write_bytes(data)
+    stuck = _painting(project.assets_dir / "scenes" / "b.png")
+    _painting(project.assets_dir / "scenes" / "Été.png")
+    unlink = Path.unlink
+
+    def locked(self: Path, missing_ok: bool = False) -> None:
+        if self == stuck:
+            raise PermissionError("in use")
+        unlink(self, missing_ok)
+
+    monkeypatch.setattr(Path, "unlink", locked)
+    api.scan()
+    res = api.scan()
+    assert res["added"] == ["scenes/ete"] and len(res["problems"]) == 2
+    api.scan()
+    assert sorted(p.name for p in stuck.parent.iterdir()) == ["a.png", "b.png", "ete"]

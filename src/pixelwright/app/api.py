@@ -10,6 +10,7 @@ import base64
 import io
 import shutil
 import subprocess
+import threading
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
@@ -87,6 +88,7 @@ class AppApi:
     def __init__(self, project: Path | None = None) -> None:
         self._project: Project | None = None
         self._seen: flow.Seen = {}
+        self._scripts = threading.Lock()  # each call from the page runs in its own thread
         self._pick_folder: Callable[[], str | None] | None = None
         self._pick_files: Callable[[], list[str]] | None = None
         if project is not None:
@@ -163,11 +165,12 @@ class AppApi:
         if not category or not all(flow.asset_name(p) == p for p in category.split("/")):
             raise ProjectError(f"category must be lowercase words joined by '-': {category!r}")
         made, bad = [], []
-        for path in paths:
-            try:
-                made.append(flow.ingest(project, Path(path), category).rel)
-            except (OSError, ValueError, SyntaxError) as exc:
-                bad.append(f"{Path(path).name}: {exc}")
+        with self._scripts:
+            for path in paths:
+                try:
+                    made.append(flow.ingest(project, Path(path), category).rel)
+                except Exception as exc:  # a broken file does not stop the others
+                    bad.append(f"{Path(path).name}: {exc}")
         if bad:
             raise ProjectError(f"{len(made)} image(s) added; not read: {'; '.join(bad)}")
         return {"added": made}
@@ -187,14 +190,23 @@ class AppApi:
 
     @_safe
     def scan(self) -> Result:
-        """Images saved into a category folder outside the app become assets."""
+        """Images saved into a category folder outside the app become assets. Does nothing
+        while the scripts are still busy with an earlier call."""
+        if not self._scripts.acquire(blocking=False):
+            return {"added": [], "edited": [], "problems": [], "busy": True}
+        try:
+            return self._scan()
+        finally:
+            self._scripts.release()
+
+    def _scan(self) -> Result:
         found = flow.scan(self.project, self._seen)
         edited = []
         for asset in list_assets(self.project):
             try:
                 if _take_edit(asset):
                     edited.append(asset.rel)
-            except (OSError, ValueError) as exc:
+            except Exception as exc:
                 found.problems.append(f"{asset.rel}/{EDIT_FILE}: not read, {exc}")
         added = [a.rel for a in found.added]
         return {"added": added, "edited": edited, "problems": found.problems}
@@ -203,7 +215,9 @@ class AppApi:
     def retry(self, rel: str) -> Result:
         """Run the scripts again on an asset where they failed."""
         asset = self._asset(rel)
-        if not flow.process(asset):
+        with self._scripts:
+            ok = asset.latest() is not None or flow.process(asset)
+        if not ok:
             raise AssetError(asset.meta().problem or "the scripts failed again")
         return {}
 
@@ -251,7 +265,7 @@ class AppApi:
             for fix in (st.fixes[f] for f in issue.fixes):
                 try:
                     image = _data_uri(log.fix_image(fix))
-                except (IssueError, OSError) as exc:  # the rest of the asset still opens
+                except (OSError, ValueError) as exc:  # the rest of the asset still opens
                     problems.append(str(exc))
                     continue
                 fixes.append(
@@ -363,7 +377,8 @@ class AppApi:
         exe = shutil.which("aseprite")
         if exe is None:
             raise AssetError("Aseprite was not found on this computer (no `aseprite` on PATH)")
-        latest = _take_edit(asset) or latest  # a save not read yet is not overwritten
+        with self._scripts:
+            latest = _take_edit(asset) or latest  # a save not read yet is not overwritten
         edit = asset.path / EDIT_FILE
         data = asset.version_path(latest).read_bytes()
         write_bytes_atomic(edit, data)  # first: an old base with this file changes nothing

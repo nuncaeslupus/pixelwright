@@ -7,6 +7,7 @@ Scripts always run first (normalise, check); the AI and the person act on the is
 from __future__ import annotations
 
 import shutil
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -578,7 +579,8 @@ IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
 
 def asset_name(stem: str) -> str:
     """A kebab-case asset name from a file name: 'Tavern 1.png' → 'tavern-1'."""
-    out = "".join(c if c.isalnum() else "-" for c in stem.lower())
+    plain = unicodedata.normalize("NFKD", stem).encode("ascii", "ignore").decode()  # é → e
+    out = "".join(c if c.isalnum() else "-" for c in plain.lower())
     return "-".join(p for p in out.split("-") if p) or "image"
 
 
@@ -590,8 +592,12 @@ def ingest(project: Project, image: Path, category: str, *, move: bool = False) 
 
     base = asset_name(image.stem)
     name, n = base, 2
-    while (project.assets_dir / category / name).exists():
-        name, n = f"{base}-{n}", n + 1
+    while True:
+        try:  # the folder is made here and nowhere else, so on a failure it is ours to remove
+            (project.assets_dir / category / name).mkdir(parents=True)
+            break
+        except FileExistsError:
+            name, n = f"{base}-{n}", n + 1
     asset = AssetCls.create(project, f"{category}/{name}")
     try:
         copy = asset.add_input(image)
@@ -599,11 +605,11 @@ def ingest(project: Project, image: Path, category: str, *, move: bool = False) 
             im.load()  # a file cut short fails here
         if move and copy.read_bytes() != image.read_bytes():
             raise AssetError("the file changed while it was copied")
-    except Exception:
-        shutil.rmtree(asset.path)  # only what was made above; the image is still in place
+        if move:
+            image.unlink(missing_ok=True)
+    except Exception:  # the image is still in place, so the next look starts again
+        shutil.rmtree(asset.path)
         raise
-    if move:
-        image.unlink()
     process(asset)
     return asset
 
@@ -614,7 +620,7 @@ def process(asset: Asset) -> bool:
     try:
         normalize(asset)
         run_checks(asset)
-    except (ValueError, OSError) as exc:
+    except Exception as exc:
         asset.set_problem(str(exc) or type(exc).__name__)
         return False
     return True
@@ -665,7 +671,7 @@ def scan(project: Project, seen: Seen) -> ScanResult:
                 if seen.get(image) != now[image]:
                     continue
                 out.added.append(ingest(project, image, category, move=True))
-            except (ValueError, OSError, SyntaxError) as exc:
+            except Exception as exc:  # whatever is wrong with this file, read the others
                 out.problems.append(f"{category}/{image.name}: not read, {exc}")
     seen.clear()
     seen.update(now)

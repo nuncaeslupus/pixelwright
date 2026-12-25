@@ -90,7 +90,7 @@ async function project() {
         <span class="dim">· ${shown.length}</span></div>
         <div class="row"><button class="btn ai" id="review">Review all new with AI · ${newOnes}</button>
         <button class="btn pri" id="add">+ Add images</button></div></div>
-      <div class="error" hidden></div>
+      <div class="error" hidden></div><div class="error" id="scanned" hidden></div>
       ${shown.length ? `<div class="grid">${shown.map(card).join("")}</div>`
         : `<div class="empty">No assets here yet. Add images, or save them into a category folder.</div>`}
     </section></div>`;
@@ -125,7 +125,7 @@ function addDialog(categories, where) {
     box.querySelector("#choose").onclick = async () => {
       const typed = box.querySelector("#newcat").value.trim();
       const r = await api().pick_and_add(typed || chosen);
-      if (!r.ok) return showError(box.querySelector(".dialog"), r);
+      if (!r.ok) { project(); return showError(box.querySelector(".dialog"), r); }
       box.remove();
       if (!r.cancelled) project();
     };
@@ -143,10 +143,10 @@ function watch() {
     if (!document.querySelector(".main") || document.querySelector(".dialog")) return;
     const r = await api().scan();
     const problems = r.ok ? r.problems : [r.error];
+    if (r.busy) return;
     if (r.ok && r.added.length) await project();
-    const box = document.querySelector(".main .error");
-    if (box && (problems.length || box.dataset.scan)) {
-      box.dataset.scan = problems.length ? "1" : "";
+    const box = document.querySelector("#scanned");
+    if (box) {
       box.hidden = !problems.length;
       box.innerHTML = problems.map((p) => `<div>${esc(p)}</div>`).join("");
     }
@@ -235,9 +235,9 @@ function drawAsset() {
   const current = versionImage(A.shown);
   let stage;
   if (!current) {
-    stage = d.next.step === "retry"
-      ? `<div class="empty">The scripts could not clean this image. <button class="btn sm" id="retry">Try again</button></div>`
-      : `<div class="empty">No version yet: the scripts are still processing the input.</div>`;
+    const why = d.next.step === "retry" ? "The scripts could not clean this image."
+      : "No version yet: the scripts are still processing the input.";
+    stage = `<div class="empty">${why} <button class="btn sm" id="retry">Try again</button></div>`;
   } else if (A.view === "side" && fix) {
     stage = picture(versionImage(d.latest), d.latest, false) + picture(fix.image, "with fix", false);
   } else if (fix && !A.peek) {

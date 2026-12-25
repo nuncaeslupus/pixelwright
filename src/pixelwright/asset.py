@@ -183,7 +183,8 @@ class Asset:
 
     def version_path(self, name: str) -> Path:
         path = self.path / VERSIONS / f"{name}.png"
-        if not VERSION.fullmatch(path.name) or not path.is_file():
+        inside = VERSION.fullmatch(f"{name}.png") and path.resolve().is_relative_to(self.path)
+        if not inside or not path.is_file():
             raise AssetError(f"{self.rel}: no version {name}")
         return path
 
