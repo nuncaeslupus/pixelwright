@@ -37,6 +37,6 @@ def run(
     if cache is not None and not result.partial:
         try:
             cache.put(key, req.canonical(), result)
-        except OSError as exc:  # the images are paid for: never lose them to a full disk
+        except OSError as exc:  # the images are paid for: a failed cache write must not lose them
             result.warnings.append(f"the result could not be cached: {exc}")
     return result

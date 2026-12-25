@@ -348,6 +348,11 @@ class IssueLog:
                 if len(fixes) == 1 and fix.base == before:
                     result = cand
                     break
+                if cand.size != result.size:
+                    raise IssueError(
+                        f"fix {fix.id} is {cand.size}, but {before} is {result.size}: "
+                        "it was made on a version of another size"
+                    )
                 overlay_changes(result, cand, base)
         version = self.asset.add_version(result)
         self._append(

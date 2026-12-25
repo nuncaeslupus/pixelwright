@@ -325,7 +325,8 @@ class AppApi:
     @_safe
     def open_in_aseprite(self, rel: str) -> Result:
         """Copy the current version to `work/edit.png` and open it; saving there adds a
-        new version (picked up by `scan`)."""
+        new version (picked up by `scan`). Close an editor window opened before: a save from
+        it is read as a change to the picture opened last."""
         asset = self._asset(rel)
         latest = asset.latest()
         if latest is None:
@@ -336,7 +337,7 @@ class AppApi:
         latest = _take_edit(asset) or latest  # a save not read yet is not overwritten
         edit = asset.path / EDIT_FILE
         data = asset.version_path(latest).read_bytes()
+        write_bytes_atomic(edit, data)  # first: an old base with this file changes nothing
         write_bytes_atomic(asset.path / EDIT_BASE, data)
-        write_bytes_atomic(edit, data)
         subprocess.Popen([exe, str(edit)], start_new_session=True)
         return {"file": str(edit)}

@@ -202,6 +202,13 @@ def repaint(
     with Image.open(asset.version_path(issue.version)) as im:
         base = np.asarray(im.convert("RGBA"), dtype=np.uint8)
     h, w = base.shape[:2]
+    latest = asset.latest() or issue.version
+    with Image.open(asset.version_path(latest)) as im:
+        if im.size != (w, h):
+            raise IssueError(
+                f"issue {issue_id} is on {issue.version} ({w}x{h}), but {latest} is "
+                f"{im.width}x{im.height}: raise it again on {latest}"
+            )
     region = _areas_mask(issue.areas, (h, w))
     name, prov = _provider(asset, provider, key=not dry_run)
     preset = _preset(project, name)

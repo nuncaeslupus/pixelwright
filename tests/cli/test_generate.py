@@ -16,7 +16,7 @@ from pixelwright.budget import Ledger
 from pixelwright.cli import main
 from pixelwright.core import providers as pv
 from pixelwright.core.providers import registry
-from pixelwright.issues import IssueLog
+from pixelwright.issues import IssueError, IssueLog
 from pixelwright.project import load_project
 
 
@@ -85,6 +85,8 @@ def test_repaint_dry_run_sends_nothing(paid: Asset, capsys: pytest.CaptureFixtur
     assert main([*argv, "--dry-run"]) == 0
     env = json.loads(capsys.readouterr().out)
     assert env["data"]["estimate_usd"] == 0.25 and env["data"]["fix"] is None
+    assert main([*argv[:6], *argv[7:], "--dry-run"]) == 0
+    assert "about 0.25 USD" in capsys.readouterr().out
     assert Paid.calls == [] and IssueLog(paid).issue(issue.id).fixes == []
 
     IssueLog(paid).mark_fixed(issue.id)
@@ -103,6 +105,19 @@ def test_repaint_of_an_older_version_keeps_later_changes(paid: Asset) -> None:
     assert fix and log.state().fixes[fix].base == "v001"
     with Image.open(paid.version_path(log.accept([fix]))) as im:
         assert im.getpixel((9, 9)) == (0, 255, 0, 255) and im.getpixel((1, 1)) == (200, 10, 10, 255)
+
+
+def test_repaint_refuses_a_version_of_another_size_before_paying(paid: Asset) -> None:
+    log = IssueLog(paid)
+    issue = log.raise_issue("redo", author="person")
+    fix = log.propose_fix(issue.id, Image.new("RGBA", (16, 16), (9, 9, 9, 255)), by="ai")
+    paid.add_version(Image.new("RGBA", (8, 8), (0, 0, 0, 255)))
+    with pytest.raises(IssueError, match="16x16"):
+        generate.repaint(paid, issue.id, provider="paid")
+    assert Paid.calls == []
+    with pytest.raises(IssueError, match="another size"):
+        log.accept([fix.id])
+    assert paid.latest() == "v002"
 
 
 def test_cost_recorded_when_normalise_fails(paid: Asset, monkeypatch: pytest.MonkeyPatch) -> None:
