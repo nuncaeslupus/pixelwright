@@ -47,12 +47,19 @@ class SnapResult:
     period: tuple[float, float] = (0.0, 0.0)  # (x, y) cell size when not an integer, else 0
 
 
+STRIP = 64  # rows filtered at a time
+
+
 def _median3(rgb: F64) -> F64:
     """3x3 median filter: removes noise and JPEG ringing, keeps step edges in place."""
     pad = np.pad(rgb, ((1, 1), (1, 1), (0, 0)), mode="edge")
     h, w = rgb.shape[:2]
-    stack = [pad[dy : dy + h, dx : dx + w] for dy in range(3) for dx in range(3)]
-    return np.median(np.stack(stack), axis=0)
+    out = np.empty_like(rgb)
+    for y in range(0, h, STRIP):  # nine copies of a strip, not of the picture
+        rows = min(STRIP, h - y)
+        stack = [pad[y + dy : y + dy + rows, dx : dx + w] for dy in range(3) for dx in range(3)]
+        out[y : y + rows] = np.median(np.stack(stack), axis=0, overwrite_input=True)
+    return out
 
 
 def _edge_profile(rgb: F64, axis: int) -> F64:

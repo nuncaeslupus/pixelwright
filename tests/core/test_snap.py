@@ -1,4 +1,5 @@
 import json
+import tracemalloc
 from pathlib import Path
 
 import numpy as np
@@ -10,7 +11,7 @@ from pixelwright.cli import main
 from pixelwright.core.image import IndexedImage, RGBImage
 from pixelwright.core.palette import Color, Palette
 from pixelwright.core.quantize import quantize_fixed
-from pixelwright.core.snap import snap
+from pixelwright.core.snap import STRIP, _median3, snap
 from pixelwright.fixtures.synth import Degradation, degrade, make_art, snap_cases
 from pixelwright.io.png import write_png
 
@@ -191,3 +192,21 @@ def test_pixel_art_painted_larger_keeps_the_canvas_grid(
         got = np.asarray(im.convert("RGB").resize((320, 183), PILImage.Resampling.NEAREST))
     match = (np.abs(got.astype(int) - colors[idx].astype(int)).sum(axis=2) < 60).mean()
     assert match >= 0.9
+
+
+def test_median3_matches_reference() -> None:
+    rng = np.random.default_rng(7)
+    for h, w in ((1, 1), (2, 5), (STRIP, 9), (2 * STRIP + 1, 40)):
+        rgb = rng.integers(0, 256, (h, w, 3)).astype(np.float64)
+        pad = np.pad(rgb, ((1, 1), (1, 1), (0, 0)), mode="edge")
+        stack = [pad[y : y + h, x : x + w] for y in range(3) for x in range(3)]
+        assert (_median3(rgb) == np.median(np.stack(stack), axis=0)).all()
+
+
+def test_median3_needs_little_more_memory_than_the_picture() -> None:
+    rgb = np.zeros((1536, 688, 3))
+    tracemalloc.start()
+    _median3(rgb)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert peak < 4 * rgb.nbytes  # it was over 10 times

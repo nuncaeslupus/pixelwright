@@ -92,3 +92,32 @@ def test_shipped_matrix_loads() -> None:
 
     m = load_matrix(Path(__file__).parents[2] / "benchmarks" / "matrix.yaml")
     assert len(m.briefs) == 3 and len(m.chains) == 2 and m.samples == 3 and m.max_usd == 20
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("name: try", "name: ../out", "letters, digits"),
+        ("name: try", "name: a/b", "letters, digits"),
+        ("name: try", 'name: ""', "letters, digits"),
+        ("name: try", "name:", "letters, digits"),
+        ("    prompt:", "    canvas: wide\n    prompt:", "brief dusk: canvas must be WxH"),
+        ("    prompt:", "    canvas: 0x90\n    prompt:", "brief dusk: canvas must be WxH"),
+        ("    prompt: a house on a hill at dusk\n", "", "an id and a prompt"),
+        ("briefs:\n", "briefs:\n  - {id: Dusk, prompt: x}\n", "two briefs share a folder"),
+    ],
+)
+def test_matrix_fields(
+    ws: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str], old: str, new: str, message: str
+) -> None:
+    path = Path(_matrix(tmp_path, "replay"))
+    path.write_text(path.read_text().replace(old, new))
+    env = _pw(ws, capsys, "bench", "run", "--matrix", str(path))
+    assert not env["ok"] and message in env["error"]["message"]
+
+
+def test_matrix_fields_name_option_is_a_folder_name(
+    ws: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    env = _pw(ws, capsys, "bench", "rank", "--name", "../assets")
+    assert not env["ok"] and "letters, digits" in env["error"]["message"]

@@ -4,6 +4,7 @@ title: "Make the folder scan safe"
 label: "folder scan safety"
 priority: 5
 tags: [REVIEW, APP]
+status: merged
 ---
 
 `flow.scan` / `flow.ingest` (src/pixelwright/flow.py), called by the app every 3 s:
