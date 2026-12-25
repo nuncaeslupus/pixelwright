@@ -172,7 +172,7 @@ class Asset:
         stem, suffix = source.stem, source.suffix.lower()
         dest = dest_dir / f"{stem}{suffix}"
         n = 2
-        while dest.exists():
+        while dest.exists() or dest.is_symlink():
             dest = dest_dir / f"{stem}-{n}{suffix}"
             n += 1
         shutil.copy2(source, dest)
@@ -262,13 +262,12 @@ class Asset:
         if name is None:
             raise AssetError(f"{self.rel}: no version to finish")
         source = self.version_path(name)
-        final = self.path / FINAL
-        if final.is_symlink():  # never write through a link to somewhere else
-            final.unlink()
-        shutil.copyfile(source, final)
         target = self.export_path()
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
+        for file in (self.path / FINAL, target):
+            if file.is_symlink():  # never write through a link to somewhere else
+                file.unlink()
+            shutil.copyfile(source, file)
         meta = self.meta()
         meta.final, meta.state = name, "finished"
         self.save_meta(meta)

@@ -378,6 +378,15 @@ def test_linked_files_are_never_written_through(
     (asset.path / "analysis").mkdir()
     (asset.path / "analysis/importance.png").symlink_to(secret)
     analyze(asset)
+    export = asset.export_path()
+    export.parent.mkdir(parents=True, exist_ok=True)
+    export.symlink_to(secret)
+    assert api.finish(asset.rel)["ok"] and not export.is_symlink()
+    (asset.path / "issues.jsonl").symlink_to(secret)
+    assert not api.raise_note(asset.rel, "x")["ok"]
+    (asset.path / "issues.jsonl").unlink()
+    (asset.path / "inputs/secret-2.png").symlink_to(tmp_path / "made.png")
+    assert asset.add_input(secret).name == "secret-3.png" and not (tmp_path / "made.png").exists()
     outside = tmp_path / "outside"
     outside.mkdir()
     shutil.rmtree(asset.path / "work")
