@@ -24,8 +24,9 @@ from pixelwright.asset import Asset, AssetError
 from pixelwright.budget import Ledger, api_key, budget_guard
 from pixelwright.core import providers as pv
 from pixelwright.core.image import RGBImage
+from pixelwright.core.providers.run import Guard
 from pixelwright.io.png import encode_png
-from pixelwright.issues import IssueLog
+from pixelwright.issues import IssueError, IssueLog
 from pixelwright.project import Project
 from pixelwright.style import sentence, style_kit
 
@@ -135,7 +136,7 @@ def generate(
         out.estimate_usd = prov.estimate(req).usd
         return out
     guard = None if budget_override else budget_guard(project.root, project.extra)
-    result = pv.run(prov, req, pv.Cache(project.root / "cache"), guard)
+    result = _paid_run(asset, prov, req, guard, out)
     with tempfile.TemporaryDirectory() as tmp:
         for i, data in enumerate(result.images, 1):
             src = Path(tmp) / f"{name}-{result.request_hash[:8]}-{i}.png"
@@ -146,10 +147,21 @@ def generate(
         flow.run_checks(asset, res.version)
         out.versions.append(res.version)
         out.warnings += res.warnings
+    return out
+
+
+def _paid_run(
+    asset: Asset, prov: pv.Provider, req: pv.GenRequest, guard: Guard | None, out: GenerateResult
+) -> pv.GenResult:
+    """Call the provider and write the cost down at once: whatever fails later, the money
+    is spent and the monthly budget must know."""
+    root = asset.project.root
+    result = pv.run(prov, req, pv.Cache(root / "cache"), guard)
+    Ledger(root).record(prov.name, result, asset=asset.rel)
     out.cost_usd = 0.0 if result.cache_hit else result.cost.usd
     out.cache_hit = result.cache_hit
-    Ledger(project.root).record(name, result, asset=asset.rel, versions=out.versions)
-    return out
+    out.warnings += result.warnings
+    return result
 
 
 def _png(data: bytes) -> bytes:
@@ -176,17 +188,22 @@ def repaint(
     *,
     provider: str | None = None,
     seed: int | None = None,
+    dry_run: bool = False,
     budget_override: bool = False,
 ) -> GenerateResult:
-    """Inpaint the areas of an issue on its version and propose the result as a fix."""
+    """Inpaint the areas of an issue on its version and propose the result as a fix.
+
+    An issue that is not open is refused before anything is sent."""
     project = asset.project
     log = IssueLog(asset)
     issue = log.issue(issue_id)
+    if issue.state != "open":
+        raise IssueError(f"issue {issue_id} is {issue.state}")
     with Image.open(asset.version_path(issue.version)) as im:
         base = np.asarray(im.convert("RGBA"), dtype=np.uint8)
     h, w = base.shape[:2]
     region = _areas_mask(issue.areas, (h, w))
-    name, prov = _provider(asset, provider)
+    name, prov = _provider(asset, provider, key=not dry_run)
     preset = _preset(project, name)
     text = _prompt(asset, preset, prompt or issue.message)
     scale = int(preset.get("scale", DEFAULT_SCALE))
@@ -208,17 +225,18 @@ def repaint(
             params=dict(preset.get("params", {})),
         )
         pv.check_capability(prov, req)
+        out = GenerateResult(name, "inpaint", text, pv.request_hash(name, req))
+        if dry_run:
+            out.estimate_usd = prov.estimate(req).usd
+            return out
         guard = None if budget_override else budget_guard(project.root, project.extra)
-        result = pv.run(prov, req, pv.Cache(project.root / "cache"), guard)
+        result = _paid_run(asset, prov, req, guard, out)
     painted = Image.open(io.BytesIO(result.images[0])).convert("RGBA")
     if painted.size != (w * scale, h * scale):
         painted = painted.resize((w * scale, h * scale), Image.Resampling.NEAREST)
     cells = np.asarray(painted)[scale // 2 :: scale, scale // 2 :: scale]
     merged = base.copy()
     merged[region] = cells[region]
-    fix = log.propose_fix(issue_id, Image.fromarray(merged, "RGBA"), by="ai")
-    out = GenerateResult(name, "inpaint", text, result.request_hash, fix=fix.id)
-    out.cost_usd = 0.0 if result.cache_hit else result.cost.usd
-    out.cache_hit = result.cache_hit
-    Ledger(project.root).record(name, result, asset=asset.rel)
+    image = Image.fromarray(merged, "RGBA")
+    out.fix = log.propose_fix(issue_id, image, by="ai", base=issue.version).id
     return out

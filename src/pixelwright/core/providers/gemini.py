@@ -16,7 +16,7 @@ from typing import Any
 from pixelwright.core.providers.base import Capabilities, Cost, GenRequest, GenResult, ProviderError
 from pixelwright.core.providers.http import Transport, urllib_transport
 from pixelwright.core.providers.registry import register
-from pixelwright.core.providers.util import b64_png, call_json
+from pixelwright.core.providers.util import b64_png, call_json, one_per_call
 
 DEFAULT_URL = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_MODEL = "gemini-2.5-flash-image"
@@ -83,9 +83,8 @@ class GeminiProvider:
     def generate(self, req: GenRequest) -> GenResult:
         url = f"{self.base_url}/models/{self.model}:generateContent"
         body = self.body(req)
-        images: list[bytes] = []
-        usage: list[Any] = []
-        for i in range(req.n):
+
+        def call(i: int) -> tuple[bytes, Any]:
             if req.seed is not None:
                 body["generationConfig"]["seed"] = req.seed + i
             answer = call_json(self.transport, "POST", url, {"x-goog-api-key": self.api_key}, body)
@@ -98,10 +97,18 @@ class GeminiProvider:
             if not data:
                 reason = answer.get("promptFeedback", {}).get("blockReason") or "no image returned"
                 raise ProviderError("provider_error", f"gemini: {reason}")
-            images.append(base64.b64decode(data[0]))
-            usage.append(answer.get("usageMetadata", {}))
-        raw = {"model": self.model, "usage": usage}
-        return GenResult(images, raw, Cost(PRICE * len(images), len(images)), self.model, req.seed)
+            return base64.b64decode(data[0]), answer.get("usageMetadata", {})
+
+        got, warnings = one_per_call(req.n, call)
+        return GenResult(
+            images=[image for image, _ in got],
+            raw={"model": self.model, "usage": [usage for _, usage in got]},
+            cost=Cost(PRICE * len(got), len(got)),
+            model=self.model,
+            seed=req.seed,
+            warnings=warnings,
+            partial=bool(warnings),
+        )
 
 
 register("gemini", GeminiProvider)

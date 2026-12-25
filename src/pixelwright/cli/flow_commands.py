@@ -378,7 +378,7 @@ def generate_v2(root: Path, a: dict[str, Any]) -> Outcome:
     if a.get("issue"):
         res = generate.repaint(
             asset, a["issue"], prompt, provider=a["provider"], seed=a["seed"],
-            budget_override=a["budget_override"],
+            dry_run=a["dry_run"], budget_override=a["budget_override"],
         )  # fmt: skip
     else:
         size = None

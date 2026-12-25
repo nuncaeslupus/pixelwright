@@ -88,7 +88,6 @@ class Ledger:
         result: GenResult,
         *,
         asset: str | None = None,
-        versions: list[str] | None = None,
         now: str | None = None,
     ) -> dict[str, Any]:
         row = {
@@ -100,7 +99,6 @@ class Ledger:
             "cost_usd": 0.0 if result.cache_hit else result.cost.usd,
             "cache_hit": result.cache_hit,
             "asset": asset,
-            "versions": versions or [],
         }
         append_jsonl(self.path, row)
         return row

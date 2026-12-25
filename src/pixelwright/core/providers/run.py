@@ -34,6 +34,9 @@ def run(
     result = provider.generate(req)
     result.request_hash = key
     result.cache_hit = False
-    if cache is not None:
-        cache.put(key, req.canonical(), result)
+    if cache is not None and not result.partial:
+        try:
+            cache.put(key, req.canonical(), result)
+        except OSError as exc:  # the images are paid for: never lose them to a full disk
+            result.warnings.append(f"the result could not be cached: {exc}")
     return result

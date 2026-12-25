@@ -16,7 +16,7 @@ from typing import Any
 from pixelwright.core.providers.base import Capabilities, Cost, GenRequest, GenResult, ProviderError
 from pixelwright.core.providers.http import Transport, urllib_transport
 from pixelwright.core.providers.registry import register
-from pixelwright.core.providers.util import b64_png, call_json, palette_png_b64
+from pixelwright.core.providers.util import b64_png, call_json, one_per_call, palette_png_b64
 
 DEFAULT_URL = "https://api.pixellab.ai/v2"
 PRICE_ESTIMATE = 0.02  # USD per image; the real price comes back in `usage.usd`
@@ -96,18 +96,28 @@ class PixelLabProvider:
         url = self.base_url + self.endpoint(req)
         body = self.body(req)
         auth = {"Authorization": f"Bearer {self.api_key}"}
-        images, spent = [], 0.0
-        for i in range(req.n):
+
+        def call(i: int) -> tuple[bytes, float]:
             if req.seed is not None:
                 body["seed"] = req.seed + i
             answer = call_json(self.transport, "POST", url, auth, body)
             data = str(answer.get("image", {}).get("base64", ""))
             if not data:
                 raise ProviderError("provider_error", "pixellab: answer has no image")
-            images.append(base64.b64decode(data.split(",", 1)[-1]))
-            spent += float(answer.get("usage", {}).get("usd", PRICE_ESTIMATE))
-        raw = {"endpoint": self.endpoint(req), "usd": spent}
-        return GenResult(images, raw, Cost(round(spent, 6), len(images)), "pixellab", req.seed)
+            usd = float(answer.get("usage", {}).get("usd", PRICE_ESTIMATE))
+            return base64.b64decode(data.split(",", 1)[-1]), usd
+
+        got, warnings = one_per_call(req.n, call)
+        spent = sum(usd for _, usd in got)
+        return GenResult(
+            images=[image for image, _ in got],
+            raw={"endpoint": self.endpoint(req), "usd": spent},
+            cost=Cost(round(spent, 6), len(got)),
+            model="pixellab",
+            seed=req.seed,
+            warnings=warnings,
+            partial=bool(warnings),
+        )
 
 
 register("pixellab", PixelLabProvider)
