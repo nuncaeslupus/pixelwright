@@ -1,0 +1,31 @@
+{
+ "lights": {
+  "sky": {
+   "weight": 1.21,
+   "tint": 1.2,
+   "mist": 0
+  },
+  "sun": {
+   "weight": 1.44,
+   "tint": 1.53,
+   "mist": 0
+  }
+ },
+ "dark": 0.013386,
+ "bright": 0.19685,
+ "floor": 0.42,
+ "gain": 1.01,
+ "patch": 0.92,
+ "haze": 0,
+ "brightness": 3,
+ "contrast": 0.07,
+ "saturation": 1.1,
+ "warmth": -4,
+ "paint": {
+  "base": "painting",
+  "with": "",
+  "amount": 0,
+  "parts": {},
+  "ground": ""
+ }
+}
