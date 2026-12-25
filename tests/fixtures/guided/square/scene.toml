@@ -1,0 +1,6 @@
+[scene]
+horizon = 108
+width = 640  # two screens
+scale = { person = { y = 172, height = 70 } }
+[guided]
+type = "exterior"
