@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from pixelwright.cli import main
+from pixelwright.project import init_project
 
 
 def test_doctor_reports_missing_key_with_env_var_name(
