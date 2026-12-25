@@ -281,6 +281,7 @@ function drawAsset() {
           <button class="${A.filter === "all" ? "on" : ""}" data-f="all">All</button></div></div>
         ${A.picked.size > 1 ? `<div class="ask"><span>${A.picked.size} fixes picked</span><button class="btn pri sm" id="acceptmany">Accept ${A.picked.size} fixes together</button></div>` : ""}
         ${d.problems.map((p) => `<div class="ask error">${esc(p)}</div>`).join("")}
+        ${d.failed && current ? `<div class="ask"><button class="btn sm" id="retry">Try again</button></div>` : ""}
         <div class="issues">${issues.map(issueHtml).join("") || `<div class="empty">No open issues.</div>`}</div>
         <div class="ask"><b class="small">Ask the AI</b>
           <textarea class="field" id="askmsg" aria-label="Ask the AI" placeholder="What should the AI look at?"></textarea>

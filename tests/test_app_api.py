@@ -299,6 +299,51 @@ def test_scan_from_two_threads_never_loses_an_image(tmp_path: Path) -> None:
         assert len(kept) > n
 
 
+def test_a_failed_check_can_be_tried_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    project = _project(tmp_path / "art", 0)
+    api = AppApi(project.root)
+    with monkeypatch.context() as patch:
+        patch.setattr("pixelwright.flow.run_checks", lambda _: 1 / 0)
+        api.add_images([str(_painting(tmp_path / "a.png"))], "props")
+    detail = api.asset_detail("props/a")
+    assert detail["failed"] and detail["latest"] == "v001"
+    assert api.retry("props/a")["ok"]
+    detail = api.asset_detail("props/a")
+    assert not detail["failed"] and detail["latest"] == "v001"
+
+
+def test_links_in_a_project_do_not_stop_it(tmp_path: Path) -> None:
+    project = _project(tmp_path / "art", 1)
+    asset = Asset(project, project.assets_dir / "scenes/a00")
+    secret = _painting(tmp_path / "secret.png")
+    before = secret.read_bytes()
+    (asset.path / "versions/v009.png").symlink_to(secret)
+    (asset.path / "versions/v002.png").symlink_to("v002.png")
+    (asset.path / "final.png").symlink_to(secret)
+    api = AppApi(project.root)
+    assert api.list_assets()["ok"] and asset.versions() == ["v001"]
+    assert asset.add_version(Image.new("RGBA", (4, 4))) == "v003"
+    assert api.finish(asset.rel)["ok"] and secret.read_bytes() == before
+    (project.assets_dir / "props").symlink_to(tmp_path / "nowhere")
+    assert not api.add_images([str(secret)], "props")["ok"]
+
+
+def test_a_full_disk_leaves_no_empty_assets(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    project = _project(tmp_path / "art", 0)
+    api = AppApi(project.root)
+    image = _painting(project.assets_dir / "scenes" / "a.png")
+
+    def full(*_: Any) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr("pixelwright.asset.write_toml", full)
+    api.scan()
+    assert "disk full" in api.scan()["problems"][0]
+    assert list(image.parent.iterdir()) == [image]
+
+
 def test_scan_does_nothing_while_the_scripts_are_busy(tmp_path: Path) -> None:
     api = AppApi(_project(tmp_path / "art", 0).root)
     with api._scripts:

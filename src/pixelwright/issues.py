@@ -443,7 +443,10 @@ class IssueLog:
 
     def fix_image(self, fix: Fix) -> Path:
         """The candidate image of a fix; the log may only name files inside the asset."""
-        path = (self.asset.path / fix.image).resolve()
+        try:
+            path = (self.asset.path / fix.image).resolve()
+        except (OSError, RuntimeError, ValueError) as exc:  # a link to itself, a NUL
+            raise IssueError(f"fix {fix.id}: its image cannot be read: {exc}") from exc
         if not path.is_relative_to(self.asset.path):
             raise IssueError(f"fix {fix.id}: its image is outside the asset folder")
         if not path.is_file():

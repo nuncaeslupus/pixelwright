@@ -35,8 +35,8 @@ def _safe(fn: Callable[..., Result]) -> Callable[..., Result]:
     def wrapped(*args: Any, **kwargs: Any) -> Result:
         try:
             return {"ok": True, **fn(*args, **kwargs)}
-        except (AssetError, IssueError, ProjectError, OSError, ValueError) as exc:
-            return {"ok": False, "error": str(exc)}
+        except Exception as exc:  # the page must always get an answer
+            return {"ok": False, "error": str(exc) or type(exc).__name__}
 
     return wrapped
 
@@ -216,7 +216,7 @@ class AppApi:
         """Run the scripts again on an asset where they failed."""
         asset = self._asset(rel)
         with self._scripts:
-            ok = asset.latest() is not None or flow.process(asset)
+            ok = flow.process(asset)
         if not ok:
             raise AssetError(asset.meta().problem or "the scripts failed again")
         return {}
@@ -292,6 +292,7 @@ class AppApi:
             "can_undo": bool(st.done),
             "can_redo": bool(st.undone),
             "problems": problems,
+            "failed": bool(meta.problem),
         }
 
     @_safe

@@ -592,14 +592,16 @@ def ingest(project: Project, image: Path, category: str, *, move: bool = False) 
 
     base = asset_name(image.stem)
     name, n = base, 2
+    parent = project.assets_dir / category
+    parent.mkdir(parents=True, exist_ok=True)
     while True:
         try:  # the folder is made here and nowhere else, so on a failure it is ours to remove
-            (project.assets_dir / category / name).mkdir(parents=True)
+            (parent / name).mkdir()
             break
         except FileExistsError:
             name, n = f"{base}-{n}", n + 1
-    asset = AssetCls.create(project, f"{category}/{name}")
     try:
+        asset = AssetCls.create(project, f"{category}/{name}")
         copy = asset.add_input(image)
         with PILImage.open(copy) as im:
             im.load()  # a file cut short fails here
@@ -608,18 +610,21 @@ def ingest(project: Project, image: Path, category: str, *, move: bool = False) 
         if move:
             image.unlink(missing_ok=True)
     except Exception:  # the image is still in place, so the next look starts again
-        shutil.rmtree(asset.path)
+        shutil.rmtree(parent / name)
         raise
     process(asset)
     return asset
 
 
 def process(asset: Asset) -> bool:
-    """Normalise the newest input and check it. A failure is kept on the asset, for the
-    person to read and try again."""
+    """Normalise the newest input, unless there is a version already, and check it.
+
+    A failure is kept on the asset, for the person to read and try again."""
     try:
-        normalize(asset)
+        if asset.latest() is None:
+            normalize(asset)
         run_checks(asset)
+        asset.set_problem(None)
     except Exception as exc:
         asset.set_problem(str(exc) or type(exc).__name__)
         return False

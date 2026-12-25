@@ -173,7 +173,7 @@ class Asset:
         found = []
         for p in (self.path / VERSIONS).iterdir():
             m = VERSION.fullmatch(p.name)
-            if m:
+            if m and not p.is_symlink():  # a link may lead out of the asset
                 found.append((int(m.group(1)), p.stem))
         return [name for _, name in sorted(found)]
 
@@ -183,17 +183,17 @@ class Asset:
 
     def version_path(self, name: str) -> Path:
         path = self.path / VERSIONS / f"{name}.png"
-        inside = VERSION.fullmatch(f"{name}.png") and path.resolve().is_relative_to(self.path)
-        if not inside or not path.is_file():
+        if not VERSION.fullmatch(f"{name}.png") or path.is_symlink() or not path.is_file():
             raise AssetError(f"{self.rel}: no version {name}")
         return path
 
     def add_version(self, image: Image.Image) -> str:
         """Write the next version as PNG; an existing version is never overwritten."""
         versions_dir = self.path / VERSIONS
+        n = 0
         while True:
             latest = self.latest()
-            n = int(latest[1:]) + 1 if latest else 1
+            n = max(n, int(latest[1:]) if latest else 0) + 1
             name = version_name(n)
             fd, tmp = tempfile.mkstemp(dir=versions_dir, prefix=".new.", suffix=".png")
             os.close(fd)
@@ -243,7 +243,10 @@ class Asset:
         if name is None:
             raise AssetError(f"{self.rel}: no version to finish")
         source = self.version_path(name)
-        shutil.copyfile(source, self.path / FINAL)
+        final = self.path / FINAL
+        if final.is_symlink():  # never write through a link to somewhere else
+            final.unlink()
+        shutil.copyfile(source, final)
         target = self.export_path()
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
