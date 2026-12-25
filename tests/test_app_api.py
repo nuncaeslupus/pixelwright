@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import threading
 import time
 import zlib
@@ -15,6 +16,7 @@ from pixelwright.app.api import AppApi, _take_edit
 from pixelwright.asset import Asset, AssetError
 from pixelwright.cli import main
 from pixelwright.files import append_jsonl
+from pixelwright.flow import analyze
 from pixelwright.issues import IssueError, IssueLog
 from pixelwright.project import Project, init_project, load_project
 
@@ -358,6 +360,31 @@ def test_linked_folders_are_never_read_or_written(tmp_path: Path) -> None:
     api.scan()
     assert api.scan()["added"] == []
     assert {p: p.read_bytes() for p in outside.iterdir()} == before
+
+
+def test_linked_files_are_never_written_through(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    secret = _painting(tmp_path / "secret.png")
+    before = secret.read_bytes()
+    api, asset, edit = _open_editor(tmp_path / "art", monkeypatch)
+    edit.unlink()
+    edit.symlink_to(secret)
+    assert api.scan()["edited"] == []
+    assert api.open_in_aseprite(asset.rel)["ok"] and not edit.is_symlink()
+    asset.add_input(secret)
+    (asset.path / "inputs/z.png").symlink_to(secret)
+    assert [p.name for p in asset.inputs()] == ["secret.png"]
+    (asset.path / "analysis").mkdir()
+    (asset.path / "analysis/importance.png").symlink_to(secret)
+    analyze(asset)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    shutil.rmtree(asset.path / "work")
+    (asset.path / "work").symlink_to(outside)
+    res = api.open_in_aseprite(asset.rel)
+    assert not res["ok"] and "is a link" in res["error"]
+    assert secret.read_bytes() == before and list(outside.iterdir()) == []
 
 
 def test_a_full_disk_leaves_no_empty_assets(

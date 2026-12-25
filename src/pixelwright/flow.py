@@ -481,6 +481,7 @@ def analyze(asset: Asset, source: Path | None = None) -> ColorAnalysis:
     imp = importance_map(prep.image)
     folder = asset.own_folder(ANALYSIS)
     heatmap = folder / "importance.png"
+    heatmap.unlink(missing_ok=True)  # never write through a link
     PILImage.fromarray((imp * 255).round().astype(np.uint8), "L").save(heatmap)
     return ColorAnalysis(analyze_colors(prep.image, imp), heatmap, prep)
 

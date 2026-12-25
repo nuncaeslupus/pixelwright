@@ -181,7 +181,9 @@ class Asset:
     def inputs(self) -> list[Path]:
         if self.linked(INPUTS):
             return []
-        return sorted(p for p in (self.path / INPUTS).iterdir() if p.is_file())
+        return sorted(
+            p for p in (self.path / INPUTS).iterdir() if p.is_file() and not p.is_symlink()
+        )
 
     def versions(self) -> list[str]:
         found: list[tuple[int, str]] = []

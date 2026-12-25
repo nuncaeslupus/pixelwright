@@ -48,7 +48,7 @@ def _take_edit(asset: Asset) -> str | None:
     picture was open in the editor stays."""
     edit, base_file = asset.path / EDIT_FILE, asset.path / EDIT_BASE
     latest = asset.latest()
-    if latest is None or asset.linked("work") or not edit.is_file():
+    if latest is None or asset.linked("work") or edit.is_symlink() or not edit.is_file():
         return None
     data = edit.read_bytes()
     if base_file.is_file():
@@ -379,10 +379,11 @@ class AppApi:
         if exe is None:
             raise AssetError("Aseprite was not found on this computer (no `aseprite` on PATH)")
         with self._scripts:
+            asset.own_folder("work")
             latest = _take_edit(asset) or latest  # a save not read yet is not overwritten
-        edit = asset.path / EDIT_FILE
-        data = asset.version_path(latest).read_bytes()
-        write_bytes_atomic(edit, data)  # first: an old base with this file changes nothing
-        write_bytes_atomic(asset.path / EDIT_BASE, data)
+            edit = asset.path / EDIT_FILE
+            data = asset.version_path(latest).read_bytes()
+            write_bytes_atomic(edit, data)  # first: an old base with this file changes nothing
+            write_bytes_atomic(asset.path / EDIT_BASE, data)
         subprocess.Popen([exe, str(edit)], start_new_session=True)
         return {"file": str(edit)}
