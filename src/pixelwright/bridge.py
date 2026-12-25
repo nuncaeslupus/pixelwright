@@ -19,7 +19,10 @@ def pending_requests(project: Project) -> list[dict[str, Any]]:
     """Every open issue that waits on the AI, oldest asset path first."""
     found: list[dict[str, Any]] = []
     for asset in list_assets(project):
-        for issue in IssueLog(asset).pending_for_ai():
+        log = IssueLog(asset)
+        st = log.state()
+        fixes = st.fixes
+        for issue in st.pending_for_ai():
             found.append(
                 {
                     "asset": asset.rel,
@@ -29,9 +32,19 @@ def pending_requests(project: Project) -> list[dict[str, Any]]:
                     "areas": issue.areas,
                     "replies": issue.replies,
                     "fixes": issue.fixes,
+                    "rejected": [
+                        {"fix": f, "reason": fixes[f].reason}
+                        for f in issue.fixes
+                        if fixes[f].state == "rejected"
+                    ],
                 }
             )
     return found
+
+
+def log_problems(project: Project) -> list[str]:
+    """Log lines that could not be read: a request may be among them."""
+    return [p for asset in list_assets(project) for p in IssueLog(asset).state().problems]
 
 
 def _signature(project: Project) -> tuple[tuple[str, int, int], ...]:
@@ -68,8 +81,11 @@ def wait_for_requests(
 
 
 def hook_message(project: Project) -> str:
-    n = len(pending_requests(project))
-    if n == 0:
-        return ""
-    noun = "request" if n == 1 else "requests"
-    return f"pixelwright: {n} {noun} from the app wait for you. Run `pw requests` to see them."
+    n, bad = len(pending_requests(project)), len(log_problems(project))
+    parts = []
+    if n:
+        noun = "request" if n == 1 else "requests"
+        parts.append(f"{n} {noun} from the app wait for you. Run `pw requests` to see them.")
+    if bad:
+        parts.append(f"{bad} issue log line(s) cannot be read; `pw requests` names them.")
+    return f"pixelwright: {' '.join(parts)}" if parts else ""

@@ -244,10 +244,12 @@ class Asset:
         return target
 
     def protected(self) -> set[str]:
-        """Versions pruning never removes: v001, starred, final and the latest (which
-        also keeps version numbers from being reused)."""
+        """Versions pruning never removes: v001, starred, final, the latest (which also
+        keeps version numbers from being reused) and those the issue log still reads."""
+        from pixelwright.issues import IssueLog
+
         meta = self.meta()
-        keep = {version_name(1), *meta.starred}
+        keep = {version_name(1), *meta.starred, *IssueLog(self).needed_versions()}
         if meta.final:
             keep.add(meta.final)
         latest = self.latest()
@@ -256,7 +258,14 @@ class Asset:
         return keep
 
     def prune(self) -> list[str]:
-        """Delete unprotected versions; inputs are never touched. Returns what was removed."""
+        """Delete unprotected versions; inputs are never touched. Returns what was removed.
+
+        Nothing is deleted while the issue log has lines that cannot be read: they may name
+        a version that is still needed."""
+        from pixelwright.issues import IssueLog
+
+        if IssueLog(self).state().problems:
+            return []
         keep = self.protected()
         removed = [v for v in self.versions() if v not in keep]
         for name in removed:

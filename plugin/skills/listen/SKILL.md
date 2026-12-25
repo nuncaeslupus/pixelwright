@@ -10,7 +10,8 @@ exists and costs nothing while it waits.
 
 1. Run `pw wait --json` **in the background** (Claude Code: `run_in_background`). Optionally
    `--timeout 3600` so it ends after an hour of silence.
-2. When it returns, read the JSON: `data.requests` lists every pending request.
+2. When it returns, read the JSON: `data.requests` lists every pending request, with
+   its `replies` and, in `rejected`, why the person turned down earlier fixes.
 3. Answer each with the `pixelwright` skill (propose a fix image or reply).
 4. Start `pw wait` again. Stop when the person says so or after a timeout with no requests.
 

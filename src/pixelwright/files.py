@@ -40,11 +40,18 @@ def write_toml(path: Path, data: dict[str, Any]) -> None:
 
 
 def append_jsonl(path: Path, record: dict[str, Any]) -> None:
-    """Append one JSON line; a single write so concurrent appenders do not interleave."""
+    """Append one JSON line; a single write so concurrent appenders do not interleave.
+
+    A last line cut short (a crash, a full disk) is closed first, or it would swallow the
+    new record."""
     line = json.dumps(record, ensure_ascii=False, sort_keys=False) + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write(line)
+    with path.open("ab+") as fh:
+        if fh.seek(0, os.SEEK_END):
+            fh.seek(-1, os.SEEK_END)
+            if fh.read(1) != b"\n":
+                line = "\n" + line
+        fh.write(line.encode("utf-8"))
 
 
 def sha256_bytes(data: bytes) -> str:

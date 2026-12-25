@@ -101,7 +101,13 @@ def status_v2(root: Path, a: dict[str, Any]) -> Outcome:
     rows = flow.status(assets)
     text = "\n".join(f"{r['asset']}  {r['state']}  → {r['next']['text']}" for r in rows)
     latest = rows[0]["latest"] if a.get("asset") and rows else None
-    return Outcome(a.get("asset"), latest, data={"assets": rows}, text=text or "No assets yet.")
+    return Outcome(
+        a.get("asset"),
+        latest,
+        data={"assets": rows},
+        warnings=[p for r in rows for p in r["problems"]],
+        text=text or "No assets yet.",
+    )
 
 
 # --- new commands --------------------------------------------------------------------
@@ -247,8 +253,14 @@ def cmd_issues(root: Path, a: dict[str, Any]) -> Outcome:
     log = IssueLog(asset)
     action = a["action"]
     if action == "list":
-        found = [i.__dict__ for i in log.state().issues.values() if a["state"] in ("all", i.state)]
-        return Outcome(asset.rel, data={"issues": found}, text=f"{len(found)} issue(s)")
+        st = log.state()
+        found = [i.__dict__ for i in st.issues.values() if a["state"] in ("all", i.state)]
+        return Outcome(
+            asset.rel,
+            data={"issues": found},
+            warnings=st.problems,
+            text=f"{len(found)} issue(s)",
+        )
     if action == "raise":
         if not a["message"]:
             raise PwError("usage", "--message is required", exit_code=2)

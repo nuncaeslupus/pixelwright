@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any
 
-from pixelwright.bridge import hook_message, pending_requests, wait_for_requests
+from pixelwright.bridge import hook_message, log_problems, pending_requests, wait_for_requests
 from pixelwright.cli.registry import Outcome, Param, PwError, command
 from pixelwright.project import Project, ProjectError, load_project
 
@@ -30,8 +31,11 @@ def _text(pending: list[dict[str, Any]]) -> str:
     Param("poll", kind="float", help="seconds between checks", default=0.5),
 )
 def cmd_wait(root: Path, a: dict[str, Any]) -> Outcome:
-    pending = wait_for_requests(_project(root), timeout=a["timeout"], poll=a["poll"])
-    return Outcome(data={"requests": pending}, text=_text(pending))
+    project = _project(root)
+    for problem in log_problems(project):  # said now: the wait itself may never end
+        print(f"warning: {problem}", file=sys.stderr, flush=True)
+    pending = wait_for_requests(project, timeout=a["timeout"], poll=a["poll"])
+    return Outcome(data={"requests": pending}, warnings=log_problems(project), text=_text(pending))
 
 
 @command(
@@ -45,4 +49,4 @@ def cmd_requests(root: Path, a: dict[str, Any]) -> Outcome:
         message = hook_message(project)
         return Outcome(data={"message": message}, text=message)
     pending = pending_requests(project)
-    return Outcome(data={"requests": pending}, text=_text(pending))
+    return Outcome(data={"requests": pending}, warnings=log_problems(project), text=_text(pending))

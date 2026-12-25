@@ -65,14 +65,162 @@ class Issue:
     promote: bool = False
     replies: list[dict[str, str]] = field(default_factory=list)
     fixes: list[str] = field(default_factory=list)
+    # The person spoke last: sent a request, replied, or rejected the last fix. A note the person
+    # keeps for themself does not wait on the AI until they reply on it.
+    waits_on_ai: bool = False
+
+
+@dataclass
+class Group:
+    """Fixes accepted together: `version` is what the accept wrote, over `before`."""
+
+    version: str
+    before: str
+    fixes: list[str]
 
 
 @dataclass
 class LogState:
     issues: dict[str, Issue] = field(default_factory=dict)
     fixes: dict[str, Fix] = field(default_factory=dict)
-    # accept groups in order: (version written, fix ids, undone?, version before)
-    groups: list[dict[str, Any]] = field(default_factory=list)
+    groups: dict[str, Group] = field(default_factory=dict)  # by the version each one wrote
+    done: list[Group] = field(default_factory=list)  # undo takes the last one
+    undone: list[Group] = field(default_factory=list)  # redo takes the last one
+    copies: dict[str, str] = field(default_factory=dict)  # undo/redo version -> its source
+    problems: list[str] = field(default_factory=list)  # log lines that could not be read
+
+    def source(self, version: str) -> str:
+        """The version whose picture this one holds: undo and redo write copies."""
+        return self.copies.get(version, version)
+
+    def pending_for_ai(self) -> list[Issue]:
+        """Open issues where the AI owes the next word (see `Issue.waits_on_ai`)."""
+        return [i for i in self.issues.values() if i.state == "open" and i.waits_on_ai]
+
+
+def _text(record: dict[str, Any], name: str) -> str:
+    value = record[name]
+    if not isinstance(value, str):
+        raise IssueError(f"{name} is not text")
+    return value
+
+
+def _optional(record: dict[str, Any], name: str) -> str | None:
+    return None if record.get(name) is None else _text(record, name)
+
+
+def _known[T](items: dict[str, T], key: str, what: str) -> T:
+    if key not in items:
+        raise IssueError(f"unknown {what} {key!r}")
+    return items[key]
+
+
+def _areas(raw: object) -> list[dict[str, Any]]:
+    if not isinstance(raw, list) or not all(isinstance(a, dict) for a in raw):
+        raise IssueError("areas is not a list of boxes")
+    for area in raw:
+        box = area.get("box")
+        if not (
+            isinstance(box, list) and len(box) == 4 and all(isinstance(v, int | float) for v in box)
+        ):
+            raise IssueError("an area needs a box of 4 numbers")
+    return raw
+
+
+def _apply_record(st: LogState, r: object) -> None:
+    """Fold one record into `st`. Everything is looked up before anything is changed, so
+    a bad record leaves no half-applied state."""
+    if not isinstance(r, dict):
+        raise IssueError("not a record")
+    event, rid = r.get("event"), _text(r, "id")
+    if event is None:
+        if rid in st.issues:
+            raise IssueError(f"{rid} is already there")
+        target = _optional(r, "target")
+        st.issues[rid] = Issue(
+            id=rid,
+            version=_text(r, "version"),
+            author=_check(_text(r, "author"), AUTHORS, "author"),
+            kind=_text(r, "kind"),
+            message=_text(r, "message"),
+            areas=_areas(r.get("areas", [])),
+            target=target,
+            rule=_optional(r, "rule"),
+            waits_on_ai=target == "ai",
+        )
+    elif event == "fix":
+        if rid in st.fixes:
+            raise IssueError(f"{rid} is already there")
+        fix = Fix(
+            id=rid,
+            issue=_text(r, "issue"),
+            by=_check(_text(r, "by"), AUTHORS, "by"),
+            image=_text(r, "image"),
+            base=_text(r, "base"),
+            op=r.get("op"),
+        )
+        issue = _known(st.issues, fix.issue, "issue")
+        st.fixes[rid] = fix
+        issue.fixes.append(rid)
+        issue.waits_on_ai = False
+    elif event == "reply":
+        issue = _known(st.issues, rid, "issue")
+        by = _check(_text(r, "by"), AUTHORS, "by")
+        issue.replies.append({"by": by, "message": _text(r, "message"), "at": str(r.get("at"))})
+        issue.waits_on_ai = by == "person"
+    elif event == "fixed":
+        _known(st.issues, rid, "issue").state = "fixed"
+    elif event == "rejected" and rid in st.issues:
+        issue, reason = st.issues[rid], _optional(r, "reason")
+        issue.state, issue.reason = "rejected", reason
+        issue.promote = bool(r.get("promote"))
+    elif event == "rejected":
+        fix = _known(st.fixes, rid, "issue or fix")
+        reason = _optional(r, "reason")
+        fix.state, fix.reason = "rejected", reason
+        issue = st.issues[fix.issue]
+        # with another fix still to decide on, the turn stays with the person
+        left = any(st.fixes[f].state == "proposed" for f in issue.fixes)
+        if r.get("by") == "person" and not left:
+            issue.waits_on_ai = True
+    elif event == "accepted":
+        ids = r["fixes"]
+        if not isinstance(ids, list):
+            raise IssueError("fixes is not a list")
+        for fid in ids:
+            _known(st.fixes, str(fid), "fix")
+        group = Group(_text(r, "result_version"), _text(r, "before"), list(ids))
+        st.groups[group.version] = group
+        st.done.append(group)
+        st.undone.clear()
+        _accepted(st, group, group.version)
+    elif event in ("undone", "redone"):
+        group = _known(st.groups, rid, "accepted version")
+        version = _text(r, "result_version")
+        for stack in (st.done, st.undone):
+            if group in stack:
+                stack.remove(group)
+        if event == "undone":
+            st.undone.append(group)
+            st.copies[version] = st.source(group.before)
+            for fid in group.fixes:
+                fix = st.fixes[fid]
+                fix.state, fix.result_version = "proposed", None
+                st.issues[fix.issue].state = "open"
+        else:
+            st.done.append(group)
+            st.copies[version] = st.source(group.version)
+            _accepted(st, group, version)
+    else:
+        raise IssueError(f"unknown event {event!r}")
+
+
+def _accepted(st: LogState, group: Group, version: str) -> None:
+    for fid in group.fixes:
+        fix = st.fixes[fid]
+        fix.state, fix.result_version = "accepted", version
+        issue = st.issues[fix.issue]
+        issue.state, issue.waits_on_ai = "fixed", False
 
 
 def overlay_changes(target: Image.Image, changed: Image.Image, base: Image.Image) -> None:
@@ -96,79 +244,22 @@ class IssueLog:
 
     # --- reading ---------------------------------------------------------------
 
-    def records(self) -> list[dict[str, Any]]:
-        if not self.file.is_file():
-            return []
-        with self.file.open(encoding="utf-8") as fh:
-            return [json.loads(line) for line in fh if line.strip()]
-
     def state(self) -> LogState:
+        """Fold the log. A line that cannot be read is skipped and named in `problems`,
+        so one bad line never hides the asset or its project."""
         st = LogState()
-        for r in self.records():
-            event = r.get("event")
-            if event is None:
-                st.issues[r["id"]] = Issue(
-                    id=r["id"],
-                    version=r["version"],
-                    author=r["author"],
-                    kind=r["kind"],
-                    message=r["message"],
-                    areas=list(r.get("areas", [])),
-                    target=r.get("target"),
-                    rule=r.get("rule"),
-                )
-            elif event == "fix":
-                st.fixes[r["id"]] = Fix(
-                    id=r["id"],
-                    issue=r["issue"],
-                    by=r["by"],
-                    image=r["image"],
-                    base=r["base"],
-                    op=r.get("op"),
-                )
-                st.issues[r["issue"]].fixes.append(r["id"])
-            elif event == "reply":
-                st.issues[r["id"]].replies.append(
-                    {"by": r["by"], "message": r["message"], "at": r["at"]}
-                )
-            elif event == "fixed":
-                st.issues[r["id"]].state = "fixed"
-            elif event == "rejected" and r["id"] in st.issues:
-                issue = st.issues[r["id"]]
-                issue.state, issue.reason = "rejected", r.get("reason")
-                issue.promote = bool(r.get("promote"))
-            elif event == "rejected":
-                fix = st.fixes[r["id"]]
-                fix.state, fix.reason = "rejected", r.get("reason")
-            elif event == "accepted":
-                st.groups.append(
-                    {
-                        "version": r["result_version"],
-                        "fixes": list(r["fixes"]),
-                        "before": r["before"],
-                        "undone": False,
-                    }
-                )
-                self._apply(st, r["fixes"], r["result_version"])
-            elif event == "undone":
-                group = next(g for g in st.groups if g["version"] == r["id"])
-                group["undone"] = True
-                for fid in group["fixes"]:
-                    fix = st.fixes[fid]
-                    fix.state, fix.result_version = "proposed", None
-                    st.issues[fix.issue].state = "open"
-            elif event == "redone":
-                group = next(g for g in st.groups if g["version"] == r["id"])
-                group["undone"] = False
-                self._apply(st, group["fixes"], r["result_version"])
+        if not self.file.is_file():
+            return st
+        with self.file.open(encoding="utf-8", errors="replace") as fh:
+            for n, line in enumerate(fh, 1):
+                if not line.strip():
+                    continue
+                try:
+                    _apply_record(st, json.loads(line))
+                except (ValueError, KeyError, RecursionError) as exc:
+                    why = f"no field {exc}" if isinstance(exc, KeyError) else str(exc)
+                    st.problems.append(f"{self.asset.rel}/{ISSUES_FILE}:{n}: line skipped, {why}")
         return st
-
-    @staticmethod
-    def _apply(st: LogState, fix_ids: list[str], version: str) -> None:
-        for fid in fix_ids:
-            fix = st.fixes[fid]
-            fix.state, fix.result_version = "accepted", version
-            st.issues[fix.issue].state = "fixed"
 
     def issue(self, issue_id: str) -> Issue:
         st = self.state()
@@ -180,19 +271,7 @@ class IssueLog:
         return [i for i in self.state().issues.values() if i.state == "open"]
 
     def pending_for_ai(self) -> list[Issue]:
-        """Open issues waiting on the AI: a request with no fix yet, or a person's reply
-        that came after the last fix."""
-        st = self.state()
-        pending = []
-        for issue in st.issues.values():
-            if issue.state != "open":
-                continue
-            last_reply = issue.replies[-1] if issue.replies else None
-            asked = issue.target == "ai" and not issue.fixes
-            replied = bool(last_reply and last_reply["by"] == "person" and issue.fixes)
-            if asked or replied:
-                pending.append(issue)
-        return pending
+        return self.state().pending_for_ai()
 
     # --- writing ---------------------------------------------------------------
 
@@ -229,7 +308,7 @@ class IssueLog:
                 "target": target,
                 "kind": kind,
                 "rule": rule,
-                "areas": areas or [],
+                "areas": _areas(areas or []),
                 "message": message,
                 "state": "open",
             }
@@ -368,27 +447,54 @@ class IssueLog:
 
     def undo(self, *, by: str = "person") -> str:
         """Undo the last accept: its fixes and issues reopen, and the version before it
-        is current again (written as a new version, so nothing is overwritten)."""
-        live = [g for g in self.state().groups if not g["undone"]]
-        if not live:
+        is current again (written as a new version, so nothing is overwritten). Refused
+        when the picture changed after that accept: undo would drop the change."""
+        st = self.state()
+        if not st.done:
             raise IssueError("nothing to undo")
-        group = live[-1]
-        version = self._write_copy(group["before"])
-        self._append(
-            {"id": group["version"], "event": "undone", "by": by, "result_version": version}
-        )
+        group = st.done[-1]
+        self._still_at(st, group.version, "undo", group.before)
+        version = self._write_copy(group.before)
+        self._append({"id": group.version, "event": "undone", "by": by, "result_version": version})
         return version
 
     def redo(self, *, by: str = "person") -> str:
-        groups = self.state().groups
-        if not groups or not groups[-1]["undone"]:
+        """Bring back the group undone last. A new accept empties what can be redone."""
+        st = self.state()
+        if not st.undone:
             raise IssueError("nothing to redo")
-        trailing = len(groups)
-        while trailing > 0 and groups[trailing - 1]["undone"]:
-            trailing -= 1
-        group = groups[trailing]  # the most recently undone group comes back first
-        version = self._write_copy(group["version"])
-        self._append(
-            {"id": group["version"], "event": "redone", "by": by, "result_version": version}
-        )
+        group = st.undone[-1]
+        self._still_at(st, group.before, "redo", group.version)
+        version = self._write_copy(group.version)
+        self._append({"id": group.version, "event": "redone", "by": by, "result_version": version})
         return version
+
+    def _still_at(self, st: LogState, expected: str, action: str, target: str) -> None:
+        latest = self.asset.latest()
+        if latest is None or st.source(latest) != st.source(expected):
+            raise IssueError(
+                f"cannot {action}: {latest} was made after the last accept, and going back "
+                f"to {target} would drop its changes"
+            )
+
+    def needed_versions(self) -> set[str]:
+        """Versions that open issues, proposed fixes, undo and redo still read."""
+        st = self.state()
+        needed = set()
+        live = {i.id for i in st.issues.values() if i.state == "open"}
+        latest = self.asset.latest()
+        for groups, back in ((st.done, True), (st.undone, False)):
+            at = latest
+            for group in reversed(groups):
+                start, end = (
+                    (group.version, group.before) if back else (group.before, group.version)
+                )
+                if at is None or st.source(at) != st.source(start):
+                    break  # the picture changed in between: this step is refused anyway
+                needed |= {start, end}
+                live |= {st.fixes[f].issue for f in group.fixes}  # undo reopens these
+                at = end
+        for issue in (st.issues[i] for i in live):
+            needed.add(issue.version)
+            needed |= {st.fixes[f].base for f in issue.fixes if st.fixes[f].state != "rejected"}
+        return needed

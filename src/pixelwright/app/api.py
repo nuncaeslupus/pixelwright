@@ -247,8 +247,9 @@ class AppApi:
             "versions": versions,
             "issues": issues,
             "next": flow.next_step(asset).to_dict(),
-            "can_undo": any(not g["undone"] for g in st.groups),
-            "can_redo": bool(st.groups and st.groups[-1]["undone"]),
+            "can_undo": bool(st.done),
+            "can_redo": bool(st.undone),
+            "problems": st.problems,
         }
 
     @_safe

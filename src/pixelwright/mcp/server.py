@@ -85,8 +85,11 @@ def call_tool(name: str, raw: object, workspace: Path | None) -> dict[str, Any]:
         args = _arguments(cmd, raw)
         root = Path(args.pop("workspace")) if args.get("workspace") else workspace
         outcome = run(cmd, args, root)
-    except (PwError, OSError, ValueError) as exc:
-        error = as_error(exc)
+    except Exception as exc:  # a tool may fail in any way; the server must go on
+        try:
+            error = as_error(exc)
+        except Exception:
+            error = PwError("internal", f"{type(exc).__name__}: {exc}")
         env = envelope(name, started, error)
         text = json.dumps(env, default=str)
         return {
@@ -103,7 +106,9 @@ def handle(message: dict[str, Any], workspace: Path | None = None) -> dict[str, 
     """Answer one JSON-RPC message; notifications (no id) get no answer."""
     if "id" not in message:
         return None
-    method, params = message.get("method"), message.get("params") or {}
+    method, params = message.get("method"), message.get("params")
+    if not isinstance(params, dict):
+        params = {}
     reply: dict[str, Any] = {"jsonrpc": "2.0", "id": message["id"]}
     if method == "initialize":
         reply["result"] = {
