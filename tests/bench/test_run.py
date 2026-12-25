@@ -100,9 +100,11 @@ def test_shipped_matrix_loads() -> None:
         ("name: try", "name: ../out", "letters, digits"),
         ("name: try", "name: a/b", "letters, digits"),
         ("name: try", 'name: ""', "letters, digits"),
+        ("name: try", "name:", "letters, digits"),
         ("    prompt:", "    canvas: wide\n    prompt:", "brief dusk: canvas must be WxH"),
         ("    prompt:", "    canvas: 0x90\n    prompt:", "brief dusk: canvas must be WxH"),
         ("    prompt: a house on a hill at dusk\n", "", "an id and a prompt"),
+        ("briefs:\n", "briefs:\n  - {id: Dusk, prompt: x}\n", "two briefs share a folder"),
     ],
 )
 def test_matrix_fields(

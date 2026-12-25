@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from pixelwright.files import read_yaml
+from pixelwright.flow import asset_name
 
 SCHEMA = "pixelwright/bench-matrix@1"
 NAME = re.compile(r"[A-Za-z0-9_-]+")
@@ -76,11 +77,14 @@ def load_matrix(path: Path) -> Matrix:
     providers = tuple(str(p) for p in data.get("providers") or [])
     if not providers or not briefs:
         raise ValueError(f"{path}: needs at least one provider and one brief")
+    folders = [asset_name(b.id) for b in briefs]
+    if len(set(folders)) != len(folders):
+        raise ValueError(f"{path}: two briefs share a folder name: {', '.join(sorted(folders))}")
     samples = int(data.get("samples", 3))
     if not 1 <= samples <= 4:
         raise ValueError("samples must be between 1 and 4")
     return Matrix(
-        name=check_name(str(data.get("name", path.stem))),
+        name=check_name(str(data["name"] or "") if "name" in data else path.stem),
         providers=providers,
         chains=chains,
         briefs=tuple(briefs),

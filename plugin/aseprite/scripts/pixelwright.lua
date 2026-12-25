@@ -17,7 +17,8 @@ end
 function M.command(args, params)
   local program = params.pw
   if program == nil or program == "" then program = "pw" end
-  local parts = { M.quote(program) }
+  local home, rest = program:match("^(~/)(.+)$")  -- left outside the quotes for sh to expand
+  local parts = { (home and not windows) and home .. M.quote(rest) or M.quote(program) }
   for _, a in ipairs(args) do parts[#parts + 1] = M.quote(a) end
   if params.workspace and params.workspace ~= "" then
     parts[#parts + 1] = "--workspace " .. M.quote(params.workspace)

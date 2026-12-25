@@ -58,6 +58,10 @@ def test_lua_command_reaches_the_program_whole_in_sh() -> None:
     assert json.loads(out) == [*args[2:], "--workspace", "/my art", "--json"]
 
 
+def test_lua_command_expands_the_home_folder() -> None:
+    assert _command("/", ["show"], pw="~/my bin/pw") == "~/'my bin/pw' 'show' --json"
+
+
 def test_lua_command_is_quoted_for_cmd_on_windows() -> None:
     line = _command("\\", ["add", "a & b's", "C:\\my art\\"], pw="", workspace="D:\\x")
     assert line == ('""pw" "add" "a & b\'s" "C:\\my art\\\\" --workspace "D:\\x" --json"')
