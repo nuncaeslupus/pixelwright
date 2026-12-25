@@ -8,7 +8,8 @@ with `asset.toml`, `inputs/`, `versions/vNNN.png`, `issues.jsonl` and `fixes/`.
 
 ## Your loop
 
-1. `pw requests` — what the person asked you (open issues with target `ai`, or their replies).
+1. `pw requests` — what the person asked you (open issues where they spoke last: a
+   request, a reply, or a fix they turned down, with the reason in `rejected`).
    To wait for new ones without spending anything: run `pw wait` in the background; it
    returns as soon as a request exists.
 2. For each request: read the asset (`pw status <asset>`, `pw issues <asset> list --state all`),

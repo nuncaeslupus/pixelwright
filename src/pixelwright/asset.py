@@ -258,7 +258,14 @@ class Asset:
         return keep
 
     def prune(self) -> list[str]:
-        """Delete unprotected versions; inputs are never touched. Returns what was removed."""
+        """Delete unprotected versions; inputs are never touched. Returns what was removed.
+
+        Nothing is deleted while the issue log has lines that cannot be read: they may name
+        a version that is still needed."""
+        from pixelwright.issues import IssueLog
+
+        if IssueLog(self).state().problems:
+            return []
         keep = self.protected()
         removed = [v for v in self.versions() if v not in keep]
         for name in removed:

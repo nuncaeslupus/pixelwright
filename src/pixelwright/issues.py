@@ -65,7 +65,7 @@ class Issue:
     promote: bool = False
     replies: list[dict[str, str]] = field(default_factory=list)
     fixes: list[str] = field(default_factory=list)
-    # The person spoke last: sent a request, replied, or rejected a fix. A note the person
+    # The person spoke last: sent a request, replied, or rejected the last fix. A note the person
     # keeps for themself does not wait on the AI until they reply on it.
     waits_on_ai: bool = False
 
@@ -93,12 +93,20 @@ class LogState:
         """The version whose picture this one holds: undo and redo write copies."""
         return self.copies.get(version, version)
 
+    def pending_for_ai(self) -> list[Issue]:
+        """Open issues where the AI owes the next word (see `Issue.waits_on_ai`)."""
+        return [i for i in self.issues.values() if i.state == "open" and i.waits_on_ai]
+
 
 def _text(record: dict[str, Any], name: str) -> str:
     value = record[name]
     if not isinstance(value, str):
         raise IssueError(f"{name} is not text")
     return value
+
+
+def _optional(record: dict[str, Any], name: str) -> str | None:
+    return None if record.get(name) is None else _text(record, name)
 
 
 def _known[T](items: dict[str, T], key: str, what: str) -> T:
@@ -128,7 +136,7 @@ def _apply_record(st: LogState, r: object) -> None:
     if event is None:
         if rid in st.issues:
             raise IssueError(f"{rid} is already there")
-        target = r.get("target")
+        target = _optional(r, "target")
         st.issues[rid] = Issue(
             id=rid,
             version=_text(r, "version"),
@@ -137,7 +145,7 @@ def _apply_record(st: LogState, r: object) -> None:
             message=_text(r, "message"),
             areas=_areas(r.get("areas", [])),
             target=target,
-            rule=r.get("rule"),
+            rule=_optional(r, "rule"),
             waits_on_ai=target == "ai",
         )
     elif event == "fix":
@@ -163,13 +171,17 @@ def _apply_record(st: LogState, r: object) -> None:
     elif event == "fixed":
         _known(st.issues, rid, "issue").state = "fixed"
     elif event == "rejected" and rid in st.issues:
-        issue = st.issues[rid]
-        issue.state, issue.reason = "rejected", r.get("reason")
+        issue, reason = st.issues[rid], _optional(r, "reason")
+        issue.state, issue.reason = "rejected", reason
         issue.promote = bool(r.get("promote"))
     elif event == "rejected":
         fix = _known(st.fixes, rid, "issue or fix")
-        fix.state, fix.reason = "rejected", r.get("reason")
-        st.issues[fix.issue].waits_on_ai = r.get("by") == "person"
+        reason = _optional(r, "reason")
+        fix.state, fix.reason = "rejected", reason
+        issue = st.issues[fix.issue]
+        # with another fix still to decide on, the turn stays with the person
+        left = any(st.fixes[f].state == "proposed" for f in issue.fixes)
+        issue.waits_on_ai = r.get("by") == "person" and not left
     elif event == "accepted":
         ids = r["fixes"]
         if not isinstance(ids, list):
@@ -243,7 +255,7 @@ class IssueLog:
                     continue
                 try:
                     _apply_record(st, json.loads(line))
-                except (ValueError, KeyError) as exc:
+                except (ValueError, KeyError, RecursionError) as exc:
                     why = f"no field {exc}" if isinstance(exc, KeyError) else str(exc)
                     st.problems.append(f"{self.asset.rel}/{ISSUES_FILE}:{n}: line skipped, {why}")
         return st
@@ -258,8 +270,7 @@ class IssueLog:
         return [i for i in self.state().issues.values() if i.state == "open"]
 
     def pending_for_ai(self) -> list[Issue]:
-        """Open issues where the AI owes the next word (see `Issue.waits_on_ai`)."""
-        return [i for i in self.open_issues() if i.waits_on_ai]
+        return self.state().pending_for_ai()
 
     # --- writing ---------------------------------------------------------------
 
@@ -469,10 +480,7 @@ class IssueLog:
         """Versions that open issues, proposed fixes, undo and redo still read."""
         st = self.state()
         needed = set()
-        for issue in st.issues.values():
-            if issue.state == "open":
-                needed.add(issue.version)
-                needed |= {st.fixes[f].base for f in issue.fixes if st.fixes[f].state == "proposed"}
+        live = {i.id for i in st.issues.values() if i.state == "open"}
         latest = self.asset.latest()
         for groups, back in ((st.done, True), (st.undone, False)):
             at = latest
@@ -482,6 +490,10 @@ class IssueLog:
                 )
                 if at is None or st.source(at) != st.source(start):
                     break  # the picture changed in between: this step is refused anyway
-                needed |= {start, end} | {st.fixes[f].base for f in group.fixes}
+                needed |= {start, end}
+                live |= {st.fixes[f].issue for f in group.fixes}  # undo reopens these
                 at = end
+        for issue in (st.issues[i] for i in live):
+            needed.add(issue.version)
+            needed |= {st.fixes[f].base for f in issue.fixes if st.fixes[f].state != "rejected"}
         return needed

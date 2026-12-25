@@ -10,7 +10,8 @@ from PIL import Image
 
 from pixelwright.app.api import AppApi
 from pixelwright.asset import Asset
-from pixelwright.bridge import pending_requests
+from pixelwright.bridge import hook_message, pending_requests
+from pixelwright.cli import main
 from pixelwright.core.checks import CheckResult
 from pixelwright.flow import next_step
 from pixelwright.issues import IssueError, IssueLog
@@ -358,3 +359,51 @@ def test_prune_keeps_what_undo_and_open_fixes_need(asset: Asset) -> None:
     assert "v005" not in asset.prune()
     log.redo()
     assert _pixels(asset, log.accept([fb.id]))[:2] == [RED, RED]
+
+
+def test_a_cut_last_line_does_not_swallow_the_next_record(asset: Asset) -> None:
+    log = IssueLog(asset)
+    issue = log.raise_issue("x", author="ai")
+    fix = log.propose_fix(issue.id, _img({(0, 0): RED}), by="ai")
+    with log.file.open("a", encoding="utf-8") as fh:
+        fh.write('{"id": "i-cut", "vers')
+    log.accept([fix.id])
+    st = log.state()
+    assert st.fixes[fix.id].state == "accepted" and len(st.done) == 1 and len(st.problems) == 1
+
+
+def test_a_second_fix_stays_with_the_person(asset: Asset) -> None:
+    log = IssueLog(asset)
+    ask = log.raise_issue("x", author="person", kind="request", target="ai")
+    a, b = (log.propose_fix(ask.id, _img({(0, 0): c}), by="ai") for c in (RED, BLUE))
+    log.reject_fix(a.id, "too red")
+    assert log.pending_for_ai() == [] and next_step(asset).step == "decide"
+    log.reject_fix(b.id, "too blue")
+    assert [i.id for i in log.pending_for_ai()] == [ask.id]
+
+
+def test_prune_keeps_the_other_fixes_of_a_reopened_issue(asset: Asset) -> None:
+    log = IssueLog(asset)
+    asset.add_version(_img())
+    issue = log.raise_issue("x", author="ai", version="v002")
+    a, b = (log.propose_fix(issue.id, _img({(n, 0): RED}), by="ai", base="v002") for n in range(2))
+    asset.add_version(_img())
+    log.accept([a.id])
+    asset.prune()
+    log.undo()
+    assert _pixels(asset, log.accept([b.id]))[:2] == [BG, RED]
+
+
+def test_bad_lines_stop_pruning_and_reach_the_listening_ai(
+    asset: Asset, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asset.add_version(_img())
+    asset.add_version(_img())
+    IssueLog(asset).file.write_text("[" * 100_000 + "\n", encoding="utf-8")
+    assert asset.prune() == []
+    root = ["--workspace", str(asset.project.root), "--json"]
+    assert main(["requests", *root]) == 0
+    assert len(json.loads(capsys.readouterr().out)["warnings"]) == 1
+    assert "cannot be read" in hook_message(asset.project)
+    assert main(["wait", "--timeout", "0", *root]) == 0
+    assert "line skipped" in capsys.readouterr().err
