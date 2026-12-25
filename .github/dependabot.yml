@@ -2,6 +2,7 @@ version: 2
 updates:
   - package-ecosystem: github-actions  # the workflows pin actions by commit
     directory: /
+    exclude-paths: [".github/workflows/arsenal-queue.yml"]  # comes with claude-arsenal
     schedule:
       interval: monthly
     groups:
