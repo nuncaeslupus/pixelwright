@@ -372,6 +372,23 @@ def test_a_cut_last_line_does_not_swallow_the_next_record(asset: Asset) -> None:
     assert st.fixes[fix.id].state == "accepted" and len(st.done) == 1 and len(st.problems) == 1
 
 
+def test_a_box_that_cannot_be_read_back_is_never_written(asset: Asset) -> None:
+    log = IssueLog(asset)
+    with pytest.raises(IssueError, match="4 numbers"):
+        log.raise_issue("x", author="ai", areas=[{"box": [1, 2, 3]}])
+    assert not log.file.exists()
+
+
+def test_rejecting_one_fix_keeps_an_unanswered_reply(asset: Asset) -> None:
+    log = IssueLog(asset)
+    ask = log.raise_issue("x", author="person", kind="request", target="ai")
+    a = log.propose_fix(ask.id, _img({(0, 0): RED}), by="ai")
+    log.propose_fix(ask.id, _img({(0, 0): BLUE}), by="ai")
+    log.reply(ask.id, "thinner", by="person")
+    log.reject_fix(a.id, "too red")
+    assert [i.id for i in log.pending_for_ai()] == [ask.id]
+
+
 def test_a_second_fix_stays_with_the_person(asset: Asset) -> None:
     log = IssueLog(asset)
     ask = log.raise_issue("x", author="person", kind="request", target="ai")

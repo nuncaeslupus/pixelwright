@@ -7,11 +7,12 @@ description: Answers the person's requests in a pixelwright project — critique
 
 pixelwright turns any image into clean pixel art in steps: **scripts** (normalise, check),
 then **you** (critique and propose fixes), then **the person** (decides in the app). The
-person never talks to you through the app directly: requests wait as issues with target `ai`.
+person never talks to you through the app directly: requests wait in each asset's issue log.
 
 ## Find the work
 
-- `pw requests --json`: every request waiting on you (asset, issue id, message, areas, replies).
+- `pw requests --json`: every request waiting on you (asset, issue id, message, areas, replies,
+  and why earlier fixes were rejected).
 - `pw status --json`: each asset's state and single next step.
 
 ## Answer one request

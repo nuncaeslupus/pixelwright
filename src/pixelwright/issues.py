@@ -181,7 +181,8 @@ def _apply_record(st: LogState, r: object) -> None:
         issue = st.issues[fix.issue]
         # with another fix still to decide on, the turn stays with the person
         left = any(st.fixes[f].state == "proposed" for f in issue.fixes)
-        issue.waits_on_ai = r.get("by") == "person" and not left
+        if r.get("by") == "person" and not left:
+            issue.waits_on_ai = True
     elif event == "accepted":
         ids = r["fixes"]
         if not isinstance(ids, list):
@@ -307,7 +308,7 @@ class IssueLog:
                 "target": target,
                 "kind": kind,
                 "rule": rule,
-                "areas": areas or [],
+                "areas": _areas(areas or []),
                 "message": message,
                 "state": "open",
             }
