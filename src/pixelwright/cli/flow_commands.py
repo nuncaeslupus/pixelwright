@@ -276,7 +276,7 @@ def cmd_issues(root: Path, a: dict[str, Any]) -> Outcome:
         log.reply(a["id"], a["message"], by=a["by"])
     elif action == "reject":
         log.reject_issue(a["id"], a["message"], by=a["by"], promote=a["promote"], scope=a["scope"])
-    else:
+    elif action == "mark-fixed":
         log.mark_fixed(a["id"], by=a["by"])
     return Outcome(asset.rel, data={"issue": log.issue(a["id"]).__dict__}, text=f"{action}: done")
 

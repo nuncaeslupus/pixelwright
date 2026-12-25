@@ -108,6 +108,10 @@ def test_an_ai_signs_as_ai_and_cannot_decide(tmp_path: Path) -> None:
     ):
         env = call(ws, name, asset="props/crate", **args)["structuredContent"]
         assert env["error"]["code"] == "person_only", (name, args)
+    for action in (None, "", "accept"):  # a missing action never decides anything
+        call(ws, "issues", asset="props/crate", action=action, id=issue["id"], message="x")
+        call(ws, "fix", asset="props/crate", action=action, ids=[fix])
+    assert log.issue(issue["id"]).state == "open"
     signed = call(ws, "issues", asset="props/crate", action="raise", message="x", by="person")
     assert signed["structuredContent"]["error"]["code"] == "usage"
     assert asset.latest() == "v001" and log.state().fixes[fix].state == "proposed"

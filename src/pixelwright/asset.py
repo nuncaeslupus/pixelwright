@@ -25,7 +25,7 @@ from typing import Any, Concatenate
 
 from PIL import Image
 
-from pixelwright.files import file_lock, write_toml
+from pixelwright.files import file_lock, sha256_bytes, write_toml
 from pixelwright.project import ASSET_FILE, Project, ProjectError, Settings
 
 STATES = ("processing", "review", "finished")
@@ -148,7 +148,7 @@ class Asset:
 
     def locked(self) -> AbstractContextManager[None]:
         """Held around anything that writes to the asset's folder (see `files.file_lock`)."""
-        name = self.rel.replace("/", "--")
+        name = sha256_bytes(self.rel.encode())[:16]  # a path may be too long for a file name
         return file_lock(self.project.root.resolve() / "cache" / "locks" / f"{name}.lock")
 
     def settings(self) -> Settings:
@@ -189,6 +189,7 @@ class Asset:
         folder.mkdir(exist_ok=True)
         return folder
 
+    @_writes
     def add_input(self, source: Path) -> Path:
         """Copy an image into `inputs/`, never replacing one already there."""
         dest_dir = self.own_folder(INPUTS)

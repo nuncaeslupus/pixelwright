@@ -497,3 +497,19 @@ def test_the_log_is_folded_again_only_when_it_changes(
         assert IssueLog(asset).state() is first
     IssueLog(asset).raise_issue("two", author="ai")
     assert len(IssueLog(asset).state().issues) == 2 and len(first.issues) == 1
+
+
+def test_inputs_with_one_name_added_at_once_are_all_kept(asset: Asset, tmp_path: Path) -> None:
+    sources = [tmp_path / str(n) / "a.png" for n in range(8)]
+    for n, source in enumerate(sources):
+        source.parent.mkdir()
+        source.write_bytes(bytes([n]) * 100_000)
+    with ThreadPoolExecutor(8) as pool:
+        added = list(pool.map(asset.add_input, sources))
+    assert {p.read_bytes() for p in added} == {s.read_bytes() for s in sources}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows allows 260 characters in all")
+def test_an_asset_with_a_very_long_path_can_be_written(asset: Asset) -> None:
+    deep = Asset.create(asset.project, "/".join("abc"[n] * 100 for n in range(3)))
+    assert deep.add_version(_img()) == "v001"

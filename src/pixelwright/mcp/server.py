@@ -68,7 +68,8 @@ def tools() -> list[dict[str, Any]]:
 
 
 def _arguments(cmd: Command, raw: object) -> dict[str, Any]:
-    args = dict(raw) if isinstance(raw, dict) else {}
+    given = raw if isinstance(raw, dict) else {}
+    args = {k: v for k, v in given.items() if v is not None}  # null: not given
     if cmd.person_only(args):
         what = cmd.name if ANY in cmd.person else f"{cmd.name} {args['action']}"
         raise PwError(

@@ -147,3 +147,7 @@ def test_a_colour_outside_the_palette_is_reported(
     pw(capsys, project, "check", "props/crate")
     (issue,) = [i for i in IssueLog(asset).open_issues() if i.rule == "R-PIX-1"]
     assert issue.version == version and issue.areas
+    toml = asset.path / "asset.toml"  # with `colors` the asset keeps its own colours
+    toml.write_text(toml.read_text() + "colors = 6\n")
+    pw(capsys, project, "check", "props/crate", "--version", asset.add_version(im))
+    assert [i.version for i in IssueLog(asset).open_issues() if i.rule == "R-PIX-1"] == [version]

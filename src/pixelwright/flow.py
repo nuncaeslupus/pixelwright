@@ -498,7 +498,9 @@ def run_checks(asset: Asset, version: str | None = None) -> tuple[list[CheckResu
     if version is None:
         raise AssetError(f"{asset.rel}: no version to check")
     native = _rgb(asset.version_path(version))
-    palette = asset_palette(asset)
+    # with `colors = N` the picture has colours of its own, as in `normalize`
+    kept = None if asset.settings().colors else asset_palette(asset)
+    palette = kept
     if palette is None:
         own = _own_colors(native)
         palette = Palette(own) if len(own) <= OWN_COLORS else discover_palette(native, OWN_COLORS)
@@ -512,7 +514,7 @@ def run_checks(asset: Asset, version: str | None = None) -> tuple[list[CheckResu
         ]
     else:
         results = [check_orphans(indexed), check_line_runs(indexed), check_banding(indexed)]
-    if asset_palette(asset) is not None:  # the asset has a palette of its own to keep to
+    if kept is not None:
         results.append(check_palette(native, palette))
     log = IssueLog(asset)
     issues = raise_check_issues(log, version, results)
