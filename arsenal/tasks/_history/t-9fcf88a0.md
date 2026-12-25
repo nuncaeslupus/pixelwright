@@ -4,6 +4,7 @@ title: "Make the snap median filter use less memory"
 label: "snap median memory"
 priority: 10
 tags: [REVIEW, PERF]
+status: merged
 ---
 
 `core/snap._median3` stacks nine float64 copies of the picture and takes `np.median` over them: about 0.9 GB for a 2752x1536 input, plus what the median itself copies, and `snap` calls it up to twice. A provider picture of that size is normal.

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import base64
 import io
-import shutil
 import subprocess
 import threading
 from collections.abc import Callable
@@ -22,6 +21,7 @@ from pixelwright import flow
 from pixelwright.app import recent, sample
 from pixelwright.asset import Asset, AssetError, list_assets, open_asset
 from pixelwright.files import write_bytes_atomic
+from pixelwright.io.aseprite_cli import ENV_BINARY, find_aseprite
 from pixelwright.issues import IssueError, IssueLog, overlay_changes
 from pixelwright.project import Project, ProjectError, find_project, load_project
 
@@ -375,9 +375,12 @@ class AppApi:
         latest = asset.latest()
         if latest is None:
             raise AssetError(f"{rel}: no version to edit")
-        exe = shutil.which("aseprite")
+        exe = find_aseprite()
         if exe is None:
-            raise AssetError("Aseprite was not found on this computer (no `aseprite` on PATH)")
+            raise AssetError(
+                "Aseprite was not found on this computer: put `aseprite` on PATH, or set "
+                f"{ENV_BINARY} to its program file"
+            )
         with self._scripts:
             asset.own_folder("work")
             latest = _take_edit(asset) or latest  # a save not read yet is not overwritten
@@ -385,5 +388,5 @@ class AppApi:
             data = asset.version_path(latest).read_bytes()
             write_bytes_atomic(edit, data)  # first: an old base with this file changes nothing
             write_bytes_atomic(asset.path / EDIT_BASE, data)
-        subprocess.Popen([exe, str(edit)], start_new_session=True)
+        subprocess.Popen([str(exe), str(edit)], start_new_session=True)
         return {"file": str(edit)}

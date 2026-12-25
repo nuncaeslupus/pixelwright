@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -9,6 +10,8 @@ from typing import Any
 from pixelwright.files import read_yaml
 
 SCHEMA = "pixelwright/bench-matrix@1"
+NAME = re.compile(r"[A-Za-z0-9_-]+")
+CANVAS = re.compile(r"[1-9][0-9]*x[1-9][0-9]*")
 STEPS = ("snap", "quantize", "clean")
 DEFAULT_CAP_USD = 20.0  # D-16: the first benchmark costs at most 20 USD
 
@@ -36,6 +39,13 @@ class Matrix:
     extra: dict[str, Any] = field(default_factory=dict)
 
 
+def check_name(name: str) -> str:
+    """A benchmark name is one folder under `benchmarks/`, never a path."""
+    if not NAME.fullmatch(name):
+        raise ValueError(f"benchmark name {name!r}: use letters, digits, '-' and '_' only")
+    return name
+
+
 def load_matrix(path: Path) -> Matrix:
     data = read_yaml(path)
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:
@@ -47,13 +57,18 @@ def load_matrix(path: Path) -> Matrix:
             raise ValueError(f"chain {name}: unknown steps {bad}; use {STEPS}")
     briefs = []
     for b in data.get("briefs") or []:
+        if not isinstance(b, dict) or not b.get("id") or not b.get("prompt"):
+            raise ValueError(f"{path}: every brief needs an id and a prompt")
+        canvas = str(b.get("canvas", "160x90"))
+        if not CANVAS.fullmatch(canvas):
+            raise ValueError(f"brief {b['id']}: canvas must be WxH, like 160x90: {canvas!r}")
         sketch = b.get("sketch")
         briefs.append(
             Brief(
                 id=str(b["id"]),
                 prompt=str(b["prompt"]),
                 kind=str(b.get("kind", "background")),
-                canvas=str(b.get("canvas", "160x90")),
+                canvas=canvas,
                 sketch=(path.parent / sketch) if sketch else None,
                 palette=b.get("palette"),
             )
@@ -65,7 +80,7 @@ def load_matrix(path: Path) -> Matrix:
     if not 1 <= samples <= 4:
         raise ValueError("samples must be between 1 and 4")
     return Matrix(
-        name=str(data.get("name", path.stem)),
+        name=check_name(str(data.get("name", path.stem))),
         providers=providers,
         chains=chains,
         briefs=tuple(briefs),

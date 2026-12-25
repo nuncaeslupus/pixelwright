@@ -125,7 +125,7 @@ def _version(asset: Asset, name: str) -> Image.Image:
 
 
 def _open_editor(root: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[AppApi, Asset, Path]:
-    monkeypatch.setattr("pixelwright.app.api.shutil.which", lambda _: "aseprite")
+    monkeypatch.setattr("pixelwright.app.api.find_aseprite", lambda: Path("aseprite"))
     monkeypatch.setattr("pixelwright.app.api.subprocess.Popen", lambda *a, **k: None)
     project = _project(root, 1)
     api = AppApi(project.root)

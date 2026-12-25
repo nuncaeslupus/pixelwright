@@ -4,6 +4,7 @@ title: "Record provider cost as soon as the call returns"
 label: "ledger misses failed runs"
 priority: 5
 tags: [REVIEW, PROVIDERS]
+status: merged
 ---
 
 In `generate.generate` and `generate.repaint` (src/pixelwright/generate.py) `Ledger.record` runs after normalise, checks and `propose_fix`. If any of them raises, the money is spent but `cost.jsonl` has no row, and the monthly budget guard undercounts. The adapters that make one call per image (gemini, pixellab) also lose every paid image when a later call of the same request fails.

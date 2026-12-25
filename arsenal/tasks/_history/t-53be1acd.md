@@ -4,6 +4,7 @@ title: "Make undo and redo follow the real order of changes"
 label: "undo redo order"
 priority: 5
 tags: [REVIEW, FABLE]
+status: merged
 ---
 
 `IssueLog.undo/redo` (src/pixelwright/issues.py):

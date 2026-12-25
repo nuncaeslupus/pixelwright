@@ -27,6 +27,7 @@ scene3d = [
 
 [dependency-groups]
 dev = [
+    "lupa>=2.9",
     "mypy>=1.13",
     "opencv-python-headless>=4.10",
     "playwright==1.63.0",
@@ -64,5 +65,5 @@ testpaths = ["tests"]
 addopts = "-q --import-mode=importlib"
 
 [[tool.mypy.overrides]]
-module = ["_cycles", "bmesh", "bpy", "cv2", "mathutils", "scipy", "scipy.*", "webview", "webview.*"]
+module = ["_cycles", "bmesh", "bpy", "cv2", "lupa", "mathutils", "scipy", "scipy.*", "webview", "webview.*"]
 ignore_missing_imports = true

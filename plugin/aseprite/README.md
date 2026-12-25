@@ -21,5 +21,4 @@ In the GUI, the first run opens Aseprite's *Security* dialog: the scripts shell 
 `pw`, so grant *Allow Execute Access* (tick *Give full trust to this script* to be asked
 only once). Batch mode (`-b`) never asks.
 
-Python wrapper: `pixelwright.io.aseprite_cli` (`export`, `run_script`); set
-`PW_ASEPRITE` if the binary is not on `PATH`.
+On Windows, a path or name that contains `%` or `"` cannot be passed to `pw` and is refused.

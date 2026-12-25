@@ -1,0 +1,9 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions  # the workflows pin actions by commit
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

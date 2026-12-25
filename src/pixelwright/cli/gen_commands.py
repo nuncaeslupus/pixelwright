@@ -119,7 +119,8 @@ def cmd_doctor(root: Path, a: dict[str, Any]) -> Outcome:
             "aseprite",
             ase is not None,
             str(ase or "not found"),
-            "install Aseprite or set PW_ASEPRITE to its binary (only for `pw ase`)",
+            "install Aseprite or set PW_ASEPRITE to its binary (only for *Open in Aseprite* "
+            "and the scripts in plugin/aseprite)",
         )
     )
     for name in pv.names():

@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 
 from pixelwright.asset import Asset, open_asset
-from pixelwright.bench.matrix import Brief, Matrix, load_matrix
+from pixelwright.bench.matrix import Brief, Matrix, check_name, load_matrix
 from pixelwright.bench.rank import READERS, WINNERS, items, next_pair, ranking, record
 from pixelwright.bench.report import write_report
 from pixelwright.budget import Ledger, month_of, monthly_limit
@@ -172,7 +172,7 @@ ACTIONS = ("run", "pair", "vote", "rank", "report", "apply")
 def bench_dir(root: Path, name: str | None) -> Path:
     base = root / "benchmarks"
     if name:
-        out = base / name
+        out = base / check_name(name)
     else:
         found = sorted(base.glob("*/scores.json"), key=lambda p: p.stat().st_mtime)
         if not found:
