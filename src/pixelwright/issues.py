@@ -336,7 +336,7 @@ class IssueLog:
                 raise IssueError(f"fix size {image.size} differs from {base} {base_img.size}")
         fix_id = _new_id("f")
         rel = f"{FIXES_DIR}/{fix_id}.png"
-        (self.asset.path / FIXES_DIR).mkdir(exist_ok=True)
+        self.asset.own_folder(FIXES_DIR)
         image.save(self.asset.path / rel, format="PNG")
         self._append(
             {"id": fix_id, "event": "fix", "issue": issue_id, "by": by, "image": rel,

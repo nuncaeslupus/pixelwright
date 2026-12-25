@@ -11,12 +11,12 @@ import pytest
 from PIL import Image
 
 from pixelwright.app import recent, window
-from pixelwright.app.api import AppApi
+from pixelwright.app.api import AppApi, _take_edit
 from pixelwright.asset import Asset, AssetError
 from pixelwright.cli import main
 from pixelwright.files import append_jsonl
 from pixelwright.issues import IssueError, IssueLog
-from pixelwright.project import Project, init_project
+from pixelwright.project import Project, init_project, load_project
 
 OPEN_BUDGET_S = 2.0
 
@@ -319,13 +319,45 @@ def test_links_in_a_project_do_not_stop_it(tmp_path: Path) -> None:
     before = secret.read_bytes()
     (asset.path / "versions/v009.png").symlink_to(secret)
     (asset.path / "versions/v002.png").symlink_to("v002.png")
+    (asset.path / "versions/v004.png").mkdir()
     (asset.path / "final.png").symlink_to(secret)
     api = AppApi(project.root)
     assert api.list_assets()["ok"] and asset.versions() == ["v001"]
     assert asset.add_version(Image.new("RGBA", (4, 4))) == "v003"
+    assert asset.add_version(Image.new("RGBA", (4, 4))) == "v005"
     assert api.finish(asset.rel)["ok"] and secret.read_bytes() == before
     (project.assets_dir / "props").symlink_to(tmp_path / "nowhere")
     assert not api.add_images([str(secret)], "props")["ok"]
+
+
+def test_linked_folders_are_never_read_or_written(tmp_path: Path) -> None:
+    root = tmp_path / "art"
+    init_project(root)
+    toml = root / "pixelwright.toml"
+    toml.write_text(toml.read_text().replace("all_versions = true", "all_versions = false"))
+    project = load_project(root)
+    outside = tmp_path / "outside"
+    for n in range(1, 5):
+        _painting(outside / f"v00{n}.png")
+    before = {p: p.read_bytes() for p in outside.iterdir()}
+    asset = Asset.create(project, "scenes/a")
+    for sub in ("versions", "inputs"):
+        (asset.path / sub).rmdir()
+    for sub in ("versions", "inputs", "fixes"):
+        (asset.path / sub).symlink_to(outside)
+    (project.assets_dir / "props").symlink_to(outside)
+    api = AppApi(project.root)
+    assert api.list_assets()["ok"]
+    assert api.asset_detail("scenes/a")["versions"] == []
+    assert not api.finish("scenes/a")["ok"] and not api.finish("scenes/a", "v002")["ok"]
+    (asset.path / "work").symlink_to(outside)
+    assert _take_edit(asset) is None
+    assert asset.prune() == [] and asset.inputs() == []
+    with pytest.raises(AssetError, match="link"):
+        asset.add_version(Image.new("RGBA", (4, 4)))
+    api.scan()
+    assert api.scan()["added"] == []
+    assert {p: p.read_bytes() for p in outside.iterdir()} == before
 
 
 def test_a_full_disk_leaves_no_empty_assets(

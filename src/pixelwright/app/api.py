@@ -48,7 +48,7 @@ def _take_edit(asset: Asset) -> str | None:
     picture was open in the editor stays."""
     edit, base_file = asset.path / EDIT_FILE, asset.path / EDIT_BASE
     latest = asset.latest()
-    if latest is None or not edit.is_file():
+    if latest is None or asset.linked("work") or not edit.is_file():
         return None
     data = edit.read_bytes()
     if base_file.is_file():

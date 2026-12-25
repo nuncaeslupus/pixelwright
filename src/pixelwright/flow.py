@@ -479,8 +479,7 @@ def analyze(asset: Asset, source: Path | None = None) -> ColorAnalysis:
     importance heatmap saved as `analysis/importance.png` in the asset folder."""
     prep = prepare(asset, source)
     imp = importance_map(prep.image)
-    folder = asset.path / ANALYSIS
-    folder.mkdir(exist_ok=True)
+    folder = asset.own_folder(ANALYSIS)
     heatmap = folder / "importance.png"
     PILImage.fromarray((imp * 255).round().astype(np.uint8), "L").save(heatmap)
     return ColorAnalysis(analyze_colors(prep.image, imp), heatmap, prep)
@@ -651,7 +650,9 @@ def scan(project: Project, seen: Seen) -> ScanResult:
     now: Seen = {}
     if not project.assets_dir.is_dir():
         return out
-    for folder in sorted(p for p in project.assets_dir.rglob("*") if p.is_dir()):
+    for folder in sorted(
+        p for p in project.assets_dir.rglob("*") if p.is_dir() and not p.is_symlink()
+    ):
         if (folder / "asset.toml").is_file() or any(
             (parent / "asset.toml").is_file() for parent in folder.parents
         ):

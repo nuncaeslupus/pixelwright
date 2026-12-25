@@ -153,10 +153,22 @@ class Asset:
 
     # --- inputs and versions -------------------------------------------------
 
+    def linked(self, sub: str) -> bool:
+        """A project may come from someone else: a folder of the asset that is a link could
+        lead anywhere on the computer, so it is read as empty and never written."""
+        return (self.path / sub).is_symlink()
+
+    def own_folder(self, sub: str) -> Path:
+        """A folder of the asset to write in, made when it is missing."""
+        if self.linked(sub):
+            raise AssetError(f"{self.rel}/{sub} is a link to another folder")
+        folder = self.path / sub
+        folder.mkdir(exist_ok=True)
+        return folder
+
     def add_input(self, source: Path) -> Path:
         """Copy an image into `inputs/`, never replacing one already there."""
-        dest_dir = self.path / INPUTS
-        dest_dir.mkdir(exist_ok=True)
+        dest_dir = self.own_folder(INPUTS)
         stem, suffix = source.stem, source.suffix.lower()
         dest = dest_dir / f"{stem}{suffix}"
         n = 2
@@ -167,13 +179,17 @@ class Asset:
         return dest
 
     def inputs(self) -> list[Path]:
+        if self.linked(INPUTS):
+            return []
         return sorted(p for p in (self.path / INPUTS).iterdir() if p.is_file())
 
     def versions(self) -> list[str]:
-        found = []
+        found: list[tuple[int, str]] = []
+        if self.linked(VERSIONS):
+            return []
         for p in (self.path / VERSIONS).iterdir():
             m = VERSION.fullmatch(p.name)
-            if m and not p.is_symlink():  # a link may lead out of the asset
+            if m and p.is_file() and not p.is_symlink():  # a link may lead out of the asset
                 found.append((int(m.group(1)), p.stem))
         return [name for _, name in sorted(found)]
 
@@ -183,13 +199,14 @@ class Asset:
 
     def version_path(self, name: str) -> Path:
         path = self.path / VERSIONS / f"{name}.png"
-        if not VERSION.fullmatch(f"{name}.png") or path.is_symlink() or not path.is_file():
+        linked = self.linked(VERSIONS) or path.is_symlink()
+        if not VERSION.fullmatch(f"{name}.png") or linked or not path.is_file():
             raise AssetError(f"{self.rel}: no version {name}")
         return path
 
     def add_version(self, image: Image.Image) -> str:
         """Write the next version as PNG; an existing version is never overwritten."""
-        versions_dir = self.path / VERSIONS
+        versions_dir = self.own_folder(VERSIONS)
         n = 0
         while True:
             latest = self.latest()
