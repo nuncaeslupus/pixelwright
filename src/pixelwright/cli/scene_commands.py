@@ -386,7 +386,8 @@ def _build(scene: sc.Scene, start: str | None) -> Outcome:
     "scene",
     "scenes in layers: new, show, analyze, scale --at Y, sizes, prompt --at Y, compose, layers; "
     "from a 3D model: maps (runs Blender), pixels, finish, export, "
-    "or build, which runs those that are out of date; check3d reviews the model; "
+    "or build, which runs those that are out of date (the scene's model.py is a program and "
+    "runs with your permissions: only build scenes you trust); check3d reviews the model; "
     "paint-prompt writes what the painter gets; "
     "desk makes a page with sliders for light and colour, and --look keeps what it copies; "
     "style <name> starts a style, learn <scene> adds the ramps of an approved scene to its style",

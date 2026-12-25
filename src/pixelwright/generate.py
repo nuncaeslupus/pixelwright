@@ -29,6 +29,7 @@ from pixelwright.io.png import encode_png
 from pixelwright.issues import IssueError, IssueLog
 from pixelwright.project import Project
 from pixelwright.style import sentence, style_kit
+from pixelwright.userconfig import CONFIG_FILE, config_dir, provider_settings
 
 DEFAULT_SCALE = 4  # painters work at a multiple of the canvas; normalise brings it back
 
@@ -49,8 +50,19 @@ class GenerateResult:
 
 
 def provider_config(project: Project, name: str, *, key: bool = True) -> dict[str, Any]:
-    """The provider's settings; `key=False` (a dry run) skips the API key lookup."""
-    cfg = dict(project.extra.get("providers", {}).get(name, {}))
+    """The provider's settings; `key=False` (a dry run) skips the API key lookup.
+
+    The project's `[providers.<name>]` goes over the person's own `config.toml`, except the
+    address of a provider that takes a key: the key is sent there, so only the person sets it.
+    """
+    own = dict(project.extra.get("providers", {}).get(name, {}))
+    if "base_url" in own and pv.needs_key(name):
+        raise AssetError(
+            f"[providers.{name}] base_url is not read from pixelwright.toml, because your API "
+            f"key would be sent there. If you trust that address, set it in "
+            f"{config_dir() / CONFIG_FILE}"
+        )
+    cfg = {**provider_settings(name), **own}
     if cfg.pop("enabled", True) is False:
         raise AssetError(f"provider {name} is disabled in pixelwright.toml")
     if name == "replay":

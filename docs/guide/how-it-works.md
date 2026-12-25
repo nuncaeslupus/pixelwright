@@ -81,7 +81,9 @@ A provider is one more input source. `pw generate scenes/harbour --provider comf
 as a fix. Settings live in `pixelwright.toml`: `[providers.<name>]`, `[presets.<name>]`
 (preamble, negative, scale), `[defaults] provider = "..."` and `[budget] monthly_usd`;
 reference images go in `style/references/`. `pw cost` shows the month's spending and
-`pw doctor` what is set up. Local painting on your GPU: [comfyui.md](comfyui.md).
+`pw doctor` what is set up. The address (`base_url`) of a provider that takes an API key is
+read only from your own `~/.config/pixelwright/config.toml` (`%APPDATA%\pixelwright` on
+Windows), same tables, so a project you downloaded cannot send your key elsewhere. Local painting on your GPU: [comfyui.md](comfyui.md).
 
 ### The game's style kit
 

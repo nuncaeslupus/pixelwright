@@ -16,6 +16,7 @@ from pixelwright.cli.flow_commands import _project, generate_v2
 from pixelwright.cli.registry import Outcome, Param, PwError, command
 from pixelwright.core import providers as pv
 from pixelwright.io.aseprite_cli import find_aseprite
+from pixelwright.userconfig import CONFIG_FILE, config_dir, provider_settings
 
 
 def _settings(root: Path) -> tuple[Path, dict[str, Any]]:
@@ -83,7 +84,7 @@ def _check(name: str, ok: bool, detail: str, fix: str = "") -> dict[str, Any]:
 
 
 def _comfyui_row(settings: dict[str, Any]) -> dict[str, Any]:
-    cfg = settings.get("providers", {}).get("comfyui", {})
+    cfg = {**provider_settings("comfyui"), **settings.get("providers", {}).get("comfyui", {})}
     url = str(cfg.get("base_url", "http://127.0.0.1:8188")).rstrip("/")
     try:
         with urllib.request.urlopen(url + "/system_stats", timeout=2) as resp:
@@ -127,6 +128,10 @@ def cmd_doctor(root: Path, a: dict[str, Any]) -> Outcome:
                 rows.append(_comfyui_row(settings))
             continue
         if pv.needs_key(name):
+            if "base_url" in settings.get("providers", {}).get(name, {}):
+                fix = f"move [providers.{name}] base_url to {config_dir() / CONFIG_FILE}"
+                rows.append(_check(name, False, "address set by the project, not used", fix))
+                continue
             try:
                 api_key(root, name)
                 rows.append(_check(name, True, "key found"))

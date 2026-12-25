@@ -10,6 +10,7 @@ import base64
 import io
 import shutil
 import subprocess
+import threading
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
@@ -34,8 +35,8 @@ def _safe(fn: Callable[..., Result]) -> Callable[..., Result]:
     def wrapped(*args: Any, **kwargs: Any) -> Result:
         try:
             return {"ok": True, **fn(*args, **kwargs)}
-        except (AssetError, IssueError, ProjectError, OSError, ValueError) as exc:
-            return {"ok": False, "error": str(exc)}
+        except Exception as exc:  # the page must always get an answer
+            return {"ok": False, "error": str(exc) or type(exc).__name__}
 
     return wrapped
 
@@ -47,7 +48,7 @@ def _take_edit(asset: Asset) -> str | None:
     picture was open in the editor stays."""
     edit, base_file = asset.path / EDIT_FILE, asset.path / EDIT_BASE
     latest = asset.latest()
-    if latest is None or not edit.is_file():
+    if latest is None or asset.linked("work") or edit.is_symlink() or not edit.is_file():
         return None
     data = edit.read_bytes()
     if base_file.is_file():
@@ -86,6 +87,8 @@ def _data_uri(path: Path) -> str:
 class AppApi:
     def __init__(self, project: Path | None = None) -> None:
         self._project: Project | None = None
+        self._seen: flow.Seen = {}
+        self._scripts = threading.Lock()  # each call from the page runs in its own thread
         self._pick_folder: Callable[[], str | None] | None = None
         self._pick_files: Callable[[], list[str]] | None = None
         if project is not None:
@@ -161,7 +164,15 @@ class AppApi:
         category = category.strip().strip("/")
         if not category or not all(flow.asset_name(p) == p for p in category.split("/")):
             raise ProjectError(f"category must be lowercase words joined by '-': {category!r}")
-        made = [flow.ingest(project, Path(p), category).rel for p in paths]
+        made, bad = [], []
+        with self._scripts:
+            for path in paths:
+                try:
+                    made.append(flow.ingest(project, Path(path), category).rel)
+                except Exception as exc:  # a broken file does not stop the others
+                    bad.append(f"{Path(path).name}: {exc}")
+        if bad:
+            raise ProjectError(f"{len(made)} image(s) added; not read: {'; '.join(bad)}")
         return {"added": made}
 
     @_safe
@@ -179,13 +190,36 @@ class AppApi:
 
     @_safe
     def scan(self) -> Result:
-        """Images saved into a category folder outside the app become assets."""
-        added = [a.rel for a in flow.scan(self.project)]
+        """Images saved into a category folder outside the app become assets. Does nothing
+        while the scripts are still busy with an earlier call."""
+        if not self._scripts.acquire(blocking=False):
+            return {"added": [], "edited": [], "problems": [], "busy": True}
+        try:
+            return self._scan()
+        finally:
+            self._scripts.release()
+
+    def _scan(self) -> Result:
+        found = flow.scan(self.project, self._seen)
         edited = []
         for asset in list_assets(self.project):
-            if _take_edit(asset):
-                edited.append(asset.rel)
-        return {"added": added, "edited": edited}
+            try:
+                if _take_edit(asset):
+                    edited.append(asset.rel)
+            except Exception as exc:
+                found.problems.append(f"{asset.rel}/{EDIT_FILE}: not read, {exc}")
+        added = [a.rel for a in found.added]
+        return {"added": added, "edited": edited, "problems": found.problems}
+
+    @_safe
+    def retry(self, rel: str) -> Result:
+        """Run the scripts again on an asset where they failed."""
+        asset = self._asset(rel)
+        with self._scripts:
+            ok = flow.process(asset)
+        if not ok:
+            raise AssetError(asset.meta().problem or "the scripts failed again")
+        return {}
 
     @_safe
     def review_all_new(self) -> Result:
@@ -213,7 +247,9 @@ class AppApi:
         """Everything the Asset screen shows: versions, issues with their fixes, next step."""
         asset = self._asset(rel)
         meta = asset.meta()
-        st = IssueLog(asset).state()
+        log = IssueLog(asset)
+        st = log.state()
+        problems = [*([meta.problem] if meta.problem else []), *st.problems]
         versions = [
             {
                 "name": v,
@@ -225,16 +261,22 @@ class AppApi:
         ]
         issues = []
         for issue in st.issues.values():
-            fixes = [
-                {
-                    "id": st.fixes[f].id,
-                    "by": st.fixes[f].by,
-                    "state": st.fixes[f].state,
-                    "base": st.fixes[f].base,
-                    "image": _data_uri(asset.path / st.fixes[f].image),
-                }
-                for f in issue.fixes
-            ]
+            fixes = []
+            for fix in (st.fixes[f] for f in issue.fixes):
+                try:
+                    image = _data_uri(log.fix_image(fix))
+                except (OSError, ValueError) as exc:  # the rest of the asset still opens
+                    problems.append(str(exc))
+                    continue
+                fixes.append(
+                    {
+                        "id": fix.id,
+                        "by": fix.by,
+                        "state": fix.state,
+                        "base": fix.base,
+                        "image": image,
+                    }
+                )
             issues.append({**issue.__dict__, "fixes": fixes})
         canvas = asset.settings().canvas
         return {
@@ -249,7 +291,8 @@ class AppApi:
             "next": flow.next_step(asset).to_dict(),
             "can_undo": bool(st.done),
             "can_redo": bool(st.undone),
-            "problems": st.problems,
+            "problems": problems,
+            "failed": bool(meta.problem),
         }
 
     @_safe
@@ -335,10 +378,12 @@ class AppApi:
         exe = shutil.which("aseprite")
         if exe is None:
             raise AssetError("Aseprite was not found on this computer (no `aseprite` on PATH)")
-        latest = _take_edit(asset) or latest  # a save not read yet is not overwritten
-        edit = asset.path / EDIT_FILE
-        data = asset.version_path(latest).read_bytes()
-        write_bytes_atomic(edit, data)  # first: an old base with this file changes nothing
-        write_bytes_atomic(asset.path / EDIT_BASE, data)
+        with self._scripts:
+            asset.own_folder("work")
+            latest = _take_edit(asset) or latest  # a save not read yet is not overwritten
+            edit = asset.path / EDIT_FILE
+            data = asset.version_path(latest).read_bytes()
+            write_bytes_atomic(edit, data)  # first: an old base with this file changes nothing
+            write_bytes_atomic(asset.path / EDIT_BASE, data)
         subprocess.Popen([exe, str(edit)], start_new_session=True)
         return {"file": str(edit)}

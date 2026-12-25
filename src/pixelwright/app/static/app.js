@@ -4,7 +4,7 @@
 
 const view = document.getElementById("view");
 const crumb = document.getElementById("crumb");
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 function api() { return window.pywebview.api; }
 
@@ -58,12 +58,12 @@ function navItem(label, n, kind, value) {
 }
 
 function card(a) {
-  const img = a.thumb ? `<img alt="" src="${a.thumb}">` : `<span class="dim">no version yet</span>`;
+  const img = a.thumb ? `<img alt="" src="${esc(a.thumb)}">` : `<span class="dim">no version yet</span>`;
   return `<button class="asset" data-asset="${esc(a.asset)}" aria-label="Open ${esc(a.asset)}">
     <div class="thumb">${img}</div>
     <div class="meta"><div class="row" style="justify-content:space-between">
-      <b>${esc(a.asset.split("/").pop())}</b><span class="chip ${a.state}">${STATE[a.state]}</span></div>
-      <div class="next"><span class="av ${a.next.actor}">${ACTOR[a.next.actor]}</span>
+      <b>${esc(a.asset.split("/").pop())}</b><span class="chip ${esc(a.state)}">${esc(STATE[a.state])}</span></div>
+      <div class="next"><span class="av ${esc(a.next.actor)}">${esc(ACTOR[a.next.actor])}</span>
       <span class="step">${esc(a.next.text)}</span></div></div></button>`;
 }
 
@@ -90,7 +90,7 @@ async function project() {
         <span class="dim">· ${shown.length}</span></div>
         <div class="row"><button class="btn ai" id="review">Review all new with AI · ${newOnes}</button>
         <button class="btn pri" id="add">+ Add images</button></div></div>
-      <div class="error" hidden></div>
+      <div class="error" hidden></div><div class="error" id="scanned" hidden></div>
       ${shown.length ? `<div class="grid">${shown.map(card).join("")}</div>`
         : `<div class="empty">No assets here yet. Add images, or save them into a category folder.</div>`}
     </section></div>`;
@@ -125,7 +125,7 @@ function addDialog(categories, where) {
     box.querySelector("#choose").onclick = async () => {
       const typed = box.querySelector("#newcat").value.trim();
       const r = await api().pick_and_add(typed || chosen);
-      if (!r.ok) return showError(box.querySelector(".dialog"), r);
+      if (!r.ok) { project(); return showError(box.querySelector(".dialog"), r); }
       box.remove();
       if (!r.cancelled) project();
     };
@@ -142,7 +142,14 @@ function watch() {
   scanTimer = setInterval(async () => {
     if (!document.querySelector(".main") || document.querySelector(".dialog")) return;
     const r = await api().scan();
-    if (r.ok && r.added.length) project();
+    const problems = r.ok ? r.problems : [r.error];
+    if (r.busy) return;
+    if (r.ok && r.added.length) await project();
+    const box = document.querySelector("#scanned");
+    if (box) {
+      box.hidden = !problems.length;
+      box.innerHTML = problems.map((p) => `<div>${esc(p)}</div>`).join("");
+    }
   }, 3000);
 }
 
@@ -191,23 +198,23 @@ function picture(src, label, withMarks) {
     : A.data.issues.filter((i) => i.state === "open" && (!A.selIssue || i.id === A.selIssue))
         .flatMap((i) => i.areas.map((a) => boxHtml(a.box, i.author, k))).join("");
   return `<div class="pic" style="width:${c.width * k}px">${label ? `<span class="lbl">${esc(label)}</span>` : ""}
-    <img alt="${esc(label || "image")}" src="${src}" style="width:${c.width * k}px;height:${c.height * k}px">${marks}</div>`;
+    <img alt="${esc(label || "image")}" src="${esc(src)}" style="width:${c.width * k}px;height:${c.height * k}px">${marks}</div>`;
 }
 
 function boxHtml(b, cls, k, n) {
-  return `<div class="box ${cls}" ${n !== undefined ? `data-n="${n}"` : ""}
+  return `<div class="box ${esc(cls)}" ${n !== undefined ? `data-n="${n}"` : ""}
     style="left:${b[0] * k}px;top:${b[1] * k}px;width:${b[2] * k}px;height:${b[3] * k}px"></div>`;
 }
 
 function issueHtml(i) {
   const fix = i.fixes.find((f) => f.state === "proposed");
   const replies = i.replies.length ? `<div class="thread">${i.replies.map((r) =>
-    `<div><b class="who ${r.by}">${AUTHOR[r.by]}</b> ${esc(r.message)}</div>`).join("")}</div>` : "";
+    `<div><b class="who ${esc(r.by)}">${esc(AUTHOR[r.by])}</b> ${esc(r.message)}</div>`).join("")}</div>` : "";
   let acts = "";
   if (i.state === "open" && fix) {
-    acts = `<label class="small"><input type="checkbox" class="pick" data-fix="${fix.id}" ${A.picked.has(fix.id) ? "checked" : ""}> pick</label>
-      <button class="btn pri sm accept" data-fix="${fix.id}">Accept fix</button>
-      <button class="btn ghost sm rejfix" data-fix="${fix.id}">Reject…</button>
+    acts = `<label class="small"><input type="checkbox" class="pick" data-fix="${esc(fix.id)}" ${A.picked.has(fix.id) ? "checked" : ""}> pick</label>
+      <button class="btn pri sm accept" data-fix="${esc(fix.id)}">Accept fix</button>
+      <button class="btn ghost sm rejfix" data-fix="${esc(fix.id)}">Reject…</button>
       <button class="btn ghost sm reply">Reply…</button>`;
   } else if (i.state === "open") {
     acts = `<button class="btn ghost sm fixed">Mark fixed</button>
@@ -215,8 +222,8 @@ function issueHtml(i) {
       <button class="btn ghost sm reply">Reply…</button>`;
   }
   const state = i.state === "open" ? (i.waits_on_ai ? "waiting on the AI" : fix ? "fix ready" : "open") : i.state;
-  return `<div class="issue${A.selIssue === i.id ? " sel" : ""}" data-id="${i.id}">
-    <div><b class="who ${i.author}">${AUTHOR[i.author]}</b> ${esc(i.message)}</div>
+  return `<div class="issue${A.selIssue === i.id ? " sel" : ""}" data-id="${esc(i.id)}">
+    <div><b class="who ${esc(i.author)}">${esc(AUTHOR[i.author])}</b> ${esc(i.message)}</div>
     <div class="dim small">${esc(state)} · on ${esc(i.version)}${i.replies.length ? ` · 💬 ${i.replies.length}` : ""}</div>
     ${replies}<div class="acts">${acts}</div><div class="error" hidden></div></div>`;
 }
@@ -228,7 +235,9 @@ function drawAsset() {
   const current = versionImage(A.shown);
   let stage;
   if (!current) {
-    stage = `<div class="empty">No version yet: the scripts are still processing the input.</div>`;
+    const why = d.next.step === "retry" ? "The scripts could not clean this image."
+      : "No version yet: the scripts are still processing the input.";
+    stage = `<div class="empty">${why} <button class="btn sm" id="retry">Try again</button></div>`;
   } else if (A.view === "side" && fix) {
     stage = picture(versionImage(d.latest), d.latest, false) + picture(fix.image, "with fix", false);
   } else if (fix && !A.peek) {
@@ -243,9 +252,9 @@ function drawAsset() {
   view.innerHTML = `<div class="atop">
       <div class="row"><button class="btn" id="back" title="Back to the project" aria-label="Back">←</button>
         <span class="dim">${esc(d.asset.split("/").slice(0, -1).join(" / "))} /</span> <b>${esc(d.asset.split("/").pop())}</b>
-        <span class="chip ${d.state}">${STATE[d.state]}</span></div>
+        <span class="chip ${esc(d.state)}">${esc(STATE[d.state])}</span></div>
       <div class="row"><button class="btn ghost" id="aseprite">Open in Aseprite</button>
-        ${d.latest ? `<button class="btn pri" id="finish" title="Marks ${d.latest} as the final image and copies it to the export folder">Finish with ${d.latest}</button>` : ""}</div>
+        ${d.latest ? `<button class="btn pri" id="finish" title="Marks ${esc(d.latest)} as the final image and copies it to the export folder">Finish with ${esc(d.latest)}</button>` : ""}</div>
     </div>
     <div class="work">
       <section class="card stage">
@@ -262,9 +271,9 @@ function drawAsset() {
         <div class="canvas" id="cv">${stage}
           <div class="zoombar"><button class="btn sm" id="zout">−</button><span class="small">${A.zoom ? A.zoom * 100 + "%" : "Fit"}</span>
           <button class="btn sm" id="zin">+</button></div></div>
-        <div class="strip">${d.versions.map((v) => `<button class="ver${v.name === A.shown && !fix ? " on" : ""}" data-v="${v.name}">
-          <img alt="" src="${v.image}"><span class="small">${v.name}${v.final ? " · final" : ""}</span>
-          <span class="small star" data-star="${v.name}" title="Keep this version">${v.starred ? "★" : "☆"}</span></button>`).join("")}</div>
+        <div class="strip">${d.versions.map((v) => `<button class="ver${v.name === A.shown && !fix ? " on" : ""}" data-v="${esc(v.name)}">
+          <img alt="" src="${esc(v.image)}"><span class="small">${esc(v.name)}${v.final ? " · final" : ""}</span>
+          <span class="small star" data-star="${esc(v.name)}" title="Keep this version">${v.starred ? "★" : "☆"}</span></button>`).join("")}</div>
       </section>
       <aside class="card panel" aria-label="Issues">
         <div class="head"><b>Issues on ${esc(d.latest || "—")}</b>
@@ -272,6 +281,7 @@ function drawAsset() {
           <button class="${A.filter === "all" ? "on" : ""}" data-f="all">All</button></div></div>
         ${A.picked.size > 1 ? `<div class="ask"><span>${A.picked.size} fixes picked</span><button class="btn pri sm" id="acceptmany">Accept ${A.picked.size} fixes together</button></div>` : ""}
         ${d.problems.map((p) => `<div class="ask error">${esc(p)}</div>`).join("")}
+        ${d.failed && current ? `<div class="ask"><button class="btn sm" id="retry">Try again</button></div>` : ""}
         <div class="issues">${issues.map(issueHtml).join("") || `<div class="empty">No open issues.</div>`}</div>
         <div class="ask"><b class="small">Ask the AI</b>
           <textarea class="field" id="askmsg" aria-label="Ask the AI" placeholder="What should the AI look at?"></textarea>
@@ -302,6 +312,8 @@ function askReason(el, label, fn) {
 function wireAsset() {
   const d = A.data, rel = A.rel;
   view.querySelector("#back").onclick = () => { A = null; project(); };
+  const again = view.querySelector("#retry");
+  if (again) again.onclick = () => act(api().retry(rel), view.querySelector(".panel"));
   const fin = view.querySelector("#finish");
   if (fin) fin.onclick = () => act(api().finish(rel, d.latest));
   view.querySelector("#aseprite").onclick = () => act(api().open_in_aseprite(rel));

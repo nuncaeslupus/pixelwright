@@ -11,6 +11,7 @@ import json
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -335,7 +336,7 @@ class IssueLog:
                 raise IssueError(f"fix size {image.size} differs from {base} {base_img.size}")
         fix_id = _new_id("f")
         rel = f"{FIXES_DIR}/{fix_id}.png"
-        (self.asset.path / FIXES_DIR).mkdir(exist_ok=True)
+        self.asset.own_folder(FIXES_DIR)
         image.save(self.asset.path / rel, format="PNG")
         self._append(
             {"id": fix_id, "event": "fix", "issue": issue_id, "by": by, "image": rel,
@@ -420,7 +421,7 @@ class IssueLog:
             result = cur.convert("RGBA")
         for fix in fixes:
             with (
-                Image.open(self.asset.path / fix.image) as cand_raw,
+                Image.open(self.fix_image(fix)) as cand_raw,
                 Image.open(self.asset.version_path(fix.base)) as base_raw,
             ):
                 cand, base = cand_raw.convert("RGBA"), base_raw.convert("RGBA")
@@ -439,6 +440,18 @@ class IssueLog:
              "result_version": version, "before": before}
         )  # fmt: skip
         return version
+
+    def fix_image(self, fix: Fix) -> Path:
+        """The candidate image of a fix; the log may only name files inside the asset."""
+        try:
+            path = (self.asset.path / fix.image).resolve()
+        except (OSError, RuntimeError, ValueError) as exc:  # a link to itself, a NUL
+            raise IssueError(f"fix {fix.id}: its image cannot be read: {exc}") from exc
+        if not path.is_relative_to(self.asset.path):
+            raise IssueError(f"fix {fix.id}: its image is outside the asset folder")
+        if not path.is_file():
+            raise IssueError(f"fix {fix.id}: its image {fix.image} is missing")
+        return path
 
     def _write_copy(self, name: str) -> str:
         with Image.open(self.asset.version_path(name)) as img:

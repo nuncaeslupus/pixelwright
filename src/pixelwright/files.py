@@ -46,6 +46,8 @@ def append_jsonl(path: Path, record: dict[str, Any]) -> None:
     new record."""
     line = json.dumps(record, ensure_ascii=False, sort_keys=False) + "\n"
     path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_symlink():
+        raise OSError(f"{path} is a link to another file; nothing is written through it")
     with path.open("ab+") as fh:
         if fh.seek(0, os.SEEK_END):
             fh.seek(-1, os.SEEK_END)

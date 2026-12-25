@@ -85,3 +85,10 @@ pw scene compose crypt --state tomb=open --gif # the opening, as an animated GIF
 Set `width = 640` and give two or more backgrounds with `x`. Where tiles overlap they meet
 along the seam where they differ least; nothing is blended, so no colour is invented.
 `--viewport 160` crops the 320-wide view starting at column 160.
+
+## Scenes from a 3D model: only build what you trust
+
+A guided scene keeps its 3D model as `scenes/<name>/model.py`, a Python program that
+`pw scene maps`, `pw scene paint-prompt` and `pw scene build` run in Blender. It is not
+confined in any way: it can read and change whatever you can. Before you build a scene from a
+project that is not yours, read its `model.py`, as you would with any script.

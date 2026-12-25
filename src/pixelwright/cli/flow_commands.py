@@ -303,7 +303,7 @@ def cmd_fix(root: Path, a: dict[str, Any]) -> Outcome:
         with PILImage.open(a["file"]) as im:
             fix = log.propose_fix(ids[0], im.convert("RGBA"), by=a["by"])
         return Outcome(
-            asset.rel, outputs=[str(asset.path / fix.image)], data={"fix": fix.id}, text=fix.id
+            asset.rel, outputs=[str(log.fix_image(fix))], data={"fix": fix.id}, text=fix.id
         )
     if a["action"] == "accept":
         version = log.accept(ids, by=a["by"])
@@ -406,7 +406,8 @@ def generate_v2(root: Path, a: dict[str, Any]) -> Outcome:
     data["inputs"] = [str(p) for p in res.inputs]
     outputs = [str(asset.version_path(v)) for v in res.versions]
     if res.fix:
-        outputs = [str(asset.path / IssueLog(asset).state().fixes[res.fix].image)]
+        log = IssueLog(asset)
+        outputs = [str(log.fix_image(log.state().fixes[res.fix]))]
     text = (
         f"{asset.rel}: fix {res.fix} proposed for {a['issue']}"
         if res.fix

@@ -37,7 +37,7 @@ class AssetError(ValueError):
     """An asset folder or one of its files is invalid."""
 
 
-META_KEYS = ("brief", "state", "final", "starred", "kind", "palettes")
+META_KEYS = ("brief", "state", "final", "starred", "kind", "palettes", "problem")
 
 
 @dataclass
@@ -48,6 +48,7 @@ class AssetMeta:
     starred: list[str] = field(default_factory=list)
     kind: str | None = None
     palettes: list[str] | None = None
+    problem: str | None = None  # why the scripts could not finish, until they do
 
     def to_dict(self) -> dict[str, Any]:
         data: dict[str, Any] = {"brief": self.brief, "state": self.state}
@@ -58,6 +59,8 @@ class AssetMeta:
         if self.final:
             data["final"] = self.final
         data["starred"] = list(self.starred)
+        if self.problem:
+            data["problem"] = self.problem
         return data
 
     @classmethod
@@ -80,6 +83,7 @@ class AssetMeta:
             starred=list(starred),
             kind=raw.get("kind"),
             palettes=palettes,
+            problem=str(raw["problem"]) if raw.get("problem") else None,
         )
 
 
@@ -149,27 +153,45 @@ class Asset:
 
     # --- inputs and versions -------------------------------------------------
 
+    def linked(self, sub: str) -> bool:
+        """A project may come from someone else: a folder of the asset that is a link could
+        lead anywhere on the computer, so it is read as empty and never written."""
+        return (self.path / sub).is_symlink()
+
+    def own_folder(self, sub: str) -> Path:
+        """A folder of the asset to write in, made when it is missing."""
+        if self.linked(sub):
+            raise AssetError(f"{self.rel}/{sub} is a link to another folder")
+        folder = self.path / sub
+        folder.mkdir(exist_ok=True)
+        return folder
+
     def add_input(self, source: Path) -> Path:
         """Copy an image into `inputs/`, never replacing one already there."""
-        dest_dir = self.path / INPUTS
-        dest_dir.mkdir(exist_ok=True)
+        dest_dir = self.own_folder(INPUTS)
         stem, suffix = source.stem, source.suffix.lower()
         dest = dest_dir / f"{stem}{suffix}"
         n = 2
-        while dest.exists():
+        while dest.exists() or dest.is_symlink():
             dest = dest_dir / f"{stem}-{n}{suffix}"
             n += 1
         shutil.copy2(source, dest)
         return dest
 
     def inputs(self) -> list[Path]:
-        return sorted(p for p in (self.path / INPUTS).iterdir() if p.is_file())
+        if self.linked(INPUTS):
+            return []
+        return sorted(
+            p for p in (self.path / INPUTS).iterdir() if p.is_file() and not p.is_symlink()
+        )
 
     def versions(self) -> list[str]:
-        found = []
+        found: list[tuple[int, str]] = []
+        if self.linked(VERSIONS):
+            return []
         for p in (self.path / VERSIONS).iterdir():
             m = VERSION.fullmatch(p.name)
-            if m:
+            if m and p.is_file() and not p.is_symlink():  # a link may lead out of the asset
                 found.append((int(m.group(1)), p.stem))
         return [name for _, name in sorted(found)]
 
@@ -179,16 +201,18 @@ class Asset:
 
     def version_path(self, name: str) -> Path:
         path = self.path / VERSIONS / f"{name}.png"
-        if not path.is_file():
+        linked = self.linked(VERSIONS) or path.is_symlink()
+        if not VERSION.fullmatch(f"{name}.png") or linked or not path.is_file():
             raise AssetError(f"{self.rel}: no version {name}")
         return path
 
     def add_version(self, image: Image.Image) -> str:
         """Write the next version as PNG; an existing version is never overwritten."""
-        versions_dir = self.path / VERSIONS
+        versions_dir = self.own_folder(VERSIONS)
+        n = 0
         while True:
             latest = self.latest()
-            n = int(latest[1:]) + 1 if latest else 1
+            n = max(n, int(latest[1:]) if latest else 0) + 1
             name = version_name(n)
             fd, tmp = tempfile.mkstemp(dir=versions_dir, prefix=".new.", suffix=".png")
             os.close(fd)
@@ -214,6 +238,12 @@ class Asset:
             meta.starred.remove(name)
         self.save_meta(meta)
 
+    def set_problem(self, problem: str | None) -> None:
+        meta = self.meta()
+        if meta.problem != problem:
+            meta.problem = problem
+            self.save_meta(meta)
+
     def set_state(self, state: str) -> None:
         if state not in STATES:
             raise AssetError(f"state must be one of {', '.join(STATES)}")
@@ -232,10 +262,12 @@ class Asset:
         if name is None:
             raise AssetError(f"{self.rel}: no version to finish")
         source = self.version_path(name)
-        shutil.copyfile(source, self.path / FINAL)
         target = self.export_path()
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source, target)
+        for file in (self.path / FINAL, target):
+            if file.is_symlink():  # never write through a link to somewhere else
+                file.unlink()
+            shutil.copyfile(source, file)
         meta = self.meta()
         meta.final, meta.state = name, "finished"
         self.save_meta(meta)

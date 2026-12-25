@@ -6,7 +6,9 @@ Scripts always run first (normalise, check); the AI and the person act on the is
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import shutil
+import unicodedata
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -413,6 +415,12 @@ def floating_scene(image: RGBImage) -> bool:
     return bool(margin > FLOAT_RING)
 
 
+def _reviewable(asset: Asset) -> None:
+    asset.set_problem(None)
+    if asset.meta().state == "processing":
+        asset.set_state("review")
+
+
 def normalize(asset: Asset, source: Path | None = None) -> NormalizeResult:
     """Input → next version: pixel grid (or reduce to the canvas), palette, stray pixels."""
     prep = prepare(asset, source)
@@ -432,8 +440,7 @@ def normalize(asset: Asset, source: Path | None = None) -> NormalizeResult:
         # already pixel art on its grid: its colours are meant, keep every pixel as drawn
         warnings.append(f"palette {palette_name!r} not in style/palettes; own colours kept")
         version = asset.add_version(_pil(quantize_fixed(native, Palette(own))[0]))
-        if asset.meta().state == "processing":
-            asset.set_state("review")
+        _reviewable(asset)
         size = (native.width, native.height)
         return NormalizeResult(version, prep.scale, size, f"own ({len(own)})", warnings)
     elif palette is None:
@@ -452,8 +459,7 @@ def normalize(asset: Asset, source: Path | None = None) -> NormalizeResult:
     if prep.reduced and settings.reduce == "flat":  # fold leftover texture specks
         cleaned, _ = remove_small_clusters(cleaned, SPECK, protect=protect)
     version = asset.add_version(_pil(cleaned))
-    if asset.meta().state == "processing":
-        asset.set_state("review")
+    _reviewable(asset)
     size = (native.width, native.height)
     return NormalizeResult(version, prep.scale, size, palette_name, warnings, prep.reduced)
 
@@ -473,9 +479,9 @@ def analyze(asset: Asset, source: Path | None = None) -> ColorAnalysis:
     importance heatmap saved as `analysis/importance.png` in the asset folder."""
     prep = prepare(asset, source)
     imp = importance_map(prep.image)
-    folder = asset.path / ANALYSIS
-    folder.mkdir(exist_ok=True)
+    folder = asset.own_folder(ANALYSIS)
     heatmap = folder / "importance.png"
+    heatmap.unlink(missing_ok=True)  # never write through a link
     PILImage.fromarray((imp * 255).round().astype(np.uint8), "L").save(heatmap)
     return ColorAnalysis(analyze_colors(prep.image, imp), heatmap, prep)
 
@@ -527,6 +533,8 @@ def next_step(asset: Asset) -> NextStep:
     meta = asset.meta()
     latest = asset.latest()
     if latest is None:
+        if asset.inputs() and meta.problem:
+            return NextStep("retry", "you", f"The scripts failed: {meta.problem}")
         if asset.inputs():
             return NextStep("normalize", "scripts", "Clean up the input into v001")
         return NextStep("add", "you", "Add an image to start")
@@ -557,7 +565,10 @@ def status(assets: list[Asset]) -> list[dict[str, Any]]:
                 "latest": asset.latest(),
                 "final": meta.final,
                 "next": next_step(asset).to_dict(),
-                "problems": IssueLog(asset).state().problems,
+                "problems": [
+                    *([meta.problem] if meta.problem else []),
+                    *IssueLog(asset).state().problems,
+                ],
             }
         )
     return rows
@@ -568,46 +579,110 @@ IMAGE_SUFFIXES = (".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp")
 
 def asset_name(stem: str) -> str:
     """A kebab-case asset name from a file name: 'Tavern 1.png' → 'tavern-1'."""
-    out = "".join(c if c.isalnum() else "-" for c in stem.lower())
+    plain = unicodedata.normalize("NFKD", stem).encode("ascii", "ignore").decode()  # é → e
+    out = "".join(c if c.isalnum() else "-" for c in plain.lower())
     return "-".join(p for p in out.split("-") if p) or "image"
 
 
 def ingest(project: Project, image: Path, category: str, *, move: bool = False) -> Asset:
     """Make an asset from an image under `category`, then let the scripts run
-    (normalise, check). Script failures leave the asset in Processing, never lose the input."""
+    (normalise, check). Script failures leave the asset in Processing with the reason, never
+    lose the input. With `move`, the original goes only once its copy is verified."""
     from pixelwright.asset import Asset as AssetCls
 
     base = asset_name(image.stem)
     name, n = base, 2
-    while (project.assets_dir / category / name).exists():
-        name, n = f"{base}-{n}", n + 1
-    asset = AssetCls.create(project, f"{category}/{name}")
-    asset.add_input(image)
-    if move:
-        image.unlink()
+    parent = project.assets_dir / category
+    parent.mkdir(parents=True, exist_ok=True)
+    while True:
+        try:  # the folder is made here and nowhere else, so on a failure it is ours to remove
+            (parent / name).mkdir()
+            break
+        except FileExistsError:
+            name, n = f"{base}-{n}", n + 1
     try:
-        normalize(asset)
-        run_checks(asset)
-    except (ValueError, OSError):
-        pass  # stays in Processing; the app shows it and the person can retry
+        asset = AssetCls.create(project, f"{category}/{name}")
+        copy = asset.add_input(image)
+        with PILImage.open(copy) as im:
+            im.load()  # a file cut short fails here
+        if move and copy.read_bytes() != image.read_bytes():
+            raise AssetError("the file changed while it was copied")
+        if move:
+            image.unlink(missing_ok=True)
+    except Exception:  # the image is still in place, so the next look starts again
+        shutil.rmtree(parent / name)
+        raise
+    process(asset)
     return asset
 
 
-def scan(project: Project) -> list[Asset]:
-    """Pick up images saved straight into a category folder (not inside an asset)."""
-    found: list[Asset] = []
+def process(asset: Asset) -> bool:
+    """Normalise the newest input, unless there is a version already, and check it.
+
+    A failure is kept on the asset, for the person to read and try again."""
+    try:
+        if asset.latest() is None:
+            normalize(asset)
+        run_checks(asset)
+        asset.set_problem(None)
+    except Exception as exc:
+        asset.set_problem(str(exc) or type(exc).__name__)
+        return False
+    return True
+
+
+Seen = dict[Path, tuple[int, int]]  # size and mtime of a file at the previous look
+
+
+@dataclass
+class ScanResult:
+    added: list[Asset] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)  # what was left where it is, and why
+
+
+def scan(project: Project, seen: Seen) -> ScanResult:
+    """Pick up images saved straight into a category folder (not inside an asset).
+
+    `seen` remembers the last look: a file is taken only when it has not changed since, so
+    one still being written is left alone. One bad folder or file never stops the others."""
+    from pixelwright.asset import NAME
+
+    out = ScanResult()
+    now: Seen = {}
     if not project.assets_dir.is_dir():
-        return found
-    for folder in sorted(p for p in project.assets_dir.rglob("*") if p.is_dir()):
+        return out
+    for folder in sorted(
+        p for p in project.assets_dir.rglob("*") if p.is_dir() and not p.is_symlink()
+    ):
         if (folder / "asset.toml").is_file() or any(
             (parent / "asset.toml").is_file() for parent in folder.parents
         ):
             continue
         category = folder.relative_to(project.assets_dir).as_posix()
-        for image in sorted(folder.iterdir()):
-            if image.is_file() and image.suffix.lower() in IMAGE_SUFFIXES:
-                found.append(ingest(project, image, category, move=True))
-    return found
+        images = [
+            p
+            for p in sorted(folder.iterdir())
+            if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES and not p.name.startswith(".")
+        ]
+        if images and not all(NAME.fullmatch(part) for part in category.split("/")):
+            better = "/".join(asset_name(part) for part in category.split("/"))
+            out.problems.append(
+                f"{category}: {len(images)} image(s) not read, folder names are lowercase words "
+                f"joined by '-'; rename it to {better}"
+            )
+            continue
+        for image in images:
+            try:
+                stat = image.stat()
+                now[image] = (stat.st_size, stat.st_mtime_ns)
+                if seen.get(image) != now[image]:
+                    continue
+                out.added.append(ingest(project, image, category, move=True))
+            except Exception as exc:  # whatever is wrong with this file, read the others
+                out.problems.append(f"{category}/{image.name}: not read, {exc}")
+    seen.clear()
+    seen.update(now)
+    return out
 
 
 def _side_by_side(
