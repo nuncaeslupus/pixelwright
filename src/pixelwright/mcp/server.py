@@ -30,7 +30,7 @@ def _for_ai(cmd: Command) -> tuple[Param, ...]:
     out = []
     for p in cmd.params:
         if p.name == "by" and "person" in p.choices:
-            p = replace(p, choices=tuple(c for c in p.choices if c != "person"), default="ai")
+            p = replace(p, choices=("ai",), default="ai")
         elif p.name == "action" and cmd.person:
             p = replace(p, choices=tuple(c for c in p.choices if c not in cmd.person))
         out.append(p)

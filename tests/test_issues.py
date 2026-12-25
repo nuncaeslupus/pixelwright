@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tomllib
@@ -513,3 +514,9 @@ def test_inputs_with_one_name_added_at_once_are_all_kept(asset: Asset, tmp_path:
 def test_an_asset_with_a_very_long_path_can_be_written(asset: Asset) -> None:
     deep = Asset.create(asset.project, "/".join("abc"[n] * 100 for n in range(3)))
     assert deep.add_version(_img()) == "v001"
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="other systems have no such names")
+def test_a_folder_name_that_is_not_text_can_be_written(asset: Asset) -> None:
+    folder = asset.path.rename(asset.path.with_name(os.fsdecode(b"caf\xe9")))
+    assert Asset(asset.project, folder).add_version(_img())

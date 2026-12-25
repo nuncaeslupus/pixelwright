@@ -38,8 +38,9 @@ def test_every_cli_command_has_matching_mcp_tool() -> None:
         for p in cmd.params:
             prop = schema["properties"][p.name]
             enum = prop.get("items", prop).get("enum")
-            for_person = (*cmd.person, "person") if p.name in ("action", "by") else ()
-            choices = [c for c in p.choices if c not in for_person]
+            choices = [c for c in p.choices if p.name != "action" or c not in cmd.person]
+            if p.name == "by" and "person" in choices:
+                choices = ["ai"]
             assert enum == (choices or None)
 
 

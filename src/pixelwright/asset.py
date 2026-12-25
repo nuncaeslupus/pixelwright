@@ -148,7 +148,7 @@ class Asset:
 
     def locked(self) -> AbstractContextManager[None]:
         """Held around anything that writes to the asset's folder (see `files.file_lock`)."""
-        name = sha256_bytes(self.rel.encode())[:16]  # a path may be too long for a file name
+        name = sha256_bytes(os.fsencode(self.rel))[:16]  # a path may be too long for a file name
         return file_lock(self.project.root.resolve() / "cache" / "locks" / f"{name}.lock")
 
     def settings(self) -> Settings:
