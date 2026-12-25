@@ -75,3 +75,18 @@ def test_gemini_refuses_inpaint_before_sending(tmp_path: Path) -> None:
 def test_aspect_ratio_picks_nearest() -> None:
     assert aspect_ratio((320, 180)) == "16:9" and aspect_ratio((48, 80)) == "9:16"
     assert aspect_ratio((100, 100)) == "1:1"
+
+
+def test_a_later_failure_keeps_the_images_already_paid(tmp_path: Path) -> None:
+    rec = Recorded()
+
+    def second_fails(req: HttpRequest, timeout: float) -> HttpResponse:
+        rec.blocked = len(rec.calls) == 1
+        return rec(req, timeout)
+
+    req = pv.GenRequest("txt2img", "x", (64, 64), n=3)
+    cache = pv.Cache(tmp_path)
+    res = pv.run(GeminiProvider("k", transport=second_fails), req, cache)
+    assert res.images == [OUT] and res.cost == pv.Cost(0.039, 1)
+    assert res.partial and "1 of 3" in res.warnings[0] and "SAFETY" in res.warnings[0]
+    assert cache.get(res.request_hash) is None  # asking again must not stop at one image

@@ -378,7 +378,7 @@ def generate_v2(root: Path, a: dict[str, Any]) -> Outcome:
     if a.get("issue"):
         res = generate.repaint(
             asset, a["issue"], prompt, provider=a["provider"], seed=a["seed"],
-            budget_override=a["budget_override"],
+            dry_run=a["dry_run"], budget_override=a["budget_override"],
         )  # fmt: skip
     else:
         size = None
@@ -398,7 +398,12 @@ def generate_v2(root: Path, a: dict[str, Any]) -> Outcome:
     text = (
         f"{asset.rel}: fix {res.fix} proposed for {a['issue']}"
         if res.fix
-        else f"{asset.rel}: {', '.join(res.versions) or 'dry run'} ({res.provider}, {res.mode})"
+        else f"{asset.rel}: {', '.join(res.versions) or 'no version'} ({res.provider}, {res.mode})"
     )
+    if a["dry_run"]:
+        text = (
+            f"{asset.rel}: dry run, nothing sent ({res.provider}, {res.mode}): "
+            f"about {res.estimate_usd:.2f} USD"
+        )
     version = res.versions[-1] if res.versions else None
     return Outcome(asset.rel, version, outputs=outputs, data=data, warnings=res.warnings, text=text)

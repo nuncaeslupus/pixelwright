@@ -103,6 +103,8 @@ class GenResult:
     seed: int | None = None
     cache_hit: bool = False
     request_hash: str = ""
+    warnings: list[str] = field(default_factory=list)
+    partial: bool = False  # fewer images than asked for: a later call failed
 
 
 class Provider(Protocol):

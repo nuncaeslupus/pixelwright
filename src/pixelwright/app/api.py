@@ -7,6 +7,7 @@ can show errors inline next to the action, never as a transient toast.
 from __future__ import annotations
 
 import base64
+import io
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -19,11 +20,13 @@ from PIL import Image as PILImage
 from pixelwright import flow
 from pixelwright.app import recent, sample
 from pixelwright.asset import Asset, AssetError, list_assets, open_asset
-from pixelwright.issues import IssueError, IssueLog
+from pixelwright.files import write_bytes_atomic
+from pixelwright.issues import IssueError, IssueLog, overlay_changes
 from pixelwright.project import Project, ProjectError, find_project, load_project
 
 Result = dict[str, Any]
 EDIT_FILE = "work/edit.png"
+EDIT_BASE = "work/edit-base.png"  # what `edit.png` held when it was last read or written
 
 
 def _safe(fn: Callable[..., Result]) -> Callable[..., Result]:
@@ -35,6 +38,45 @@ def _safe(fn: Callable[..., Result]) -> Callable[..., Result]:
             return {"ok": False, "error": str(exc)}
 
     return wrapped
+
+
+def _take_edit(asset: Asset) -> str | None:
+    """Add what was saved in `work/edit.png` since the last look as a new version.
+
+    Only those changes are laid over the latest version, so a fix accepted while the
+    picture was open in the editor stays."""
+    edit, base_file = asset.path / EDIT_FILE, asset.path / EDIT_BASE
+    latest = asset.latest()
+    if latest is None or not edit.is_file():
+        return None
+    data = edit.read_bytes()
+    if base_file.is_file():
+        base = base_file.read_bytes()
+        if data == base:
+            return None
+    else:  # opened by an older pixelwright, which kept no base
+        base = asset.version_path(latest).read_bytes()
+        if any(data == asset.version_path(v).read_bytes() for v in asset.versions()):
+            write_bytes_atomic(base_file, data)
+            return None
+    try:
+        with PILImage.open(io.BytesIO(data)) as im:
+            image = im.convert("RGBA")
+    except (OSError, SyntaxError):
+        return None  # still being written: the next look reads it whole
+    with PILImage.open(io.BytesIO(base)) as im:
+        before = im.convert("RGBA")
+    with PILImage.open(asset.version_path(latest)) as im:
+        result = im.convert("RGBA")
+    if image.size == before.size == result.size:
+        old = result.tobytes()
+        overlay_changes(result, image, before)
+        changed = result.tobytes() != old
+    else:  # resized or cropped in the editor: the picture as saved
+        result, changed = image, True
+    name = asset.add_version(result) if changed else None
+    write_bytes_atomic(base_file, data)
+    return name
 
 
 def _data_uri(path: Path) -> str:
@@ -141,15 +183,7 @@ class AppApi:
         added = [a.rel for a in flow.scan(self.project)]
         edited = []
         for asset in list_assets(self.project):
-            edit = asset.path / EDIT_FILE
-            latest = asset.latest()
-            if not edit.is_file() or latest is None:
-                continue
-            if edit.read_bytes() != asset.version_path(latest).read_bytes():
-                with PILImage.open(edit) as im:
-                    im.load()
-                    asset.add_version(im)
-                shutil.copyfile(asset.version_path(asset.latest() or latest), edit)
+            if _take_edit(asset):
                 edited.append(asset.rel)
         return {"added": added, "edited": edited}
 
@@ -291,7 +325,8 @@ class AppApi:
     @_safe
     def open_in_aseprite(self, rel: str) -> Result:
         """Copy the current version to `work/edit.png` and open it; saving there adds a
-        new version (picked up by `scan`)."""
+        new version (picked up by `scan`). Close an editor window opened before: a save from
+        it is read as a change to the picture opened last."""
         asset = self._asset(rel)
         latest = asset.latest()
         if latest is None:
@@ -299,8 +334,10 @@ class AppApi:
         exe = shutil.which("aseprite")
         if exe is None:
             raise AssetError("Aseprite was not found on this computer (no `aseprite` on PATH)")
+        latest = _take_edit(asset) or latest  # a save not read yet is not overwritten
         edit = asset.path / EDIT_FILE
-        edit.parent.mkdir(exist_ok=True)
-        shutil.copyfile(asset.version_path(latest), edit)
+        data = asset.version_path(latest).read_bytes()
+        write_bytes_atomic(edit, data)  # first: an old base with this file changes nothing
+        write_bytes_atomic(asset.path / EDIT_BASE, data)
         subprocess.Popen([exe, str(edit)], start_new_session=True)
         return {"file": str(edit)}

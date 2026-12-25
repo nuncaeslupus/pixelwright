@@ -204,3 +204,14 @@ def test_promote_needs_a_rule(asset: Asset) -> None:
     issue = log.raise_issue("too dark", author="ai", kind="critique")
     with pytest.raises(IssueError, match="rule"):
         log.reject_issue(issue.id, "no", promote=True)
+
+
+def test_accept_many_keeps_alpha_and_small_changes(asset: Asset) -> None:
+    log = IssueLog(asset)
+    clear = log.raise_issue("hole", author="ai", kind="critique")
+    tint = log.raise_issue("tint", author="ai", kind="critique")
+    fa = log.propose_fix(clear.id, _img({(0, 0): (0, 0, 0, 0)}), by="ai")
+    fb = log.propose_fix(tint.id, _img({(3, 3): (0, 0, 4, 255)}), by="ai")
+    got = _pixels(asset, log.accept([fa.id, fb.id]))
+    assert got[0] == (0, 0, 0, 0) and got[15] == (0, 0, 4, 255)
+    assert got[1:15] == [BG] * 14

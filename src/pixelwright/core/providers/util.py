@@ -49,6 +49,20 @@ def call_json(
         raise ProviderError("provider_error", f"{url}: answer is not JSON") from err
 
 
+def one_per_call[T](n: int, call: Callable[[int], T]) -> tuple[list[T], list[str]]:
+    """Call `call(0..n-1)`, one paid image each. When a later call fails, stop and keep
+    what is already paid for, with a warning; a failure of the first call is raised."""
+    got: list[T] = []
+    for i in range(n):
+        try:
+            got.append(call(i))
+        except Exception as exc:
+            if not got:
+                raise
+            return got, [f"only {len(got)} of {n} images were made: {exc}"]
+    return got, []
+
+
 def poll(
     fetch: Callable[[], dict[str, Any]],
     done: Callable[[dict[str, Any]], bool],

@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from PIL import Image, ImageChops
+import numpy as np
+from PIL import Image
 
 from pixelwright.asset import Asset, AssetError
 from pixelwright.files import append_jsonl
@@ -72,6 +73,14 @@ class LogState:
     fixes: dict[str, Fix] = field(default_factory=dict)
     # accept groups in order: (version written, fix ids, undone?, version before)
     groups: list[dict[str, Any]] = field(default_factory=list)
+
+
+def overlay_changes(target: Image.Image, changed: Image.Image, base: Image.Image) -> None:
+    """Copy onto `target` the pixels where `changed` differs from `base`, in any channel."""
+    after = np.asarray(changed.convert("RGBA"), dtype=np.uint8)
+    before = np.asarray(base.convert("RGBA"), dtype=np.uint8)
+    mask = Image.fromarray((after != before).any(axis=-1))
+    target.paste(changed.convert("RGBA"), (0, 0), mask)
 
 
 def _check(value: str, allowed: tuple[str, ...], what: str) -> str:
@@ -339,8 +348,12 @@ class IssueLog:
                 if len(fixes) == 1 and fix.base == before:
                     result = cand
                     break
-                diff = ImageChops.difference(cand, base).convert("L").point(lambda v: 255 * (v > 0))
-                result.paste(cand, (0, 0), diff)
+                if cand.size != result.size:
+                    raise IssueError(
+                        f"fix {fix.id} is {cand.size}, but {before} is {result.size}: "
+                        "it was made on a version of another size"
+                    )
+                overlay_changes(result, cand, base)
         version = self.asset.add_version(result)
         self._append(
             {"id": version, "event": "accepted", "by": by, "fixes": fix_ids,

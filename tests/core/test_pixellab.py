@@ -68,3 +68,17 @@ def test_pixellab_refuses_area_over_limit_before_sending(tmp_path: Path) -> None
     with pytest.raises(pv.ProviderError, match="area limit"):
         pv.run(PixelLabProvider("k", transport=rec), req)
     assert rec.calls == []
+
+
+def test_a_later_failure_keeps_the_images_already_paid() -> None:
+    rec = Recorded()
+
+    def second_fails(req: HttpRequest, timeout: float) -> HttpResponse:
+        if rec.calls:
+            return HttpResponse(400, b"no credit")
+        return rec(req, timeout)
+
+    req = pv.GenRequest("txt2img", "x", (64, 64), n=3)
+    res = pv.run(PixelLabProvider("k", transport=second_fails), req)
+    assert res.images == [OUT] and res.cost == pv.Cost(0.01, 1)
+    assert res.partial and "1 of 3" in res.warnings[0]
