@@ -9,7 +9,10 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from pixelwright.asset import Asset
 from pixelwright.cli import main
+from pixelwright.issues import IssueLog
+from pixelwright.project import load_project
 
 NORMALIZE_BUDGET_S = 5.0
 COLORS = [(20, 24, 33), (107, 74, 58), (233, 216, 166), (242, 165, 65), (91, 140, 133)]
@@ -129,3 +132,22 @@ def test_missing_palette_is_discovered_with_a_warning(
     env = pw(capsys, project, "normalize", "props/crate")
     assert env["data"]["palette"] == "own (5)"  # clean pixel art keeps its own colours
     assert any("palette" in w for w in env["warnings"])
+
+
+def test_a_colour_outside_the_palette_is_reported(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asset = Asset.create(load_project(project), "props/crate")
+    im = Image.new("RGBA", (16, 16), (*COLORS[0], 255))
+    asset.add_version(im)
+    pw(capsys, project, "check", "props/crate")
+    assert not [i for i in IssueLog(asset).open_issues() if i.rule == "R-PIX-1"]
+    im.paste((1, 200, 3, 255), (4, 4, 8, 8))
+    version = asset.add_version(im)
+    pw(capsys, project, "check", "props/crate")
+    (issue,) = [i for i in IssueLog(asset).open_issues() if i.rule == "R-PIX-1"]
+    assert issue.version == version and issue.areas
+    toml = asset.path / "asset.toml"  # with `colors` the asset keeps its own colours
+    toml.write_text(toml.read_text() + "colors = 6\n")
+    pw(capsys, project, "check", "props/crate", "--version", asset.add_version(im))
+    assert [i.version for i in IssueLog(asset).open_issues() if i.rule == "R-PIX-1"] == [version]

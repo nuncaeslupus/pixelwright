@@ -14,7 +14,7 @@ from PIL import Image as PILImage
 
 from pixelwright import flow, generate
 from pixelwright.asset import Asset, AssetError, list_assets, open_asset
-from pixelwright.cli.registry import Outcome, Param, PwError, command
+from pixelwright.cli.registry import ANY, Outcome, Param, PwError, command
 from pixelwright.core.providers import ProviderError
 from pixelwright.issues import KINDS, IssueError, IssueLog
 from pixelwright.migrate import migrate
@@ -246,6 +246,7 @@ def cmd_style(root: Path, a: dict[str, Any]) -> Outcome:
           choices=("asset", "category", "project")),
     Param("state", help="list filter", default="open",
           choices=("open", "fixed", "rejected", "all")),
+    person=("reject", "mark-fixed"),
 )  # fmt: skip
 @_guard
 def cmd_issues(root: Path, a: dict[str, Any]) -> Outcome:
@@ -275,7 +276,7 @@ def cmd_issues(root: Path, a: dict[str, Any]) -> Outcome:
         log.reply(a["id"], a["message"], by=a["by"])
     elif action == "reject":
         log.reject_issue(a["id"], a["message"], by=a["by"], promote=a["promote"], scope=a["scope"])
-    else:
+    elif action == "mark-fixed":
         log.mark_fixed(a["id"], by=a["by"])
     return Outcome(asset.rel, data={"issue": log.issue(a["id"]).__dict__}, text=f"{action}: done")
 
@@ -289,6 +290,7 @@ def cmd_issues(root: Path, a: dict[str, Any]) -> Outcome:
     Param("file", help="candidate image (propose)"),
     Param("by", help="who acts", default="person", choices=("person", "ai", "script")),
     Param("reason", help="why (reject)", default=""),
+    person=("accept", "reject"),
 )
 @_guard
 def cmd_fix(root: Path, a: dict[str, Any]) -> Outcome:
@@ -313,7 +315,12 @@ def cmd_fix(root: Path, a: dict[str, Any]) -> Outcome:
     return Outcome(asset.rel, text=f"Rejected {len(ids)} fix(es)")
 
 
-@command("undo", "undo the last accepted fixes (writes the previous image as a new version)", ASSET)
+@command(
+    "undo",
+    "undo the last accepted fixes (writes the previous image as a new version)",
+    ASSET,
+    person=(ANY,),
+)
 @_guard
 def cmd_undo(root: Path, a: dict[str, Any]) -> Outcome:
     asset = _asset(root, a["asset"])
@@ -321,7 +328,7 @@ def cmd_undo(root: Path, a: dict[str, Any]) -> Outcome:
     return Outcome(asset.rel, version, text=f"Undone → {version}")
 
 
-@command("redo", "redo the last undone fixes", ASSET)
+@command("redo", "redo the last undone fixes", ASSET, person=(ANY,))
 @_guard
 def cmd_redo(root: Path, a: dict[str, Any]) -> Outcome:
     asset = _asset(root, a["asset"])
@@ -348,6 +355,7 @@ def cmd_star(root: Path, a: dict[str, Any]) -> Outcome:
     "make a version final: write final.png and copy it to the export folder",
     ASSET,
     Param("version", help="version (default: the latest)", positional=True),
+    person=(ANY,),
 )
 @_guard
 def cmd_finish(root: Path, a: dict[str, Any]) -> Outcome:
@@ -418,5 +426,7 @@ def generate_v2(root: Path, a: dict[str, Any]) -> Outcome:
             f"{asset.rel}: dry run, nothing sent ({res.provider}, {res.mode}): "
             f"about {res.estimate_usd:.2f} USD"
         )
+    elif res.seed is not None:
+        text += f", seed {res.seed}"
     version = res.versions[-1] if res.versions else None
     return Outcome(asset.rel, version, outputs=outputs, data=data, warnings=res.warnings, text=text)

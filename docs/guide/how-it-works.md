@@ -48,7 +48,9 @@ Every asset card shows its single next step and who owes it: you, the AI or the 
 
 Any agent works the project through `pw` (see `AGENTS.md`, written by `pw init`). With
 Claude Code, the plugin's `listen` skill runs `pw wait`, answers each request with
-`pw fix <asset> propose`, and never finishes an asset for you. Rejecting an issue as a
+`pw fix <asset> propose`, and never finishes an asset for you. Over MCP (`pw mcp`) what it does is signed `ai`, and
+what only you decide is not offered: accept or reject a fix, reject an issue or mark it
+fixed, undo, redo and finish. On the command line, `--by ai` is refused for the same. Rejecting an issue as a
 style rule (`pw issues <asset> reject --promote`) writes the reason to `style/rules.toml`,
 so it is not raised again.
 

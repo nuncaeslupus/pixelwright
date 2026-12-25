@@ -5,6 +5,7 @@ label: "cache and seed rule"
 priority: 10
 requires: [access:human]
 tags: [REVIEW, RETHINK]
+status: merged
 ---
 
 The provider cache keys on the request, and a request without `--seed` hashes the same every time (ComfyUI also gets seed 0), so asking again for the same prompt returns the same picture; with gpt-image, which has no seed, there is no way to get another. The guide documents this as free repeats. Idea: without `--seed`, pick a random seed, report it, and cache under it. Needs Ivan's decision.

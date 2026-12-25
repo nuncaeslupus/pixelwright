@@ -76,18 +76,32 @@ class Command:
     params: tuple[Param, ...]
     run: Handler
     needs_workspace: bool = True
+    # What only the person decides: actions of the command, or ANY for all of it. The MCP
+    # server, where an AI is calling, does not offer them; `--by ai` is refused on the CLI.
+    person: tuple[str, ...] = ()
+    # Which parameters each action takes, for a command whose actions differ (empty: any).
+    uses: dict[str, tuple[str, ...]] = field(default_factory=dict)
+
+    def person_only(self, args: dict[str, Any]) -> bool:
+        return ANY in self.person or args.get("action") in self.person
 
 
+ANY = "*"
 REGISTRY: dict[str, Command] = {}
 
 
 def command(
-    name: str, help: str, *params: Param, needs_workspace: bool = True
+    name: str,
+    help: str,
+    *params: Param,
+    needs_workspace: bool = True,
+    person: tuple[str, ...] = (),
+    uses: dict[str, tuple[str, ...]] | None = None,
 ) -> Callable[[Handler], Handler]:
     def register(fn: Handler) -> Handler:
         if name in REGISTRY:
             raise ValueError(f"duplicate command: {name}")
-        REGISTRY[name] = Command(name, help, params, fn, needs_workspace)
+        REGISTRY[name] = Command(name, help, params, fn, needs_workspace, person, uses or {})
         return fn
 
     return register

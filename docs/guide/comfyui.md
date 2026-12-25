@@ -78,7 +78,7 @@ pw add scenes/hill --from my-sketch.png --kind background
 pw generate scenes/hill --provider comfyui --init input --prompt "a house on a hill at dusk" --n 2 --seed 1
 ```
 
-Each result is normalised and checked like any other input. The same request twice is free and instant: it comes from `cache/`.
+Each result is normalised and checked like any other input. Asking again paints another picture, with a new random seed; the answer says which. The same request with the same `--seed` is free and instant: it comes from `cache/`.
 
 ## When it fails
 

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from pixelwright.files import write_toml
+from pixelwright.files import file_lock, write_toml
 
 if TYPE_CHECKING:
     from pixelwright.asset import Asset
@@ -61,18 +61,19 @@ def scope_key(asset: Asset, scope: str) -> str:
 def promote(asset: Asset, rule: str, reason: str, scope: str = "asset") -> Promoted:
     """Record a style rule; idempotent for the same rule and scope."""
     entry = Promoted(rule, scope_key(asset, scope), reason)
-    existing = load_promoted(asset.project)
-    if any(p.rule == rule and p.scope == entry.scope for p in existing):
-        return entry
     path = asset.project.root / RULES_FILE
-    data: dict[str, Any] = {}
-    if path.is_file():
-        with path.open("rb") as fh:
-            data = tomllib.load(fh)
-    data.setdefault("promoted", []).append(
-        {"rule": entry.rule, "scope": entry.scope, "reason": entry.reason}
-    )
-    write_toml(path, data)
+    with file_lock(asset.project.root.resolve() / "cache" / "locks" / "rules.lock"):
+        existing = load_promoted(asset.project)
+        if any(p.rule == rule and p.scope == entry.scope for p in existing):
+            return entry
+        data: dict[str, Any] = {}
+        if path.is_file():
+            with path.open("rb") as fh:
+                data = tomllib.load(fh)
+        data.setdefault("promoted", []).append(
+            {"rule": entry.rule, "scope": entry.scope, "reason": entry.reason}
+        )
+        write_toml(path, data)
     return entry
 
 
@@ -86,22 +87,25 @@ def suppressed(asset: Asset, rule: str) -> bool:
 def raise_check_issues(log: IssueLog, version: str, results: list[CheckResult]) -> list[Issue]:
     """Turn flagged check results into `script` issues, skipping suppressed rules and
     rules that already have an open issue on this version."""
-    open_rules = {
-        i.rule for i in log.state().issues.values() if i.state == "open" and i.version == version
-    }
-    raised = []
-    for r in results:
-        if not r.flagged or r.rule in open_rules or suppressed(log.asset, r.rule):
-            continue
-        raised.append(
-            log.raise_issue(
-                f"{r.check}: {r.status} ({r.value:g})",
-                author="script",
-                kind="rule",
-                version=version,
-                rule=r.rule,
-                areas=[{"box": list(b)} for b in r.regions],
+    with log.asset.locked():
+        open_rules = {
+            i.rule
+            for i in log.state().issues.values()
+            if i.state == "open" and i.version == version
+        }
+        raised = []
+        for r in results:
+            if not r.flagged or r.rule in open_rules or suppressed(log.asset, r.rule):
+                continue
+            raised.append(
+                log.raise_issue(
+                    f"{r.check}: {r.status} ({r.value:g})",
+                    author="script",
+                    kind="rule",
+                    version=version,
+                    rule=r.rule,
+                    areas=[{"box": list(b)} for b in r.regions],
+                )
             )
-        )
-        open_rules.add(r.rule)
-    return raised
+            open_rules.add(r.rule)
+        return raised
